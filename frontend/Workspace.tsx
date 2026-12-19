@@ -201,7 +201,7 @@ export function Workspace({ vault, user, csrf, leave, replace }: Props) {
           <button><Upload/>Backup prüfen</button>
         </form>
       </section>}
-      <footer>← → Tag wechseln &nbsp; · &nbsp; Umschalt + ← → Monat wechseln &nbsp; · &nbsp; H Heute &nbsp; · &nbsp; Strg / ⌘ + K Suche</footer>
+      {page === 'Tagebuch' && <footer>← → Tag wechseln &nbsp; · &nbsp; Umschalt + ← → Monat wechseln &nbsp; · &nbsp; H Heute &nbsp; · &nbsp; Strg / ⌘ + K Suche</footer>}
     </main>
   </div>;
 }

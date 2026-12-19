@@ -4,15 +4,16 @@ DirectoryIndex index.php
 LimitRequestBody 33554432
 AddType application/wasm .wasm
 AddType image/webp .webp
+AddType font/woff2 .woff2
 Header always set X-Content-Type-Options "nosniff"
 Header always set Referrer-Policy "no-referrer"
 Header always set X-Frame-Options "DENY"
 Header always set Strict-Transport-Security "max-age=31536000" "expr=%{HTTPS} == 'on'"
-<FilesMatch "\.(js|css|wasm|webp)$">
+<FilesMatch "\.(js|css|wasm|woff2|webp)$">
     Header set Cache-Control "no-cache"
 </FilesMatch>
 RewriteEngine On
 RewriteCond %{REQUEST_METHOD} !^(GET|HEAD|POST|PUT|PATCH)$
 RewriteRule ^ - [F]
-RewriteRule ^(?:index\.php|favicon\.svg|assets/[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(?:js|css|wasm|webp))$ - [END]
+RewriteRule ^(?:index\.php|favicon\.svg|assets/[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(?:js|css|wasm|woff2|webp))$ - [END]
 RewriteRule ^ index.php [END]

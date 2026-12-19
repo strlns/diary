@@ -1,13 +1,21 @@
+@font-face {
+  font-family: 'Space Grotesk';
+  src: url('./space-grotesk.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
-  --bg: #101716;
-  --surface: #192321;
-  --edge: #30403b;
-  --line: #3b4e47;
-  --soft: #a8b9b1;
-  --mint: #a7debf;
-  --ink: #edf2eb;
-  --well: #111b19;
+  --bg: #10121e;
+  --surface: #1a1e31;
+  --edge: #343953;
+  --line: #44496a;
+  --soft: #b8bed8;
+  --indigo: #9095ff;
+  --accent: #b1b5ff;
+  --ink: #f2f3ff;
+  --well: #111529;
   font: 15px/1.5 system-ui, sans-serif;
   color: var(--ink);
   background: var(--bg);
@@ -15,16 +23,16 @@
 * { box-sizing: border-box }
 body,h1,h2,h3,p { margin: 0 }
 body { min-width: 320px }
-h1,h2,.brand { font-family: Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -.035em; line-height: 1.15 }
+h1,h2,h3,.brand { font-family: 'Space Grotesk', system-ui, sans-serif; font-weight: 600; letter-spacing: -.035em; line-height: 1.15 }
 h1 { font-size: 2.45rem }
 h2 { font-size: 1.9rem }
 h3 { font-size: 1rem }
 p,small,footer,summary { color: var(--soft) }
 p { line-height: 1.65 }
 small,footer { font-size: .85rem }
-strong,a { color: var(--mint) }
+strong,a { color: var(--accent) }
 hr { width: 100%; border: 0; border-top: 1px solid var(--edge) }
-svg:not(.landscape) { width: 18px; height: 18px; flex: none; stroke-width: 1.8 }
+svg:not(.landscape) { display: block; align-self: center; width: 18px; height: 18px; flex: none; stroke-width: 1.8 }
 button,input,textarea,select,.file,.control {
   font: inherit; color: inherit; border: 1px solid var(--line); border-radius: 9px;
   min-height: 42px; min-width: 0; background: var(--well);
@@ -36,15 +44,15 @@ button,.file {
 }
 button:hover:not(:disabled),.file:hover,summary:hover { color: var(--ink); background: #ffffff10 }
 button:disabled { opacity: .43; cursor: default }
-button.primary { background: var(--mint); border-color: transparent; color: #10291e; font-weight: 650 }
-button.primary:hover:not(:disabled) { background: #bceece; color: #10291e }
+button.primary { background: var(--indigo); border-color: transparent; color: #10112e; font-weight: 650 }
+button.primary:hover:not(:disabled) { background: #b2b6ff; color: #10112e }
 .icon { width: 42px; flex: none; padding: 0 }
-.plain { border: none; color: var(--mint); padding-inline: 5px }
+.plain { border: none; color: var(--accent); padding-inline: 5px }
 input,select,textarea { padding: 10px 12px; width: 100%; display: block }
 textarea { resize: vertical; line-height: 1.55; min-height: 70px }
-input::placeholder,textarea::placeholder { color: #84968e }
-:focus-visible,.file:focus-within { outline: 2px solid var(--mint); outline-offset: 3px }
-input:focus,textarea:focus,select:focus,.control:focus-within { outline: none; border-color: var(--mint); box-shadow: 0 0 0 2px #a7debf22 }
+input::placeholder,textarea::placeholder { color: #939cbd }
+:focus-visible,.file:focus-within { outline: 2px solid var(--accent); outline-offset: 3px }
+input:focus,textarea:focus,select:focus,.control:focus-within { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px #9095ff33 }
 label,.question { display: grid; gap: 8px; font-size: .94rem; font-weight: 550 }
 label input,label textarea,label select { font-weight: 400; font-size: .97rem }
 .row,.control,.brand,.entry label span,.question span,.status,.account { display: flex; align-items: center; gap: 10px }
@@ -55,16 +63,18 @@ label input,label textarea,label select { font-weight: 400; font-size: .97rem }
 .grow { flex: 1; min-width: 0; overflow-wrap: anywhere }
 .stack { display: flex; flex-direction: column; gap: 20px; min-width: 0 }
 [role=alert] { color: #ffc9a9 }
-.brand { font-size: 2.15rem; color: #edf7ee; letter-spacing: -.045em }
-.brand svg:not(.landscape) { color: var(--mint); width: 30px; height: 30px }
+/* Account for the baseline of the adjacent lettering, including descenders. */
+:is(button:not(.icon), .file, .status, .entry label span, .question span, .identity, .control, .brand) > svg { translate: 0 .045em }
+.brand { line-height: 1; font-size: 2.15rem; color: #f4f7ff; letter-spacing: -.045em }
+.brand svg:not(.landscape) { color: var(--accent); width: 30px; height: 30px }
 .landscape { display: block; position: absolute; width: 100%; height: 100%; inset: 0; pointer-events: none }
 .auth { min-height: 100dvh; display: grid; place-items: center; padding: 40px 24px;
-  background: radial-gradient(ellipse at 42% 42%, #1e322d, #0d1514 74%) }
+  background: radial-gradient(ellipse at 42% 42%, #292d60, #0d0f1d 74%) }
 .welcome { display: grid; grid-template-columns: 54% 46%; width: min(100%, 1100px); min-height: 520px;
   background: var(--surface); border: 1px solid var(--edge); border-radius: 24px; overflow: hidden;
   box-shadow: 0 30px 90px #0004 }
 .art,.banner { position: relative; overflow: hidden }
-.art { display: grid; align-items: center; min-width: 0; container-type: inline-size; background: linear-gradient(#1b2425, #10191a) }
+.art { display: grid; align-items: center; min-width: 0; container-type: inline-size; background: linear-gradient(#202439, #12152a) }
 .station { position: relative; min-width: 0 }
 .station img { display: block; width: 100%; height: auto }
 .art .brand { position: absolute; top: 0; margin: 3cqw 4.5cqw; font-size: clamp(1.45rem, 6cqw, 2.15rem); text-shadow: 0 2px 6px black }
@@ -86,31 +96,31 @@ label input,label textarea,label select { font-weight: 400; font-size: .97rem }
 .info { position: relative; align-self: center }
 .info button { color: var(--soft); border: none }
 .info [role=tooltip] { position: absolute; left: 50%; bottom: 105%; transform: translateX(-50%); width: min(280px, 75vw);
-  background: #0c1513; border: 1px solid var(--line); padding: 14px; border-radius: 12px; font-size: .9rem; box-shadow: 0 8px 26px #0005 }
+  background: #0d1022; border: 1px solid var(--line); padding: 14px; border-radius: 12px; font-size: .9rem; box-shadow: 0 8px 26px #0005 }
 .gate { padding: 40px clamp(32px, 4vw, 60px); align-self: center; min-width: 0 }
 .gate h1 { font-size: clamp(2rem, 3vw, 2.6rem) }
 .gate form > div:first-child p { margin: 10px 0 }
 .gate .control { height: 49px }
 .gate .primary { margin-top: 6px; height: 49px; font-size: 1rem }
-.identity svg,.entry label svg,.question svg,.dates > svg { color: var(--mint) }
+.identity svg,.entry label svg,.question svg,.dates > svg { color: var(--accent) }
 .identity { color: var(--soft); margin-bottom: 20px; overflow-wrap: anywhere }
 .identity button { margin-left: auto }
 .drafts { margin-top: 24px; border-top: 1px solid var(--edge); padding-top: 16px; font-size: .9rem }
 .drafts .row,.drafts p { margin: 10px 0 }
 .workspace { display: grid; grid-template-columns: 206px minmax(0,1fr); min-height: 100dvh }
 aside { height: 100dvh; position: sticky; top: 0; display: flex; flex-direction: column;
-  padding: 32px 16px 20px; background: #141e1c; border-right: 1px solid var(--edge) }
+  padding: 32px 16px 20px; background: #15182a; border-right: 1px solid var(--edge) }
 aside .brand { padding: 0 12px; margin-bottom: 46px }
 nav { display: grid; gap: 6px }
 nav button,.list button { justify-content: flex-start; color: var(--soft); border: 0; min-height: 46px; gap: 12px; font-size: 1rem }
-nav button[aria-current],button[aria-pressed=true]:not(.day) { color: var(--mint); background: #28443a }
+nav button[aria-current],button[aria-pressed=true]:not(.day) { color: var(--accent); background: #30356e }
 .account { border-top: 1px solid var(--edge); padding: 18px 0 0 6px; margin-top: auto; font-size: .93rem }
-.avatar { display: grid; place-items: center; background: #2e4940; color: var(--mint); width: 32px; height: 32px; border-radius: 50% }
+.avatar { display: grid; place-items: center; background: #343a74; color: var(--accent); width: 32px; height: 32px; border-radius: 50% }
 .account button { border: 0; color: var(--soft) }
 .workspace main { width: min(100%, 1280px); margin-inline: auto; padding: 32px clamp(20px,3.8vw,60px); min-width: 0 }
 header { margin-bottom: 28px }
 .status { color: var(--soft); font-size: .87rem; margin-right: 12px; gap: 7px }
-.status svg { color: var(--mint) }
+.status svg { color: var(--accent) }
 .alert { border-radius: 12px; background: #352922; border: 1px solid #735441; margin-bottom: 20px; padding: 16px }
 .alert .row { margin-top: 12px }
 .panel { background: var(--surface); border: 1px solid var(--edge); border-radius: 17px; overflow-wrap: anywhere;
@@ -118,20 +128,20 @@ header { margin-bottom: 28px }
 main > .panel { max-width: 780px }
 .journal,.notes { display: grid; gap: 24px; grid-template-columns: minmax(336px,.9fr) minmax(0,1.1fr); align-items: start }
 .calendar { padding: 0; overflow: hidden }
-.banner { height: 132px; background: #284844 }
+.banner { height: 132px; background: #363f7a }
 .banner .landscape { height: 230%; top: -56% }
-.banner .row { position: relative; padding: 18px 20px 50px; background: linear-gradient(#0d2222ce,transparent) }
+.banner .row { position: relative; padding: 18px 20px 50px; background: linear-gradient(#16183ece,transparent) }
 .banner h2 { flex: 1; font-size: clamp(1.48rem,2vw,2rem); text-shadow: 0 2px 6px #0006 }
-.banner button { background: #10232385; border-color: #ffffff42 }
+.banner button { background: #17193585; border-color: #ffffff42 }
 .grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 3px; padding: 15px 16px 12px }
 .grid b { text-align: center; font-size: .8rem; font-weight: 600; color: var(--soft); padding: 4px 0 7px }
 .day { display: grid; grid-template-rows: 1fr 15px; padding: 5px 0 1px; min-height: clamp(45px,4.2vw,61px);
   border: 1px solid transparent; font-size: 1rem; font-weight: 460; gap: 0; font-variant-numeric: tabular-nums }
-.day small { font-size: .78rem; color: var(--mint); line-height: 1 }
-.day.outside { color: #788780 }
-.day[aria-current] { border-color: var(--mint); color: var(--mint) }
+.day small { font-size: .78rem; color: var(--accent); line-height: 1 }
+.day.outside { color: #949bb9 }
+.day[aria-current] { border-color: var(--accent); color: var(--accent) }
 .day[aria-pressed=true],.day[aria-pressed=true] small,.day[aria-pressed=true]:hover:not(:disabled) {
-  background: var(--mint); color: #0e2c22; font-weight: 700 }
+  background: var(--indigo); color: #10112e; font-weight: 700 }
 .day[aria-current][aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--surface) }
 .dates,details { border-top: 1px solid var(--edge); padding: 14px 20px }
 .dates input { flex: 1; width: 0; background: transparent; padding-left: 0; border: 0; max-width: 168px }
@@ -141,12 +151,12 @@ summary { cursor: pointer }
 details p { margin-top: 8px }
 .entry { display: grid; gap: 20px }
 .heading { padding-bottom: 20px; border-bottom: 1px solid var(--edge) }
-.heading small { color: var(--mint); font-weight: 550 }
+.heading small { color: var(--accent); font-weight: 550 }
 .heading h2 { margin-top: 4px }
 .question { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between }
 .options { display: inline-flex; width: fit-content; border: 1px solid var(--line); padding: 3px; background: var(--well); border-radius: 10px }
 .options button { min-height: 35px; border: 0; padding: 5px 12px; color: var(--soft); border-radius: 6px }
-.options button[aria-pressed=true] { box-shadow: inset 0 0 0 1px #729783 }
+.options button[aria-pressed=true] { box-shadow: inset 0 0 0 1px #9095ff }
 .archived p { white-space: pre-wrap }
 .entry .plain { justify-self: start }
 .field { border-top: 1px solid var(--edge); padding-top: 16px; gap: 5px }
@@ -161,7 +171,7 @@ details p { margin-top: 8px }
 .editor,code { font: .96rem/1.7 ui-monospace,monospace }
 article > * { margin-bottom: 1em }
 article p { color: var(--ink) }
-article button { display: inline; padding: 0; border: none; min-height: auto; color: var(--mint); text-decoration: underline; font-size: inherit }
+article button { display: inline; padding: 0; border: none; min-height: auto; color: var(--accent); text-decoration: underline; font-size: inherit }
 article { overflow: auto }
 pre { white-space: pre-wrap; background: var(--well); padding: 12px }
 footer { margin-top: 24px; font-size: .8rem }
@@ -196,6 +206,7 @@ footer { margin-top: 24px; font-size: .8rem }
   aside { display: grid; grid-template-columns: 1fr auto; padding: 7px 12px; gap: 5px }
   aside .brand { padding: 4px; font-size: 1.7rem }
   nav { grid-row: 2; grid-column: 1/-1; justify-content: space-around; gap: 0 }
+  nav button > svg { translate: none }
   nav button { flex: 1; flex-direction: column; gap: 3px; padding: 6px 0; font-size: .8rem }
   header { margin: 0 2px 18px; gap: 5px }
   header h1 { font-size: 1.8rem }

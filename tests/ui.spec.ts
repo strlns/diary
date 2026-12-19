@@ -60,8 +60,15 @@ for (const user of ['desktop','mobile']) test(user,async ({page},info) => {
   await infoButton.press('Escape');
   await expect(page.getByRole('tooltip')).toBeHidden();
   await create(page,user);
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.locator('header h1')).toHaveCSS('font-family', /Space Grotesk/);
+  expect(await page.evaluate(() => document.fonts.check('600 24px "Space Grotesk"'))).toBe(true);
+  await expect(page.locator('footer')).toHaveCount(1);
   await shot('day');
-  await button(page,'Felder').click();
+  for (const section of ['Notizen','Sicherung','Felder']) {
+    await button(page,section).click();
+    await expect(page.locator('footer')).toHaveCount(0);
+  }
   for (const name of ['Detail','Gezeichnet?']) {
     await button(page,'Neues Feld').click();
     await page.getByLabel('Bezeichnung').fill(name);

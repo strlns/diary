@@ -37,11 +37,11 @@ export function assemble(target = output) {
   }
   copy('examples/httpdocs/.htaccess',join(target,'httpdocs/.htaccess'));
   files('public',web,/^(index\.php|router\.php|\.htaccess|favicon\.svg)$/);
-  const current = files('public/assets',assets,/\.(wasm|webp|css|js)$/);
+  const current = files('public/assets',assets,/\.(wasm|woff2|webp|css|js)$/);
   if (!current.has('app.js') || !current.has('app.css')) throw Error('Vite-Build fehlt.');
   // Retire only old generated, content-hashed assets.
   for (const name of readdirSync(assets)) {
-    if (!current.has(name) && /^(twilight|sql-wasm-browser)-[\w-]{8}\.(webp|wasm)$/.test(name)
+    if (!current.has(name) && /^(twilight|space-grotesk|sql-wasm-browser)-[\w-]{8}\.(webp|wasm|woff2)$/.test(name)
         && lstatSync(join(assets,name)).isFile()) unlinkSync(join(assets,name));
   }
   return filesBuilt;
