@@ -10,12 +10,12 @@ SSH-Host und das Zielverzeichnis (sonst Domain und /Domain).
 
 ## Einmal einrichten
 
-1. Im WCP für diary.example.org HTTPS, Apache-Proxymodus und PHP ab 8.2 mit PDO SQLite und Dateisitzungen aktivieren. Bei nginx „Statische Dateien direkt durch nginx bedienen“ und „Intelligente Bearbeitung statischer Dateien“ ausschalten. Basic Auth kann aktiv bleiben. Für open_basedir die DOCROOT-Option behalten.
+1. Im WCP für diary.example.org HTTPS, Apache-Proxymodus und PHP ab 8.2 mit PDO SQLite und Dateisitzungen aktivieren. Bei nginx „Statische Dateien direkt durch nginx bedienen“ und „Intelligente Bearbeitung statischer Dateien“ ausschalten. Basic Auth kann aktiv bleiben. Für `open_basedir` genügt die Option `{DOCROOT}`. Web-PHP braucht Schreibrechte für den geschützten Datenordner.
 2. Die Domain ist für diary reserviert. Eigene .htaccess-Regeln vorher sichern. Alle Tabs synchronisieren und schließen, das verschlüsselte .diary-Backup aufbewahren.
-3. Lokal mit Node 24 einmal `npm ci` ausführen. Mit eingerichtetem SSH-Alias diary.example.org im Projektordner starten.
+3. Lokal PHP ab 8.2, Composer und Node 24 bereitstellen und einmal `npm ci` ausführen. Mit eingerichtetem SSH-Alias diary.example.org im Projektordner starten.
 
 ```sh
-./bin/deploy.mjs
+composer deploy
 ```
 
 Danach [diary öffnen](https://diary.example.org/diary/). Auf dem Handy im Browser anmelden und bei Bedarf zum Home-Bildschirm hinzufügen. Der erste Aufruf auf einem neuen Gerät hat keinen Versionsvergleich. Zum Öffnen ist eine Verbindung erforderlich.
@@ -30,27 +30,27 @@ Für den ersten Wechsel von einer Version ohne diesen Hinweis zuerst synchronisi
 
 ```text
 /diary.example.org/
-├── .diary-database-initialized   Schutz vor erneutem Import
+├── .diary-database-initialized   Markierung für eingerichtete Datenbank
 └── httpdocs/
     ├── .htaccess                 Domainregeln, HTTPS, HSTS, Weiterleitung
     ├── diary/                    index.php, Assets und Routing per .htaccess
     └── diary-app-data/           per .htaccess gesperrt
         ├── .htaccess             Require all denied
-        ├── bin/, src/, templates/
+        ├── bin/, src/, templates/, php-vendor/
         └── var/                  0700, server.sqlite 0600, sessions/, diary.log
 ```
 
-Die Daten liegen innerhalb des Webroots. Apache muss die .htaccess-Dateien auswerten, auch für statische Dateien. Das setzt Apache 2.4 mit mod_rewrite, mod_mime, mod_headers, mod_dir und den passenden Overrides einschließlich AuthConfig voraus. Ein Proxy, der Apache umgeht, kann Dateien offenlegen. Das PHP-Startprogramm prüft die Sperrdateien, kann direkte Dateiabrufe aber nicht verhindern. Keine fremden Anwendungen unter dieser Origin betreiben. PHP braucht Schreibrechte für var/. Bei TLS am Proxy muss HTTPS für Apache und PHP korrekt signalisiert werden. Für große Tresore bei Apache und allen vorgeschalteten Proxys mindestens 32 MiB pro Request erlauben. Die App begrenzt den Tresor einschließlich Verschlüsselung auf 32 MiB. Für PHP sind 256M memory_limit vorgesehen.
+Daten, privater PHP-Code und Composer-Dateien liegen unter `httpdocs/diary-app-data/`. Der Zugriff per HTTP ist durch die .htaccess im Webroot und die zweite Sperre im App-Verzeichnis untersagt. Apache muss diese Regeln auch für statische Dateien auswerten. Das setzt Apache 2.4 mit mod_rewrite, mod_mime, mod_headers, mod_dir und den passenden Overrides einschließlich AuthConfig voraus. Ein Proxy, der Apache umgeht, kann Dateien offenlegen. Das PHP-Startprogramm prüft die Sperrdateien, kann direkte Dateiabrufe aber nicht verhindern. Keine fremden Anwendungen unter dieser Origin betreiben. PHP braucht Schreibrechte für `httpdocs/diary-app-data/var/`. Bei TLS am Proxy muss HTTPS für Apache und PHP korrekt signalisiert werden. Für große Tresore bei Apache und allen vorgeschalteten Proxys mindestens 32 MiB pro Request erlauben. Die App begrenzt den Tresor einschließlich Verschlüsselung auf 32 MiB. Für PHP sind 256M memory_limit vorgesehen.
 
 Die App sendet Tresore per PUT oder PATCH als Binärdaten. Mit PHP-FPM war keine Erhöhung von post_max_size auf 34M nötig. Beim lokalen Testserver mit `php -S` setzt das Startskript 32M, weil dieser Server auch PUT begrenzen kann. Bei einem Wechsel des Hostings einen großen Testtresor über den tatsächlichen HTTPS-Zugang speichern, neu laden und entsperren. Die PHP-Einstellungen der Kommandozeile können von denen des Webservers abweichen.
 
 ## Was beim Deployment passiert
 
-`npm run build` baut lokal nach `dist/web-toplevel/httpdocs/`. `./bin/deploy.mjs --dry-run` zeigt die Dateiliste für den Upload. `npm run deploy` baut und überträgt diese Dateien per SCP. Optional gibt es `--rsync` für Server mit rsync.
+`composer build` erzeugt das Paket lokal unter `dist/web-toplevel/httpdocs/`. `composer deploy -- --dry-run` baut und zeigt die Dateiliste. `composer deploy` baut und überträgt das Paket per SCP.
 
-Das Paket enthält öffentliche Assets und Einstiegspunkte, Apache-Regeln sowie den privaten PHP-Code, Vorlagen und Wartungsskripte. `THIRD_PARTY_NOTICES.md` mit den Lizenztexten ist die einzige Markdown-Datei im Paket. Dokumentation, Entwicklungsdateien und Konfigurationsbeispiele bleiben im Quellrepo. `var/` und `config.php` auf dem Server werden beim Upload nicht überschrieben. Bereits übertragene Dokumentation bleibt bis zur manuellen Entfernung auf dem Server.
+Das Paket enthält öffentliche Assets und Einstiegspunkte, Apache-Regeln sowie den privaten PHP-Code, Vorlagen und Wartungsskripte. `THIRD_PARTY_NOTICES.md` mit den Lizenztexten ist die einzige Markdown-Datei im Paket. Dokumentation, Entwicklungsdateien und Konfigurationsbeispiele bleiben im Quellrepo. `httpdocs/diary-app-data/var/` und die optionale lokale Konfiguration werden beim Upload nicht überschrieben. Bereits übertragene Dokumentation bleibt bis zur manuellen Entfernung auf dem Server.
 
-Für die geplante Composer-Migration werden Produktionsabhängigkeiten aus `composer.lock` beim lokalen Build installiert. Die Paketliste wird dann gezielt um den Autoloader, benötigte Laufzeitdateien und Lizenzhinweise der PHP-Abhängigkeiten im geschützten App-Verzeichnis erweitert. Entwicklungsabhängigkeiten und Markdown-Dokumentation der Pakete bleiben außerhalb des Deployment-Pakets. Dabei müssen die von Composer generierten Pfade und Paketmetadaten erhalten bleiben.
+Der Build installiert die PHP-Produktionsabhängigkeiten aus `composer.lock` und erzeugt den Autoloader unter `php-vendor/`. Das Verzeichnis liegt auf dem Server neben `src/` im gesperrten App-Verzeichnis. `vendor/` im Quellrepo bleibt für npm-Archive reserviert. Auf dem Server genügt PHP mit PDO SQLite und Sessions.
 
 Pro Deployment baut OpenSSH eine gemeinsame Verbindung zu `diary.example.org` auf. Bei einem passphrasegeschützten Schlüssel genügt normalerweise eine Eingabe. Das Skript liest und speichert die Passphrase nicht. Es ändert weder die SSH-Konfiguration noch die Keychain. Der temporäre Kontrollsocket liegt in einem eigenen Ordner mit Modus 0700. Prozesse desselben lokalen Benutzers können die Verbindung während dieser Zeit mitbenutzen.
 
@@ -59,12 +59,12 @@ Nach Erfolg oder Fehler schließt das Skript die Verbindung. Bei einem harten Ab
 Das Skript installiert zuerst die Sperren in httpdocs/ und diary-app-data/. Zwei harmlose Testdateien mit den Endungen .css und .sqlite müssen per HTTPS jeweils 403 liefern. Bei einem Fehler bleiben die installierten Sperren bestehen. Keine Datenbank manuell hochladen. Bei HTTP 401 benötigt das Skript HTTP_BASIC_AUTH_USERNAME. Eine Passworteingabe am curl-Prompt genügt für beide Dateien. Bei abgewiesener Anmeldung sind insgesamt drei Versuche in derselben SSH-Sitzung möglich. Einen anderen Benutzernamen für einen Lauf so festlegen.
 
 ```sh
-HTTP_BASIC_AUTH_USERNAME='dein-name' ./bin/deploy.mjs
+HTTP_BASIC_AUTH_USERNAME='dein-name' composer deploy
 ```
 
-Beim ersten Wechsel kopiert das Skript die alte Datenbank aus /diary.example.org/diary-app-data/var/server.sqlite per SQLite VACUUM INTO und prüft die Kopie. Bestehende Konten und verschlüsselte Tresore bleiben erhalten. Die Quelle bleibt unangetastet. Sitzungen werden nicht übernommen. Eigene Datenpfade vor dem Umzug manuell prüfen.
+Das Deployment verwendet auf dem Server SSH, SCP und Shell-Befehle. Es prüft `httpdocs/diary-app-data/var/` und legt den Ordner bei der Ersteinrichtung mit Modus 0700 an. Bei einer eingerichteten Installation mit fehlender Zieldatenbank bricht es ab. Die PHP-Version und die Erweiterungen für Webanfragen werden beim Start der App geprüft.
 
-**Weitere Deployments** ersetzen Programmdateien einschließlich der drei .htaccess-Dateien. Nach erfolgreichem Upload gleicht das Skript ausschließlich `httpdocs/diary/` mit dem Build ab und entfernt dort Einträge, die im Build fehlen. Eigene Dateien außerhalb dieses Webroots ablegen. Im privaten Verzeichnis entfernt das Skript nur die temporären Prüfdateien und Kopien der Sperrregeln aus dem aktuellen Lauf, solange SSH erreichbar ist. Die bestehende Zieldatenbank bleibt erhalten. Wenn nach der Übernahme die Datenbank fehlt, verhindert die Statusdatei im Domain-Verzeichnis einen erneuten Import. Diese Datei behalten. Der Upload ist kein atomarer Versionswechsel.
+**Weitere Deployments** ersetzen Programmdateien einschließlich der drei .htaccess-Dateien. Nach erfolgreichem Upload gleicht das Skript ausschließlich `httpdocs/diary/` mit dem Build ab und entfernt dort Einträge, die im Build fehlen. Eigene Dateien außerhalb dieses Webroots ablegen. Im privaten Verzeichnis entfernt das Skript nur die temporären Prüfdateien und Kopien der Sperrregeln aus dem aktuellen Lauf, solange SSH erreichbar ist. Fehlt bei vorhandener Statusdatei die Zieldatenbank, bricht das Deployment ab. Die Statusdatei behalten. Der Upload ist kein atomarer Versionswechsel.
 
 ## SSH und Wiederherstellung
 
@@ -74,10 +74,11 @@ cd /diary.example.org/httpdocs/diary-app-data
 ./bin/check.php
 ```
 
+- Für die SSH-Wartungsskripte bei Bedarf das neuere PHP ausdrücklich aufrufen, etwa `/usr/local/php82/bin/php bin/check.php`.
 - Nur ohne vorhandenes Konto mit `./bin/user.php add NAME` eines anlegen. Mit `./bin/user.php password NAME` das Login-Passwort ändern. Ohne verdeckte Eingabe bricht das Skript ab. Das Tresor-Passwort bleibt unverändert.
 - Ohne Tresor direkt „Backup importieren“ wählen. Datei und bisheriges Tresor-Passwort angeben, prüfen und bestätigen. Bei bestehendem Tresor ersetzt eine Wiederherstellung unter „Sicherung“ den aktuellen Inhalt.
 - `./bin/maintenance.php` regelmäßig als PHP-Benutzer ausführen. `./bin/backup.php ZIELORDNER` erstellt eine geprüfte SQLite-Kopie in einem privaten Ordner außerhalb von httpdocs (0700). Sie enthält Konten und Passwort-Hashes. Zusätzlich verschlüsselt extern sichern.
-- D104 bedeutet fehlende Sperren oder falsche Ordnerstruktur. Bei D110 Upload und PHP-Fehlerlog der Domain prüfen. Das App-Log steht in var/diary.log (UTC, 0600, Neustart bei 1 MiB). SSH-PHP und Web-PHP können unterschiedliche Einstellungen haben.
+- D104 bedeutet fehlende Sperren oder falsche Ordnerstruktur. Bei D110 Upload und PHP-Fehlerlog der Domain prüfen. Das App-Log steht in httpdocs/diary-app-data/var/diary.log (UTC, 0600, Neustart bei 1 MiB). Vor erfolgreicher Validierung des Datenpfads protokolliert PHP im Fehlerlog der Domain. SSH-PHP und Web-PHP können unterschiedliche Einstellungen haben.
 - `./bin/release.php` berechnet den Versionswert. Bei Änderungen vor dem Entsperren mit einem vertrauenswürdigen Build vergleichen. Ein manipulierter Server kann auch den Warnhinweis austauschen.
 
 ## Basic Auth, HSTS und iPhone

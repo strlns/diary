@@ -19,12 +19,11 @@ if (args.includes('check') && args.includes('broken')) process.exit(1);
   const calls = () => readFileSync(log,'utf8').trim().split('\n').map(line => JSON.parse(line));
   const sockets = new Set();
   for (const fail of [false,true]) {
-    const start = () => withSession('test-host', (args, rsyncShell) => {
+    const start = () => withSession('test-host', args => {
       const socket = args.find(arg => arg.startsWith('ControlPath=')).slice('ControlPath='.length);
       assert.equal(statSync(dirname(socket)).mode & 0o777, 0o700);
       assert.ok(!sockets.has(socket));
       sockets.add(socket);
-      assert.deepEqual(rsyncShell.split(' '), ['ssh', ...args]);
       assert.ok(args.includes('BatchMode=yes') && args.includes('PreferredAuthentications=none'));
       assert.ok(args.includes('ControlMaster=no'));
       assert.ok(calls().at(-2).includes('ControlPath=' + socket));

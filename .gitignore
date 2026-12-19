@@ -1,6 +1,7 @@
 /var/*
 !/var/.gitkeep
 /node_modules/
+/php-vendor/
 /test-results/
 /config.php
 /dist/

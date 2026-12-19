@@ -22,10 +22,7 @@ export function withSession(host, deploy) {
     if (master.status !== 0) throw Error('SSH-Verbindung fehlgeschlagen.');
     started = true;
     if (control('check').status !== 0) throw Error('SSH-Verbindung kann nicht geteilt werden.');
-    // rsync parses -e itself. Only fixed options and the generated socket name
-    // are allowed here. No shell, user input, credentials or environment paths.
-    if (!/^\/tmp\/diary-ssh-[a-zA-Z0-9]{6}$/.test(dir)) throw Error('Ungültiger Socket-Pfad.');
-    deploy(client, ['ssh', ...client].join(' '));
+    deploy(client);
   } finally {
     if (started && control('exit').status !== 0) {
       console.warn('SSH-Verbindung nicht erreichbar. Leerlaufzeit bis zum automatischen Ende: 120 Sekunden.');

@@ -6,7 +6,6 @@
   "description": "Self-hosted PHP diary and encrypted notes",
   "scripts": {
     "build": "node bin/build.mjs",
-    "deploy": "node bin/deploy.mjs",
     "typecheck": "tsc --noEmit",
     "dev": "vite build --watch",
     "serve": "php -d post_max_size=32M -d memory_limit=256M -S 127.0.0.1:8080 -t public public/router.php",

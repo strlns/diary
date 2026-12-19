@@ -1,6 +1,6 @@
 # diary
 
-**Kopierfertig für Apache unter /diary/** – siehe [Installationsanleitung](DEPLOYMENT.md). Mit `npm run build` die Serverstruktur in `dist/web-toplevel/` erzeugen und mit `node tests/deployment.mjs` prüfen. Nur den Inhalt von `web-toplevel/` in das Domain-Verzeichnis übertragen.
+**Kopierfertig für Apache unter /diary/** – siehe [Installationsanleitung](DEPLOYMENT.md). Mit `composer build` die Serverstruktur in `dist/web-toplevel/` erzeugen und mit `node tests/deployment.mjs` prüfen. Nur den Inhalt von `web-toplevel/` in das Domain-Verzeichnis übertragen.
 
 Privates Tagebuch und verknüpfte Markdown-Notizen. PHP verwaltet Konten,
 Sitzungen und pro Konto einen verschlüsselten Tresor. Preact und sql.js
@@ -17,6 +17,8 @@ ausgelegt. Auf diesem Mac liegt PHP unter `/opt/homebrew/opt/php/bin/`.
 cd ./diary
 export PATH="/opt/homebrew/opt/php/bin:$PATH"
 chmod 700 var
+npm ci
+composer build
 php bin/user.php add deinname
 php -d post_max_size=32M -d memory_limit=256M -S 127.0.0.1:8080 -t public public/router.php
 ```
@@ -195,12 +197,12 @@ npm-Archive samt transitiven Paketen liegen in `vendor/`. Das Lockfile verweist
 auf die Dateien und enthält die Integritätswerte. Bei Updates diese Verweise,
 die Archive und THIRD_PARTY_NOTICES.md gemeinsam aktualisieren.
 
-Node ab 22.12, für die Tests am einfachsten Node 24, npm und Chrome.
+Lokal Composer, PHP ab 8.2 und Node ab 22.12 verwenden. Für die Tests empfehlen sich Node 24 und Chrome.
 Mit nvm im Projektordner `nvm use` ausführen, falls die Shell die Version
 aus `.nvmrc` beim Verzeichniswechsel nicht automatisch aktiviert.
-`npm ci`, dann `npm run build` für Typprüfung und Produktionsbuild.
+`npm ci`, dann `composer build` für PHP-Autoloading, Typprüfung und Produktionsbuild. `composer deploy` verwendet denselben Build für das Apache-Deployment.
 `npm run dev` baut bei Änderungen neu. Parallel `npm run serve` starten und die
 PHP-Seite neu laden. `npm test` und `npm run bench` verwenden den zuletzt
 gebauten Stand. Details und Messwerte in [VALIDATION.md](VALIDATION.md).
 
-Für Apache gilt die [Deployment-Anleitung](DEPLOYMENT.md). Das Skript prüft die Apache-Sperren und übernimmt bei Bedarf einmalig die bisherige Serverdatenbank. Die Beispiele für eigene [Apache](examples/apache.conf)- oder [Nginx](examples/nginx.conf)-vHosts mit [PHP-FPM](examples/fpm.conf) verwenden dagegen die Quellstruktur mit public/ als Webroot. Sie sind unabhängig vom Apache-Build.
+Für Apache gilt die [Deployment-Anleitung](DEPLOYMENT.md). Das Skript prüft die Apache-Sperren, SSH-PHP und das Datenbankziel. Die Beispiele für eigene [Apache](examples/apache.conf)- oder [Nginx](examples/nginx.conf)-vHosts mit [PHP-FPM](examples/fpm.conf) verwenden dagegen die Quellstruktur mit public/ als Webroot. Sie sind unabhängig vom Apache-Build.

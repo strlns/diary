@@ -1,0 +1,31 @@
+{
+    "name": "diary/diary",
+    "description": "Self-hosted PHP diary and encrypted notes",
+    "type": "project",
+    "require": {
+        "php": "^8.2",
+        "ext-pdo_sqlite": "*",
+        "ext-session": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "Diary\\": "src/"
+        },
+        "exclude-from-classmap": ["/src/bootstrap.php"]
+    },
+    "config": {
+        "vendor-dir": "php-vendor",
+        "platform-check": true
+    },
+    "scripts": {
+        "build": "node bin/build.mjs",
+        "deploy": [
+            "Composer\\Config::disableProcessTimeout",
+            "node bin/deploy.mjs"
+        ]
+    },
+    "scripts-descriptions": {
+        "build": "Build the local Apache deployment package",
+        "deploy": "Build and upload the Apache package over SCP"
+    }
+}

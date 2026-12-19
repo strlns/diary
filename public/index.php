@@ -8,16 +8,11 @@ $prefix = $shared ? '/diary' : '';
 // Available even if loading the private PHP files fails. Only log fixed messages.
 function diary_log(string $message): void
 {
-    global $private, $checkedStorage;
-    $root = !empty($_SERVER['DOCUMENT_ROOT']) ? @realpath($_SERVER['DOCUMENT_ROOT']) : false;
-    // Before storage validation succeeds, only the protected default log is eligible.
-    $dir = $checkedStorage ?? @realpath($private . '/var');
+    global $checkedStorage;
+    // Before the data directory is validated, PHP's configured error log is used.
+    $dir = $checkedStorage ?? null;
     $file = $dir . '/diary.log';
-    $allowed = $root && (!str_starts_with($private . '/', $root . '/') ||
-        ($private === $root . '/diary-app-data' && !is_link($private) &&
-         !is_link($private . '/.htaccess') && trim((string)@file_get_contents($private . '/.htaccess')) === 'Require all denied'));
-    $external = isset($checkedStorage) && $root && !str_starts_with($dir . '/', $root . '/');
-    if ($dir && ($external || ($allowed && $dir === $private . '/var')) && @realpath($dir) === $dir
+    if ($dir && @realpath($dir) === $dir
         && (@fileperms($dir) & 0777) === 0700 && !@is_link($file)
         && (!@file_exists($file) || (@is_file($file) && (@fileperms($file) & 0777) === 0600))) {
         $old = umask(0077);
@@ -120,16 +115,15 @@ try {
     }
     if ($path !== '/' && $path !== '/index.php') { http_response_code(404); exit('Nicht gefunden.'); }
     header('Content-Type: text/html; charset=utf-8');
-    require $private . '/src/Release.php';
-    $release = Diary\releaseId();
+    $release = Diary\Release::id();
     header('X-Diary-Release: ' . $release);
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
     echo strtr(file_get_contents($templates . '/app.html'), [
         '{{styleNonce}}' => $styleNonce,
         '{{release}}' => $release,
-        '{{boot}}' => Diary\integrity($templates . '/boot.js'),
-        '{{css}}' => Diary\integrity(__DIR__ . '/assets/app.css'),
-        '{{app}}' => Diary\integrity(__DIR__ . '/assets/app.js'),
+        '{{boot}}' => Diary\Release::integrity($templates . '/boot.js'),
+        '{{css}}' => Diary\Release::integrity(__DIR__ . '/assets/app.css'),
+        '{{app}}' => Diary\Release::integrity(__DIR__ . '/assets/app.js'),
     ]);
 } catch (Throwable $error) {
     diary_log('[diary] ' . $error::class . ' in ' . basename($error->getFile()) . ' line ' . $error->getLine());

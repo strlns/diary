@@ -18,14 +18,15 @@ foreach (['bootstrap','Api','Storage','Vault','Release'] as $src) {
     checkItem("src/$src.php lesbar", is_readable("$home/src/$src.php"));
 }
 checkItem('Öffentlicher Einstieg lesbar', is_readable("$web/index.php"));
+checkItem('Composer-Autoloader lesbar', is_readable("$home/php-vendor/autoload.php"));
 echo 'open_basedir (CLI): ', ini_get('open_basedir') ?: 'nicht eingeschränkt', PHP_EOL;
 if ($ok) {
     try {
         require $home . '/src/bootstrap.php';
         diary_webroot();
         checkItem('PHP-Code und Verzeichnisschutz geladen', true);
-        $var = $home . '/var';
-        checkItem('Standardordner für das App-Log beschreibbar', is_dir($var) && is_writable($var));
+        $var = diary_storage();
+        checkItem('Datenordner beschreibbar', is_writable($var));
         if (!is_link($var) && !is_link("$var/diary.log") && is_file("$var/diary.log") && filesize("$var/diary.log") < 1100000) {
             $lines = file("$var/diary.log", FILE_IGNORE_NEW_LINES) ?: [];
             foreach (array_reverse($lines) as $line) {

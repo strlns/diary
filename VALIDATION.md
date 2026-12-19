@@ -1,10 +1,10 @@
 # Prüfstand
 
-Mit Node 24, PHP ab 8.2 mit PDO SQLite, Python 3 und Chrome im Projektordner ausführen.
+Mit Node 24, PHP ab 8.2 mit PDO SQLite, Composer, Python 3 und Chrome im Projektordner ausführen.
 
 ```sh
 npm ci
-npm run build
+composer build
 node tests/deployment.mjs
 node tests/ssh-session.mjs
 python3 tests/password.py
@@ -12,7 +12,7 @@ find src public bin scripts -name '*.php' -exec php -l {} \;
 npm test
 ```
 
-Der Deployment-Test arbeitet mit temporären Daten. Er prüft DOCROOT, beide Sperren, Rechte, Protokollierung, Backups, die einmalige Datenübernahme und den Schutz vor Rückspielen eines Altstands. Der Terminaltest prüft verdeckte Eingabe und Abbruch ohne exec. Playwright nutzt einen lokalen PHP-Server und eigene Konten. Die UI-Tests prüfen die Wiederherstellung beider älteren SQLite-Schemata und den direkten Import bei der Ersteinrichtung. Dabei werden eine beschädigte Datei, ein falsches Passwort, Abbruch, ein konkurrierender Tab sowie erneutes Entsperren geprüft.
+Der Deployment-Test arbeitet mit temporären Daten. Er prüft DOCROOT, beide Sperren, Rechte, Protokollierung, Backups, den Composer-Autoloader und den Schutz vor Rückspielen eines Altstands. Der Terminaltest prüft verdeckte Eingabe und Abbruch ohne exec. Playwright nutzt einen lokalen PHP-Server und eigene Konten. Die UI-Tests prüfen die Wiederherstellung beider älteren SQLite-Schemata und den direkten Import bei der Ersteinrichtung. Dabei werden eine beschädigte Datei, ein falsches Passwort, Abbruch, ein konkurrierender Tab sowie erneutes Entsperren geprüft.
 
 Das Apache-Layout wurde lokal mit Apache, TLS, PHP-FPM und auf httpdocs begrenztem open_basedir durchgespielt. SSH und SCP wurden lokal simuliert. Die Testdateien lieferten 403. Nach der Migration funktionierten Login und Synchronisation. Der tatsächliche Hosting-Proxy und physische Mobilgeräte wurden nicht geprüft.
 

@@ -11,12 +11,10 @@ import { deployment } from './deployment.mjs';
 const {host,base,origin,basicUser} = deployment(process.argv.slice(2).includes('--dry-run'));
 const args = process.argv.slice(2);
 const preview = args.includes('--dry-run');
-const scp = !args.includes('--rsync');
-if ((!scp && args.includes('--scp')) || args.some(arg => !['--dry-run','--scp','--rsync'].includes(arg))) {
-  console.error('Nutzung: npm run deploy -- [--dry-run] [--scp|--rsync]');
+if (args.some(arg => arg !== '--dry-run')) {
+  console.error('Nutzung: composer deploy [-- --dry-run]');
   process.exit(2);
 }
-
 function run(command, args, options={}) {
   const result = spawnSync(command,args,{stdio:'inherit',...options});
   if (result.error) throw result.error;
@@ -24,7 +22,10 @@ function run(command, args, options={}) {
 }
 
 const root = 'httpdocs/diary-app-data';
+const web = 'httpdocs/diary';
 const guards = ['httpdocs/.htaccess', root + '/.htaccess'];
+const webGuard = web + '/.htaccess';
+const shellQuote = value => "'" + value.replaceAll("'", "'\\''") + "'";
 
 function verifyProtection(remote) {
   const marker = 'check-' + randomUUID();
@@ -65,7 +66,7 @@ for file in ${paths}; do printf '%s' diary-test > "$file"; chmod 644 "$file"; do
 
 const { output, files } = build();
 const stage = mkdtempSync(join(tmpdir(),'diary-upload-'));
-const webPrefix = 'httpdocs/diary/';
+const webPrefix = web + '/';
 try {
   const dest = host + ':' + base + '/';
   console.log((preview ? 'Vorschau für ' : 'Deployment nach ') + dest);
@@ -74,20 +75,20 @@ try {
     console.log(`Beim Deployment werden zusätzliche Einträge unter ${webPrefix} entfernt.`);
     console.log('Nur lokale Vorschau. Keine Verbindung, keine Datenübernahme.');
   } else {
-    withSession(host, (client, rsyncShell) => {
+    withSession(host, client => {
       const remote = (command,options={}) => run('ssh',[...client,host,`set -eu
 cd '${base}'
 ${command}`],options);
+      const runRemoteScript = (file, args = []) => remote(
+        ['sh','-s','--',...args.map(shellQuote)].join(' '),
+        {input:readFileSync(new URL('../scripts/' + file,import.meta.url)),stdio:['pipe','inherit','inherit']}
+      );
       remote(`test -d httpdocs
-for dir in httpdocs httpdocs/diary httpdocs/diary/assets ${root} ${root}/src ${root}/templates ${root}/bin ${root}/var ${guards.join(' ')}; do
+for dir in httpdocs ${web} ${web}/assets ${root} ${root}/src ${root}/templates ${root}/bin ${root}/php-vendor ${root}/php-vendor/composer ${guards.join(' ')} ${webGuard}; do
   if test -L "$dir"; then echo "Unerwarteter Symlink: $dir" >&2; exit 1; fi
 done
-${scp ? '' : 'command -v rsync >/dev/null'}
-mkdir -p ${root}
-umask 077
-mkdir -p ${root}/var`);
-      // Install both guards before sending any application files. Never truncate a live guard.
-      for (const file of guards) {
+mkdir -p ${root} ${web}`);
+      function installGuard(file) {
         const tmp = file + '.' + randomUUID();
         try {
           run('scp',[...client,join(output,file),dest + tmp]);
@@ -98,21 +99,21 @@ mkdir -p ${root}/var`);
           throw error;
         }
       }
+      // Install both private guards before sending any application files.
+      for (const file of guards) installGuard(file);
       verifyProtection(remote);
-      remote('php',{input:readFileSync(new URL('../scripts/migrate-server.php',import.meta.url)),stdio:['pipe','inherit','inherit']});
+      runRemoteScript('check-deploy-target.sh');
       for (const file of files) {
-        if (guards.includes(file)) continue;
+        if (guards.includes(file) || file === webGuard) continue;
         const path = join(stage,file);
         mkdirSync(dirname(path),{recursive:true});
         copyFileSync(join(output,file),path);
       }
-      if (scp) run('scp',[...client,'-r',join(stage,'httpdocs'),dest]);
-      else run('rsync',['-rci','--delay-updates','--omit-dir-times','-e',rsyncShell,stage+'/',dest]);
+      run('scp',[...client,'-r',join(stage,'httpdocs'),dest]);
+      // Apply the frontend rules last, after the new entry point has arrived.
+      installGuard(webGuard);
       const webFiles = files.filter(path => path.startsWith(webPrefix)).map(path => path.slice(webPrefix.length));
-      const manifest = Buffer.from(JSON.stringify(webFiles)).toString('base64');
-      remote(`DIARY_WEB_MANIFEST='${manifest}' php`,{
-        input:readFileSync(new URL('../scripts/mirror-web.php',import.meta.url)),stdio:['pipe','inherit','inherit']
-      });
+      runRemoteScript('mirror-web.sh',webFiles);
     });
     console.log('Übertragung abgeschlossen.');
   }

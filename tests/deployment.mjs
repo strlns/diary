@@ -16,23 +16,38 @@ try {
   const root = join(tmp,'httpdocs');
   assert.ok(existsSync(join(root,'.htaccess')) && existsSync(join(root,'diary/.htaccess')));
   assert.ok(!existsSync(join(root,'diary/src')));
-  assert.ok(existsSync('dist/web-toplevel/httpdocs/diary-app-data/var'));
+  const data = join(home,'var');
+  const checkTarget = () => execFileSync('sh',[join(process.cwd(),'scripts/check-deploy-target.sh')],{
+    cwd:tmp, encoding:'utf8', stdio:['pipe','pipe','pipe']
+  });
+  assert.throws(checkTarget,/Zieldatenbank fehlt/);
+  renameSync(join(root,'diary/index.php'),join(root,'diary/index.php.pending'));
+  assert.match(checkTarget(),/Ersteinrichtung/);
+  renameSync(join(root,'diary/index.php.pending'),join(root,'diary/index.php'));
+  assert.equal(statSync(data).mode & 0o777, 0o700);
   const entry = join(root,'diary/index.php');
+  const autoload = join(home,'php-vendor/autoload.php');
+  assert.ok(existsSync(autoload));
+  assert.ok(!existsSync(join(root,'diary/php-vendor')));
+  assert.ok(!existsSync(join(root,'diary/router.php')));
   const php = (args, dir = '', input = '') => execFileSync('php',args,{
     env:{ ...process.env, DIARY_DATA_DIR:dir },encoding:'utf8',input,stdio:['pipe','pipe','pipe']
   });
   const start = (web=root,dir='',uri='/diary/') => php(['-r',
     '$_SERVER["DOCUMENT_ROOT"]=$argv[1]; $_SERVER["REQUEST_URI"]=$argv[2]; require $argv[3];',web,uri,entry],dir);
   assert.match(start(), /data-release=/);
+  renameSync(autoload,autoload+'.hidden');
+  assert.match(start(), /D110/);
+  renameSync(autoload+'.hidden',autoload);
   assert.match(start(tmp), /D102/);
   const bootstrap = join(home,'src/bootstrap.php');
   renameSync(bootstrap,bootstrap+'.hidden');
-  const missing = start();
+  const fallback = join(tmp,'php-errors.log');
+  const missing = php(['-d','log_errors=1','-d','error_log='+fallback,'-r',
+    '$_SERVER["DOCUMENT_ROOT"]=$argv[1]; $_SERVER["REQUEST_URI"]="/diary/"; require $argv[2];',root,entry]);
   assert.match(missing,/D110/);
   assert.ok(!missing.includes(tmp));
-  const log = join(home,'var/diary.log');
-  assert.match(readFileSync(log,'utf8'), /D110.*fehlt/);
-  assert.equal(statSync(log).mode & 0o777, 0o600);
+  assert.match(readFileSync(fallback,'utf8'), /D110.*fehlt/);
   renameSync(bootstrap+'.hidden',bootstrap);
   assert.match(php([join(home,'bin/check.php')]), /D110/);
   for (const guard of [join(home,'.htaccess'),join(root,'.htaccess')]) {
@@ -41,11 +56,12 @@ try {
     renameSync(guard+'.disabled',guard);
   }
   assert.match(start(root,join(root,'diary-app-data/src')), /D203/);
-  const fallback = join(tmp,'php-errors.log');
   const restricted = php(['-d','log_errors=1','-d','error_log='+fallback,'-d','open_basedir='+root+':'+fallback,
-    '-r','$_SERVER["DOCUMENT_ROOT"]=$argv[1]; $_SERVER["REQUEST_URI"]="/diary/"; require $argv[2];',root,entry]);
+    '-r','$_SERVER["DOCUMENT_ROOT"]=$argv[1]; $_SERVER["REQUEST_URI"]="/diary/"; require $argv[2]; diary_log("[diary] DOCROOT-Test.");',root,entry]);
   assert.match(restricted,/data-release=/);
   assert.ok(!restricted.includes(tmp));
+  assert.match(readFileSync(join(data,'diary.log'),'utf8'), /DOCROOT-Test/);
+  assert.equal(statSync(join(data,'diary.log')).mode & 0o777, 0o600);
 
   assert.match(start(root,root), /verweigert/);
   assert.match(start(root,join(root,'apps')), /verweigert/);
@@ -80,26 +96,22 @@ try {
   const backup = php([join(home,'bin/backup.php'),tmp]).trim();
   assert.equal(php(['-r','echo (new PDO("sqlite:".$argv[1]))->query("SELECT username FROM users")->fetchColumn();',backup]),'tester');
   assert.equal(php([join(home,'bin/release.php')]),php(['bin/release.php']));
-  const old = join(tmp,'diary-app-data/var');
-  mkdirSync(old,{recursive:true});
-  cpSync(backup,join(old,'server.sqlite'));
   renameSync(join(home,'config.php'),join(home,'config.saved'));
-  const migrate = () => execFileSync('php',[],{cwd:tmp,stdio:['pipe','pipe','pipe'],input:readFileSync('scripts/migrate-server.php'),encoding:'utf8',env:{...process.env,DIARY_DATA_DIR:''}});
-  assert.match(migrate(), /übernommen/);
-  const target = join(home,'var/server.sqlite');
+  const target = join(data,'server.sqlite');
+  assert.ok(!existsSync(target));
+  cpSync(backup,target);
   assert.equal(statSync(target).mode & 0o777, 0o600);
   assert.equal(php(['-r','echo (new PDO("sqlite:".$argv[1]))->query("SELECT username FROM users")->fetchColumn();',target]),'tester');
   const snapshot = readFileSync(target);
-  assert.match(migrate(),/bleibt erhalten/);
+  assert.match(checkTarget(),/bleibt erhalten/);
   assert.deepEqual(readFileSync(target),snapshot);
   renameSync(target,target+'.missing');
-  assert.throws(migrate);
+  assert.throws(checkTarget,/Zieldatenbank fehlt/);
   assert.ok(!existsSync(target));
   renameSync(target+'.missing',target);
-  assert.deepEqual(readFileSync(join(old,'server.sqlite')),readFileSync(backup));
   renameSync(join(home,'config.saved'),join(home,'config.php'));
   const { assemble } = await import('../bin/build.mjs');
-  writeFileSync(join(home,'var/server.sqlite'),'preserve');
+  writeFileSync(target,'preserve');
   writeFileSync(join(home,'DEPLOYMENT.md'),'Stale build documentation');
   mkdirSync(join(home,'examples'),{recursive:true});
   writeFileSync(join(home,'examples/config.example.php'),'Stale configuration example');
@@ -108,7 +120,7 @@ try {
   assertOnlyLicenseMarkdown(readdirSync(root,{recursive:true}).map(path => join('httpdocs',path)));
   assert.ok(!existsSync(join(home,'examples/config.example.php')));
   assert.deepEqual(readFileSync(join(tmp,notice)),readFileSync('THIRD_PARTY_NOTICES.md'));
-  assert.equal(readFileSync(join(home,'var/server.sqlite'),'utf8'),'preserve');
+  assert.equal(readFileSync(target,'utf8'),'preserve');
   assert.match(readFileSync(join(home,'config.php'),'utf8'), /private/);
   console.log('Apache distribution, private paths, maintenance and SQLite backup OK');
   const web = join(root,'diary');
@@ -117,9 +129,8 @@ try {
   writeFileSync(join(web,'assets/retired.js'),'old asset');
   symlinkSync(home,join(web,'old-link'));
   const webFiles = files.filter(path => path.startsWith('httpdocs/diary/')).map(path => path.slice('httpdocs/diary/'.length));
-  const mirror = list => execFileSync('php',[],{
-    cwd:tmp, input:readFileSync('scripts/mirror-web.php'), encoding:'utf8', stdio:['pipe','pipe','pipe'],
-    env:{...process.env, DIARY_WEB_MANIFEST:Buffer.from(JSON.stringify(list)).toString('base64')}
+  const mirror = list => execFileSync('sh',[join(process.cwd(),'scripts/mirror-web.sh'),...list],{
+    cwd:tmp, encoding:'utf8', stdio:['pipe','pipe','pipe']
   });
   assert.throws(() => mirror([...webFiles,'assets/missing.js']));
   assert.ok(existsSync(join(web,'assets/retired.js')));
@@ -128,6 +139,6 @@ try {
   assert.ok(!existsSync(join(web,'old-link')));
   assert.deepEqual(readdirSync(web,{recursive:true,withFileTypes:true}).filter(entry => entry.isFile())
     .map(entry => join(entry.parentPath,entry.name).slice(web.length+1)).sort(),webFiles.sort());
-  assert.equal(readFileSync(join(home,'var/server.sqlite'),'utf8'),'preserve');
+  assert.equal(readFileSync(target,'utf8'),'preserve');
   assert.equal(mirror(webFiles),'');
 } finally { rmSync(tmp,{recursive:true,force:true}); }

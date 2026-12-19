@@ -2,11 +2,13 @@
 declare(strict_types=1);
 
 umask(0077);
-require_once __DIR__ . '/Storage.php';
-require_once __DIR__ . '/Vault.php';
-require_once __DIR__ . '/Api.php';
-
 final class DiaryStartupError extends RuntimeException {}
+
+if (PHP_VERSION_ID < 80200 || PHP_VERSION_ID >= 90000 ||
+    !extension_loaded('pdo_sqlite') || !extension_loaded('session')) {
+    throw new DiaryStartupError('PHP 8.2 oder neuer sowie PDO SQLite und Sessions sind erforderlich.', 110);
+}
+require_once dirname(__DIR__) . '/php-vendor/autoload.php';
 
 function diary_webroot(): string
 {
@@ -46,23 +48,27 @@ function diary_storage(): string
     static $checked;
     if (isset($checked)) return $checked;
     $public = diary_webroot();
-    $protected = dirname(__DIR__) === $public . '/diary-app-data';
-    $config = dirname(__DIR__) . '/config.php';
-    $path = getenv('DIARY_DATA_DIR') ?: (is_file($config) ? require $config : dirname(__DIR__) . '/var');
+    $private = dirname(__DIR__);
+    $config = $private . '/config.php';
+    $default = $private . '/var';
+    $path = getenv('DIARY_DATA_DIR') ?: (is_file($config) ? require $config : $default);
     if (!is_string($path) || !str_starts_with($path, '/')) {
         throw new DiaryStartupError('DIARY_DATA_DIR muss ein absoluter Pfad sein.', 201);
     }
     $path = rtrim($path, '/');
-    $default = $protected && $path === dirname(__DIR__) . '/var' && !is_link($path);
+    // diary_webroot() has already verified both Apache guards for this layout.
+    $protectedDefault = $private === $public . '/diary-app-data' && $path === $default;
     if (!is_dir($path)) {
         $parent = realpath(dirname($path));
-        if (!$parent || (!$default && str_starts_with($parent . '/', $public . '/'))
+        if (!$parent || (!$protectedDefault && str_starts_with($parent . '/', $public . '/'))
             || is_link($path) || (!mkdir($path, 0700) && !is_dir($path))) {
             throw new DiaryStartupError('Datenverzeichnis konnte nicht sicher erstellt werden.', 202);
         }
     }
     $dir = realpath($path);
-    if (!$dir || ((!$default || $dir !== $path) && str_starts_with($dir . '/', $public . '/')) || str_starts_with($public . '/', $dir . '/')) {
+    if (!$dir || is_link($path) ||
+        (str_starts_with($dir . '/', $public . '/') && !($protectedDefault && $dir === $default)) ||
+        str_starts_with($public . '/', $dir . '/')) {
         throw new DiaryStartupError('Datenverzeichnis und Webroot nicht sicher getrennt.', 203);
     }
     if (!is_writable($dir) || !is_executable($dir)) {
