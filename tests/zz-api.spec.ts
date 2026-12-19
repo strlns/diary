@@ -5,6 +5,7 @@ async function start(client: APIRequestContext, username: string) {
   expect(anonymous.headers()['cache-control']).toContain('no-store');
   expect(anonymous.headers()['set-cookie']).toMatch(/HttpOnly; SameSite=Strict/i);
   const old = (await anonymous.json()).csrf;
+  expect((await client.post('/api/upload-limit',{headers:{'X-CSRF-Token':old}})).status()).toBe(401);
   const data = { username, password:'local-test-password' };
   expect((await client.post('/api/login',{ data })).status()).toBe(403);
   const login = await client.post('/api/login',{ data,headers:{ 'X-CSRF-Token':old } });
@@ -20,6 +21,8 @@ test('session, CSRF, size, revision, isolation, logout and rate limit', async ({
     expect((await request.get(path)).status()).toBe(404);
   }
   const headers = await start(request,'alice');
+  expect((await request.post('/api/upload-limit')).status()).toBe(403);
+  expect((await request.post('/api/upload-limit',{headers})).status()).toBe(204);
   expect((await request.get('/api/vault',{headers})).status()).toBe(204);
   const data = Buffer.alloc(4148);
   data.write('DIARY001');
@@ -50,6 +53,21 @@ test('session, CSRF, size, revision, isolation, logout and rate limit', async ({
   expect((await patch(delta)).status()).toBe(200);
   expect((await patch(delta)).status()).toBe(409);
   expect(await (await request.get('/api/vault',{headers})).body()).toEqual(Buffer.concat([full,delta.subarray(60)]));
+  // Exercise both upload methods just below the 32 MiB request limit.
+  const large = Buffer.alloc(52 + 8136*4124);
+  large.write('DIARY002');
+  expect((await put(large,'3')).status()).toBe(200);
+  const changes = Buffer.alloc(56 + 8127*4128);
+  large.copy(changes,0,0,52);
+  changes.writeUInt32BE(8136,52);
+  for (let i=0; i<8127; i++) {
+    changes.writeUInt32BE(i+9,56+i*4128);
+    changes[56+(i+1)*4128-1] = 123;
+    large[52+(i+10)*4124-1] = 123;
+  }
+  expect((await patch(changes,'4')).status()).toBe(200);
+  const result = await request.get('/api/vault',{headers});
+  expect((await result.body()).equals(large)).toBe(true);
   const second = await playwright.request.newContext({baseURL});
   const bob = await start(second,'bob');
   expect((await second.get('/api/vault',{headers:bob})).status()).toBe(204);

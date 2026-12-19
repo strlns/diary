@@ -114,8 +114,11 @@ export class Book {
   private write(sql: string, params: SqlValue[]) {
     try {
       this.db.run(sql, params);
-    } catch {
-      this.rejected('Änderung nicht übernommen. Eingabe und Speicherplatz prüfen (max. 32 MiB).');
+    } catch (error) {
+      const full = error instanceof Error && error.message.includes('database or disk is full');
+      this.rejected(full
+        ? 'Tresor voll (32 MiB). Die letzte Änderung wurde abgewiesen. Das Backup enthält alle zuvor gespeicherten Daten. Exportiere es, bevor du Platz schaffst.'
+        : 'Änderung nicht übernommen. Eingabe und Speicherplatz prüfen (max. 32 MiB).');
       return false;
     }
     this.changed();

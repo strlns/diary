@@ -8,14 +8,16 @@ $prefix = $shared ? '/diary' : '';
 // Available even if loading the private PHP files fails. Only log fixed messages.
 function diary_log(string $message): void
 {
-    global $private;
+    global $private, $checkedStorage;
     $root = !empty($_SERVER['DOCUMENT_ROOT']) ? @realpath($_SERVER['DOCUMENT_ROOT']) : false;
-    $dir = @realpath($private . '/var');
+    // Before storage validation succeeds, only the protected default log is eligible.
+    $dir = $checkedStorage ?? @realpath($private . '/var');
     $file = $dir . '/diary.log';
     $allowed = $root && (!str_starts_with($private . '/', $root . '/') ||
         ($private === $root . '/diary-app-data' && !is_link($private) &&
          !is_link($private . '/.htaccess') && trim((string)@file_get_contents($private . '/.htaccess')) === 'Require all denied'));
-    if ($allowed && $dir && $dir === $private . '/var'
+    $external = isset($checkedStorage) && $root && !str_starts_with($dir . '/', $root . '/');
+    if ($dir && ($external || ($allowed && $dir === $private . '/var')) && @realpath($dir) === $dir
         && (@fileperms($dir) & 0777) === 0700 && !@is_link($file)
         && (!@file_exists($file) || (@is_file($file) && (@fileperms($file) & 0777) === 0600))) {
         $old = umask(0077);
@@ -67,7 +69,7 @@ try {
     } finally { restore_error_handler(); }
     $code = 200;
     diary_check_root(__DIR__);
-    diary_storage();
+    $checkedStorage = diary_storage();
 } catch (Throwable $error) {
     $known = $error instanceof DiaryStartupError;
     if ($known) $code = $error->getCode();

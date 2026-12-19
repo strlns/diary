@@ -26,6 +26,31 @@ entstehen bei 1400 und 390 Pixeln Breite. Das ersetzt keinen Test der
 Bildschirmtastatur auf iOS. Die Datumstests lassen sich zusätzlich mit
 `TZ=Europe/Berlin node --test tests/dates.test.mjs` ausführen.
 
+## Upload-Zeitpunkt und Größenlimits
+
+Playwright prüft zwei Sekunden Schreibpause, die Frist von zehn Sekunden,
+ein blockiertes Verschlüsseln, überlappende Eingaben, einen verzögerten
+Upload, eine verlorene Bestätigung, zwei Tabs und das Sperren vor Ablauf
+des Timers. Die lokale Sicherung wird weiterhin nach 250 ms angestoßen.
+
+Mit PHP 8.6.1 auf diesem Mac ergaben sich bei 256M memory_limit zwei
+verschiedene Ergebnisse.
+
+- PHP-FPM las mit post_max_size=8M über einen privaten FastCGI-Socket
+  per PUT und PATCH jeweils exakt 33.554.432 Bytes aus php://input.
+  Länge und SHA-256 stimmten. Dieser Test enthält keinen vorgeschalteten Proxy.
+- Der integrierte PHP-Server lehnte mit 8M einen fast 32 MiB großen PUT
+  mit HTTP 413 ab. Mit 32M bestanden die API-Tests für einen PUT mit
+  8136 Seiten und einen PATCH mit 8127 geänderten Seiten. Der danach
+  heruntergeladene Stand wird byteweise geprüft.
+
+Der UI-Test erzeugt aus einem echten Testexport einen Tresor mit 8191
+SQLite-Seiten, simuliert HTTP 413 und versucht eine zu große Eingabe.
+Er exportiert die letzte gültige Fassung über die Fehlermeldung, prüft
+Entschlüsselung, SQLite-Integrität und Inhalt, wiederholt den Upload und
+spielt die Rettungsdatei über die UI wieder ein. Zum Schluss lädt er
+die Seite neu und entsperrt den Tresor.
+
 ## Frühere Messung der Synchronisation
 
 `npm run bench` verwendet den letzten Produktionsbuild.

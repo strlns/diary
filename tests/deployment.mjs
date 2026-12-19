@@ -54,6 +54,16 @@ try {
   chmodSync(external,0o700);
   writeFileSync(join(home,'config.php'),"<?php return __DIR__ . '/../../private';");
   assert.match(start(), /data-release=/);
+  if (process.getuid() !== 0) {
+    chmodSync(external,0o500);
+    const denied = start();
+    assert.match(denied,/D204/);
+    assert.ok(!denied.includes(tmp));
+    chmodSync(external,0o700);
+  }
+  php(['-r','$_SERVER["DOCUMENT_ROOT"]=$argv[1]; $_SERVER["REQUEST_URI"]="/diary/"; require $argv[2]; diary_log("[diary] Test.");',root,entry]);
+  assert.match(readFileSync(join(external,'diary.log'),'utf8'),/Test\./);
+  assert.equal(statSync(join(external,'diary.log')).mode & 0o777, 0o600);
   php([join(home,'bin/user.php'),'add','tester','--stdin'],'','test-login-101\ntest-login-101\n');
   mkdirSync(join(external,'sessions'),{mode:0o700});
   for (const [file,code,mode] of [['sessions','D213',0o700],['server.sqlite','D223',0o600]]) {

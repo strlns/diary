@@ -18,7 +18,7 @@ cd ./diary
 export PATH="/opt/homebrew/opt/php/bin:$PATH"
 chmod 700 var
 php bin/user.php add deinname
-php -d post_max_size=34M -d memory_limit=256M -S 127.0.0.1:8080 -t public public/router.php
+php -d post_max_size=32M -d memory_limit=256M -S 127.0.0.1:8080 -t public public/router.php
 ```
 
 [diary öffnen](http://127.0.0.1:8080/). Der integrierte Server ist für
@@ -84,13 +84,23 @@ entsperrtes Fenster auf einem anderen Gerät kann weiterhin Klartext zeigen.
 „Änderungen offen“ bedeutet, dass der letzte Stand möglicherweise nur im
 Arbeitsspeicher liegt. Nach etwa 250 ms exportiert der Browser SQLite und
 schreibt einen verschlüsselten Stand in IndexedDB. „Lokal verschlüsselt“
-bestätigt diesen Schritt. Der Upload startet gebündelt nach rund 1,1 Sekunden.
+bestätigt diesen Schritt. Nach zwei Sekunden Schreibpause fordert die App den Upload an. Bei fortlaufender
+Eingabe geschieht das spätestens nach zehn Sekunden, sofern der Browser die
+Timer ausführt. Ein laufender Upload oder die lokale Verschlüsselung kann den
+Start verzögern. Beim Wechsel in den Hintergrund versucht die App sofort zu speichern.
 „Synchronisiert“ erscheint nach Bestätigung der aktuellen Änderung durch den
 Server. Sperren und Abmelden warten auf ausstehende Arbeiten. Beim Verlassen
 der Seite kann der Browser laufende Arbeiten abbrechen. Auch lokaler Speicher
 kann gesperrt oder gelöscht werden.
 
-Bei einem Fehler erneut versuchen oder den lokalen Stand als Backup exportieren.
+Bei einem Fehler zuerst den lokalen Stand über „Backup exportieren“ sichern.
+Auch wenn der Server den Upload mit HTTP 413 abweist, wird das verschlüsselte
+Backup direkt im Browser erzeugt. Wenn SQLite bei 8191 Seiten keinen Platz
+mehr findet, enthält der Export den letzten gültigen Stand einschließlich
+lokaler, noch nicht hochgeladener Änderungen. Eine ausdrücklich abgewiesene
+Eingabe fehlt darin. Bei vollem Tresor vor dem Löschen von Notizen den Download prüfen.
+Gelöschte Daten geben Platz innerhalb von SQLite frei. Die Datei selbst kann groß bleiben.
+
 Nach Neuladen und Anmeldung ist eine lokale Sicherung am Zeitstempel wählbar.
 Dazu denselben Browser, dasselbe Profil, dieselbe Origin (inklusive Port) und
 dasselbe Konto verwenden. Ein Serverkontakt ist zum Anmelden und Öffnen nötig.
@@ -133,6 +143,9 @@ alle Einträge, Felder und Notizen.
   `X-Vault-Revision`. `PUT` ersetzt den Stand, `PATCH` aktualisiert verschlüsselte
   Seiten. Beide erfordern `If-Match` mit der numerischen Revision (anfangs 0).
   Prüfung und Speicherung laufen unter `BEGIN IMMEDIATE`. Bei Abweichung HTTP 409.
+- Bei einer vorgelagerten HTTP-413-Antwort versucht der Browser mit einem
+  leeren `POST /api/upload-limit` einen festen Hinweis im App-Log zu hinterlegen.
+  Die Anfrage erfordert eine gültige Sitzung und den CSRF-Token.
 - `frontend/database.ts` migriert in Transaktionen über `PRAGMA user_version`.
   Version 1 legt entries, fields, answers und notes an. Version 2 ergänzt den
   Notizordner, Version 3 das optionale Zeichen für offene Fragen. Ältere Sicherungen werden beim Öffnen migriert. Die Datenbank lebt in sql.js/WASM, die persistente Datei

@@ -148,6 +148,7 @@ test('failed upload survives reload and can be recovered',async ({page}) => {
 });
 
 test('delayed upload, missing acknowledgement and two tabs',async ({page,context}) => {
+  await page.clock.install();
   await create(page,'race');
   const second = await context.newPage();
   await second.goto('/');
@@ -170,6 +171,8 @@ test('delayed upload, missing acknowledgement and two tabs',async ({page,context
   await expect.poll(() => count).toBe(1);
   await review.fill('two');
   await expect(page.getByRole('status')).toHaveText('Lokal verschlüsselt');
+  // Let the next debounce expire while the first request is still in flight.
+  await page.clock.fastForward(2100);
   expect(count).toBe(1);
   release();
   await button(page,'Erneut versuchen').click();
@@ -503,4 +506,114 @@ test('Markdown editor retains history across preview and completes local links, 
   await page.locator('.list button').filter({hasText:'Essensplan'}).click();
   await expect(editor).toContainText('[[Einkauf]]');
   expect(issues).toEqual([]);
+});
+
+test('upload waits for a pause, has a deadline and flushes on lock', async ({page}) => {
+  await page.clock.install();
+  await create(page,'debounce');
+  await page.clock.pauseAt(new Date(Date.now()+3000));
+  const uploads: string[] = [];
+  page.on('request', r => {
+    if (['PUT','PATCH'].includes(r.method())) uploads.push(r.headers()['if-match']);
+  });
+  const review = page.getByLabel('Tagesrückblick');
+  await review.fill('one');
+  await page.clock.runFor(1500);
+  await expect(page.getByRole('status')).toHaveText('Lokal verschlüsselt');
+  await review.fill('two');
+  await page.clock.runFor(1999);
+  expect(uploads).toEqual([]);
+  await page.clock.runFor(1);
+  await synced(page);
+  expect(uploads).toEqual(['1']);
+
+  for (let i=0; i<10; i++) {
+    await review.fill('continuous '+i);
+    await page.clock.runFor(1000);
+    if (i<9) expect(uploads).toEqual(['1']);
+  }
+  await synced(page);
+  expect(uploads).toEqual(['1','2']);
+  // Hold a checkpoint past the idle timer. Its older snapshot must never win the race.
+  await page.evaluate(() => {
+    const encrypt = crypto.subtle.encrypt.bind(crypto.subtle);
+    const gate = new Promise<void>(resolve => window.addEventListener('resume-test',()=>resolve(),{once:true}));
+    crypto.subtle.encrypt = async (...args) => {
+      await gate;
+      return encrypt(...args);
+    };
+  });
+  await review.fill('intermediate');
+  await page.clock.runFor(300);
+  await review.fill('after slow checkpoint');
+  await page.clock.runFor(2000);
+  expect(uploads).toEqual(['1','2']);
+  await page.evaluate(() => window.dispatchEvent(new Event('resume-test')));
+  await synced(page);
+  expect(uploads).toEqual(['1','2','3']);
+  await review.fill('last edit');
+  await button(page,'Sperren').click();
+  await unlock(page);
+  await expect(review).toHaveValue('last edit');
+  await page.clock.runFor(11000);
+  expect(uploads).toEqual(['1','2','3','4']);
+});
+
+test('full vault rejects growth and exports a restorable encrypted backup',async ({page},info) => {
+  test.setTimeout(90000);
+  const {unseal,seal} = await import('../frontend/crypto');
+  const {writeFile} = await import('node:fs/promises');
+  await create(page,'fullvault');
+  const review = page.getByLabel('Tagesrückblick');
+  await review.fill('Letzter gültiger Stand');
+  await button(page,'Sicherung').click();
+  const download = page.waitForEvent('download');
+  await button(page,'Backup herunterladen').click();
+  const seed = await unseal(new Uint8Array(await readFile(await (await download).path())),pass);
+  const SQL = await initSqlJs();
+  const db = new SQL.Database(seed.plain);
+  const used = Number(db.exec('PRAGMA page_count')[0].values[0][0]);
+  // One overflow page carries 4092 bytes. Leave no spare pages for an expanding entry.
+  db.run("INSERT INTO notes(title,body) VALUES ('Test',printf('%.*c',?, 'X'))",[(8191-used)*4092]);
+  const plain = new Uint8Array(db.export());
+  db.close();
+  expect(plain.length).toBe(8191*4096);
+  const path = info.outputPath('full.diary');
+  await writeFile(path,await seal(seed.secret,plain));
+  async function restore(file:string) {
+    await page.getByLabel('Backup-Datei').setInputFiles(file);
+    await page.locator('#password').fill(pass);
+    page.once('dialog', d=>d.accept());
+    await button(page,'Backup prüfen').click();
+    await expect(review).toHaveValue('Letzter gültiger Stand',{timeout:15000});
+  }
+  await synced(page);
+  const report = page.waitForResponse('**/api/upload-limit');
+  await page.route('**/api/vault', r => r.fulfill({status:413}), {times:1});
+  await restore(path);
+  await expect(page.getByRole('alert')).toContainText('Upload zu groß');
+  const response = await report;
+  expect(response.status()).toBe(204);
+  expect(response.request().postData()).toBeNull();
+  await review.fill('X'.repeat(16000));
+  await expect(page.getByRole('alert')).toContainText('Tresor voll');
+  await expect(review).toHaveValue('Letzter gültiger Stand');
+  const rescue = page.waitForEvent('download');
+  await button(page,'Backup exportieren').click();
+  const file = await (await rescue).path();
+  const saved = await unseal(new Uint8Array(await readFile(file)),pass);
+  expect(saved.plain.length).toBe(8191*4096);
+  const check = new SQL.Database(saved.plain);
+  expect(check.exec('PRAGMA integrity_check')[0].values[0][0]).toBe('ok');
+  expect(check.exec('SELECT body FROM entries')[0].values[0][0]).toBe('Letzter gültiger Stand');
+  expect(check.exec('SELECT length(body) FROM notes')[0].values[0][0]).toBe((8191-used)*4092);
+  check.close();
+  await button(page,'Erneut versuchen').click();
+  await synced(page);
+  await button(page,'Sicherung').click();
+  await restore(file);
+  await synced(page);
+  await page.reload();
+  await unlock(page);
+  await expect(review).toHaveValue('Letzter gültiger Stand');
 });

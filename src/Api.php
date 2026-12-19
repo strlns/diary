@@ -26,6 +26,15 @@ final class Api
         $this->csrf();
         if ($path === '/api/login' && $method === 'POST') $this->login();
         if (!isset($_SESSION['user'])) $this->json(['error' => 'Bitte erneut anmelden.'], 401);
+        if ($path === '/api/upload-limit' && $method === 'POST') {
+            // Fixed, unverified client signal. No request values go into the log.
+            if (time() - ($_SESSION['limit_report'] ?? 0) >= 300) {
+                $_SESSION['limit_report'] = time();
+                \diary_log('[diary] Browser meldet HTTP 413 beim Upload. Proxy und Webserver-Limits prüfen.');
+            }
+            http_response_code(204);
+            exit;
+        }
         if ($path === '/api/vault' && in_array($method, ['HEAD','GET','PUT','PATCH'], true)) {
             $_SESSION['last_seen'] = time();
         }
@@ -111,15 +120,23 @@ final class Api
         exit;
     }
 
+    private function rejectSize(): never
+    {
+        \diary_log('[diary] Upload in PHP abgewiesen (HTTP 413, maximal 32 MiB).');
+        header('X-Diary-Upload-Error: size');
+        $this->json(['error' => 'Tresor zu groß (maximal 32 MiB).'], 413);
+    }
+
     private function upload(bool $patch): never
     {
         $expected = $_SERVER['HTTP_IF_MATCH'] ?? '';
         if (!preg_match('/^\d{1,12}$/D', $expected)) $this->json(['error' => 'Versionsnummer fehlt.'], 428);
-        if ((int)($_SERVER['CONTENT_LENGTH'] ?? 0) > Vault::MAX_BYTES) $this->json(['error' => 'Tresor zu groß (maximal 32 MiB).'], 413);
+        if ((int)($_SERVER['CONTENT_LENGTH'] ?? 0) > Vault::MAX_BYTES) $this->rejectSize();
         $bytes = file_get_contents('php://input', false, null, 0, Vault::MAX_BYTES + 1);
-        if ($bytes === false || strlen($bytes) > Vault::MAX_BYTES) $this->json(['error' => 'Upload zu groß oder unlesbar.'], 413);
-        if (isset($_SERVER['CONTENT_LENGTH']) && strlen($bytes) !== (int)$_SERVER['CONTENT_LENGTH']) {
-            $this->json(['error' => 'Unvollständiger Upload.'], 400);
+        if ($bytes !== false && strlen($bytes) > Vault::MAX_BYTES) $this->rejectSize();
+        if ($bytes === false || (isset($_SERVER['CONTENT_LENGTH']) && strlen($bytes) !== (int)$_SERVER['CONTENT_LENGTH'])) {
+            \diary_log('[diary] Upload unvollständig. Proxy, PHP-Limits und Verbindung prüfen.');
+            $this->json(['error' => 'Upload unvollständig. Backup exportieren und erneut versuchen.'], 400);
         }
         if (!$patch && !Vault::valid($bytes)) {
             $this->json(['error' => 'Ungültige Tresordatei.'], 400);

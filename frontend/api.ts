@@ -24,6 +24,13 @@ async function request(path: string, csrf?: string, init: RequestInit = {}) {
   } catch {
     throw Error('Server nicht erreichbar. Verbindung prüfen und erneut versuchen.');
   }
+  if (response.status === 413 && path === 'vault' && csrf && init.body instanceof Uint8Array) {
+    // A proxy can reject a large request before PHP sees it. Never forward its body or error text.
+    if (!response.headers.has('X-Diary-Upload-Error')) {
+      void request('upload-limit', csrf, {method:'POST'}).catch(() => {});
+    }
+    throw new HttpError(413, 'Upload zu groß für den Server (HTTP 413). Backup exportieren und das Größenlimit prüfen.');
+  }
   if (!response.ok) {
     const data = await response.json().catch(() => null);
     throw new HttpError(response.status, typeof data?.error === 'string' ? data.error : 'Serverfehler (' + response.status + ')');

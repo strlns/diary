@@ -20,7 +20,9 @@ export class Sync {
   private writing?: Promise<void>;
   private sending?: Promise<void>;
   private timer?: number;
-  private uploadTimer?: number;
+  private idleTimer?: number;
+  private deadlineTimer?: number;
+  private dueGeneration = 0;
   private error = '';
   private conflict = false;
   private closed = false;
@@ -57,12 +59,23 @@ export class Sync {
   change = () => {
     this.generation++;
     this.notify();
-    // Coalesce rapid keystrokes into fewer uploads.
-    if (!this.uploadTimer) this.uploadTimer = window.setTimeout(() => {
-      this.uploadTimer = undefined;
-      this.pump();
-    }, 1100);
+    clearTimeout(this.idleTimer);
+    this.idleTimer = window.setTimeout(this.requestUpload, 2000);
+    this.deadlineTimer ??= window.setTimeout(this.requestUpload, 10000);
     if (!this.timer) this.timer = window.setTimeout(this.checkpoint, 250);
+  };
+
+  private clearUploadTimers() {
+    clearTimeout(this.idleTimer);
+    clearTimeout(this.deadlineTimer);
+    this.idleTimer = this.deadlineTimer = undefined;
+  }
+
+  // Latch the requested generation even if encryption or a previous upload is still running.
+  private requestUpload = () => {
+    this.clearUploadTimers();
+    this.dueGeneration = this.generation;
+    return this.checkpoint();
   };
 
   backup() { return seal(this.secret, this.book.snapshot()); }
@@ -111,7 +124,10 @@ export class Sync {
   }
 
   private pump() {
-    if (this.uploadTimer || this.closed || this.error || this.sending || !this.ready || this.ready.generation <= this.confirmed) return;
+    if (this.closed || this.error || this.sending || !this.ready) return;
+    if (this.dueGeneration <= this.confirmed || this.ready.generation < this.dueGeneration) return;
+    // A newer checkpoint can cover the pending request while the network was busy.
+    if (this.ready.generation === this.generation) this.clearUploadTimers();
     this.sending = this.send(this.ready).catch((e: unknown) => {
       this.conflict = e instanceof HttpError && e.status === 409;
       this.error = e instanceof Error ? e.message : 'Upload fehlgeschlagen.';
@@ -144,10 +160,8 @@ export class Sync {
   }
 
   async flush(retry = false) {
-    clearTimeout(this.uploadTimer);
-    this.uploadTimer = undefined;
     if (retry && !this.conflict) this.error = '';
-    await this.checkpoint();
+    await this.requestUpload();
     while (this.sending || this.writing) await (this.writing ?? this.sending);
     return this.status;
   }
@@ -155,7 +169,7 @@ export class Sync {
   close() {
     if (this.closed) return;
     this.closed = true;
-    clearTimeout(this.uploadTimer);
+    this.clearUploadTimers();
     clearTimeout(this.timer);
     this.notify = () => {};
     this.book.close();
