@@ -137,27 +137,27 @@ function App() {
     replace={v => { open(v); remount(k => k+1); }}/>;
   const ready = session && (!user || exists !== undefined);
   const action = !user ? 'Anmelden' : importing ? 'Backup prüfen' : create ? 'Tresor anlegen' : draft ? 'Lokalen Stand öffnen' : 'Entsperren';
-  return <main class="auth">
+  return <main class={user ? 'auth' : 'auth login'}>
     <div class="welcome">
-      <div class="art">
+      {user && <div class="art">
         <div class="station">
           <img src={station} width="1254" height="1254" alt="Abendhimmel"/>
         </div>
         <Brand/>
-      </div>
+      </div>}
       <div class="gate" inert={busy} aria-busy={busy}>
         {user && <div class="row identity"><LockKeyhole/>{user.username}
           <button class="plain" disabled={busy} onClick={() => leave(true)}><LogOut/>Abmelden</button></div>}
-        {ready && <form key={action} class="stack" autoComplete={user ? 'off' : 'on'} onSubmit={e => {
+        {ready && <form key={action} class="stack" aria-label={action} autoComplete={user ? 'off' : 'on'} onSubmit={e => {
           e.preventDefault(); const form = e.currentTarget; void run(() => submit(form));
         }}>
-          <div><h1>{!user ? 'Willkommen zurück' : importing ? 'Backup importieren' : create ? 'Tresor anlegen' : 'Tresor entsperren'}</h1>
-            <p>{!user ? 'Melde dich bei deinem Tagebuch an.' : importing ?
+          {!user ? <LockInfo/> : <div><h1>{importing ? 'Backup importieren' : create ? 'Tresor anlegen' : 'Tresor entsperren'}</h1>
+            <p>{importing ?
               'Wähle deine .diary-Datei. Das Passwort des Backups bleibt dein Tresor-Passwort. Die Prüfung erfolgt auf diesem Gerät.' : create ?
               'Wähle ein eigenes Passwort, getrennt vom Login. Bei Verlust bleiben deine Daten unlesbar. Auch ein Login-Reset hilft dann nicht.' :
               draft ? 'Du öffnest eine lokale Sicherung. Bei einem Konflikt bleibt der Serverstand erhalten.' :
               'Dein Tresor-Passwort bleibt in diesem Browser.'}</p>
-          </div>
+          </div>}
           {!user && <label>Benutzername<span class="control"><UserRound/>
             <input name="username" required autoComplete="username" autoCapitalize="off" placeholder="Dein Benutzername"/>
           </span></label>}
@@ -169,7 +169,6 @@ function App() {
           {create && !importing && <Password label="Tresor-Passwort wiederholen" confirm/>}
           {error && <p role="alert">{error}</p>}
           <button class="primary" disabled={busy}>{busy ? 'Bitte warten …' : action}<ArrowRight/></button>
-          {!user && <LockInfo/>}
         </form>}
         {!ready && (error ? <><p role="alert">{error}</p><button disabled={busy} onClick={() => run(() => load())}>Erneut versuchen</button></> : 'Laden …')}
         {user && cacheWarning && <p role="alert">Lokale Wiederherstellung ist in diesem Browser nicht verfügbar.</p>}

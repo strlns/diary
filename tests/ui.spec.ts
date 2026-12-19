@@ -12,6 +12,9 @@ async function login(page: Page, user: string) {
 }
 async function create(page: Page, user: string) {
   await login(page,user);
+  await setupVault(page);
+}
+async function setupVault(page: Page) {
   await page.locator('#password').fill(pass);
   await page.locator('#confirm').fill(pass);
   await button(page,'Tresor anlegen').click();
@@ -40,6 +43,25 @@ for (const user of ['desktop','mobile']) test(user,async ({page},info) => {
   };
   await page.goto('/');
   await button(page,'Anmelden').waitFor();
+  await expect(page.locator('.art, .brand')).toHaveCount(0);
+  expect(await page.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.includes('twilight-')))).toBe(false);
+  await shot('login');
+  if (user === 'desktop') {
+    const devtools = await page.context().newCDPSession(page);
+    await devtools.send('DOM.enable');
+    await devtools.send('CSS.enable');
+    const {root} = await devtools.send('DOM.getDocument');
+    const {nodeId} = await devtools.send('DOM.querySelector',{nodeId:root.nodeId,selector:'#login-password'});
+    await devtools.send('CSS.forcePseudoState',{nodeId,forcedPseudoClasses:['autofill']});
+    await expect(page.locator('#login-password')).toHaveCSS('box-shadow',/inset/);
+    await devtools.detach();
+  }
+  const infoButton = button(page,'Wie ist mein Tresor geschützt?');
+  await infoButton.focus();
+  await expect(page.getByRole('tooltip')).toContainText('Browser');
+  await infoButton.press('Escape');
+  await expect(page.getByRole('tooltip')).toBeHidden();
+  await login(page,user);
   const picture = page.locator('.art img');
   await expect(picture).toHaveAttribute('src', /\/assets\/twilight-[\w-]+\.webp$/);
   await picture.evaluate((img: HTMLImageElement) => img.decode());
@@ -53,13 +75,8 @@ for (const user of ['desktop','mobile']) test(user,async ({page},info) => {
     await page.emulateMedia({reducedMotion:'reduce'});
     await expect(station).toHaveCSS('animation-name','none',{pseudo:'after'});
   }
-  await shot('login');
-  const infoButton = button(page,'Wie ist mein Tresor geschützt?');
-  await infoButton.focus();
-  await expect(page.getByRole('tooltip')).toContainText('Browser');
-  await infoButton.press('Escape');
-  await expect(page.getByRole('tooltip')).toBeHidden();
-  await create(page,user);
+  await shot('vault');
+  await setupVault(page);
   await page.evaluate(() => document.fonts.ready);
   await expect(page.locator('header h1')).toHaveCSS('font-family', /Space Grotesk/);
   expect(await page.evaluate(() => document.fonts.check('600 24px "Space Grotesk"'))).toBe(true);

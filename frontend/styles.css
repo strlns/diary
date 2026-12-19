@@ -58,6 +58,11 @@ label input,label textarea,label select { font-weight: 400; font-size: .97rem }
 .row,.control,.brand,.entry label span,.question span,.status,.account { display: flex; align-items: center; gap: 10px }
 .control { color: var(--soft); padding: 0 10px 0 14px; gap: 0 }
 .control input,.control button { background: transparent; border: 0; box-shadow: none; color: var(--ink) }
+.control input:is(:autofill, :-webkit-autofill) {
+  box-shadow: inset 0 0 0 1000px var(--well);
+  -webkit-text-fill-color: var(--ink);
+  caret-color: var(--ink);
+}
 .control button { color: var(--soft); width: 32px }
 .wrap { flex-wrap: wrap }
 .grow { flex: 1; min-width: 0; overflow-wrap: anywhere }
@@ -101,6 +106,13 @@ label input,label textarea,label select { font-weight: 400; font-size: .97rem }
 .gate h1 { font-size: clamp(2rem, 3vw, 2.6rem) }
 .gate form > div:first-child p { margin: 10px 0 }
 .gate .control { height: 49px }
+.auth.login { background: var(--bg) }
+.login .welcome { display: block; width: min(100%, 390px); min-height: 0; border-radius: 18px; box-shadow: none }
+.login .gate { padding: clamp(22px,6vw,36px); padding-top: 20px }
+.login .info button { color: #858bab }
+.login .info button:hover,.login .info button:focus-visible { color: var(--ink) }
+.login .info svg { width: 24px; height: 24px }
+.login .info [role=tooltip] { top: 100%; bottom: auto; z-index: 1 }
 .gate .primary { margin-top: 6px; height: 49px; font-size: 1rem }
 .identity svg,.entry label svg,.question svg,.dates > svg { color: var(--accent) }
 .identity { color: var(--soft); margin-bottom: 20px; overflow-wrap: anywhere }
