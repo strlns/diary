@@ -44,7 +44,7 @@ for file in ${paths}; do printf '%s' diary-test > "$file"; chmod 644 "$file"; do
         status = check(['-q','--user',basicUser]);
       }
       if (status !== '403') throw Error(status === '401'
-        ? 'Basic Auth verdeckt die Apache-Prüfung. HTTP_BASIC_AUTH_USERNAME auf den Benutzernamen setzen und erneut starten.'
+        ? 'Basic Auth verdeckt die Apache-Prüfung. HTTP_BASIC_AUTH_USERNAME und Passwort prüfen.'
         : 'Sperrtest fehlgeschlagen (HTTP ' + status + '). nginx und Apache prüfen.');
     }
   } finally { remote('rm -f ' + paths); }
