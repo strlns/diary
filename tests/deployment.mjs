@@ -1,11 +1,16 @@
 import { execFileSync } from 'node:child_process';
-import { statSync, cpSync, renameSync, existsSync, readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync, chmodSync } from 'node:fs';
+import { statSync, cpSync, renameSync, existsSync, readFileSync, readdirSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 
 const tmp = mkdtempSync(join(tmpdir(), 'diary-deploy-'));
+const notice = 'httpdocs/diary-app-data/THIRD_PARTY_NOTICES.md';
+function assertOnlyLicenseMarkdown(paths) {
+  assert.deepEqual(paths.filter(path => /\.(md|markdown)$/i.test(path)), [notice]);
+}
 try {
+  assertOnlyLicenseMarkdown(readdirSync('dist/web-toplevel',{recursive:true}));
   cpSync('dist/web-toplevel',tmp,{recursive:true,filter: path => !/\/diary-app-data\/(var|config\.php)$/.test(path)});
   const home = join(tmp,'httpdocs/diary-app-data');
   const root = join(tmp,'httpdocs');
@@ -95,8 +100,34 @@ try {
   renameSync(join(home,'config.saved'),join(home,'config.php'));
   const { assemble } = await import('../bin/build.mjs');
   writeFileSync(join(home,'var/server.sqlite'),'preserve');
-  assemble(tmp);
+  writeFileSync(join(home,'DEPLOYMENT.md'),'Stale build documentation');
+  mkdirSync(join(home,'examples'),{recursive:true});
+  writeFileSync(join(home,'examples/config.example.php'),'Stale configuration example');
+  const files = assemble(tmp);
+  assertOnlyLicenseMarkdown(files);
+  assertOnlyLicenseMarkdown(readdirSync(root,{recursive:true}).map(path => join('httpdocs',path)));
+  assert.ok(!existsSync(join(home,'examples/config.example.php')));
+  assert.deepEqual(readFileSync(join(tmp,notice)),readFileSync('THIRD_PARTY_NOTICES.md'));
   assert.equal(readFileSync(join(home,'var/server.sqlite'),'utf8'),'preserve');
   assert.match(readFileSync(join(home,'config.php'),'utf8'), /private/);
   console.log('Apache distribution, private paths, maintenance and SQLite backup OK');
+  const web = join(root,'diary');
+  mkdirSync(join(web,'old-release'));
+  writeFileSync(join(web,'old-release/app.js'),'old build');
+  writeFileSync(join(web,'assets/retired.js'),'old asset');
+  symlinkSync(home,join(web,'old-link'));
+  const webFiles = files.filter(path => path.startsWith('httpdocs/diary/')).map(path => path.slice('httpdocs/diary/'.length));
+  const mirror = list => execFileSync('php',[],{
+    cwd:tmp, input:readFileSync('scripts/mirror-web.php'), encoding:'utf8', stdio:['pipe','pipe','pipe'],
+    env:{...process.env, DIARY_WEB_MANIFEST:Buffer.from(JSON.stringify(list)).toString('base64')}
+  });
+  assert.throws(() => mirror([...webFiles,'assets/missing.js']));
+  assert.ok(existsSync(join(web,'assets/retired.js')));
+  assert.match(mirror(webFiles), /retired\.js/);
+  assert.ok(!existsSync(join(web,'old-release')));
+  assert.ok(!existsSync(join(web,'old-link')));
+  assert.deepEqual(readdirSync(web,{recursive:true,withFileTypes:true}).filter(entry => entry.isFile())
+    .map(entry => join(entry.parentPath,entry.name).slice(web.length+1)).sort(),webFiles.sort());
+  assert.equal(readFileSync(join(home,'var/server.sqlite'),'utf8'),'preserve');
+  assert.equal(mirror(webFiles),'');
 } finally { rmSync(tmp,{recursive:true,force:true}); }

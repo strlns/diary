@@ -46,13 +46,17 @@ Die App sendet Tresore per PUT oder PATCH als Binärdaten. Mit PHP-FPM war keine
 
 ## Was beim Deployment passiert
 
-`npm run build` baut nur lokal nach dist/web-toplevel/httpdocs/. `./bin/deploy.mjs --dry-run` zeigt die lokale Dateiliste. `npm run deploy` baut und verwendet SCP. Optional gibt es `--rsync` für Server mit rsync. Weder var/ noch config.php werden aus dem lokalen Build übertragen.
+`npm run build` baut lokal nach `dist/web-toplevel/httpdocs/`. `./bin/deploy.mjs --dry-run` zeigt die Dateiliste für den Upload. `npm run deploy` baut und überträgt diese Dateien per SCP. Optional gibt es `--rsync` für Server mit rsync.
+
+Das Paket enthält öffentliche Assets und Einstiegspunkte, Apache-Regeln sowie den privaten PHP-Code, Vorlagen und Wartungsskripte. `THIRD_PARTY_NOTICES.md` mit den Lizenztexten ist die einzige Markdown-Datei im Paket. Dokumentation, Entwicklungsdateien und Konfigurationsbeispiele bleiben im Quellrepo. `var/` und `config.php` auf dem Server werden beim Upload nicht überschrieben. Bereits übertragene Dokumentation bleibt bis zur manuellen Entfernung auf dem Server.
+
+Für die geplante Composer-Migration werden Produktionsabhängigkeiten aus `composer.lock` beim lokalen Build installiert. Die Paketliste wird dann gezielt um den Autoloader, benötigte Laufzeitdateien und Lizenzhinweise der PHP-Abhängigkeiten im geschützten App-Verzeichnis erweitert. Entwicklungsabhängigkeiten und Markdown-Dokumentation der Pakete bleiben außerhalb des Deployment-Pakets. Dabei müssen die von Composer generierten Pfade und Paketmetadaten erhalten bleiben.
 
 Pro Deployment baut OpenSSH eine gemeinsame Verbindung zu `diary.example.org` auf. Bei einem passphrasegeschützten Schlüssel genügt normalerweise eine Eingabe. Das Skript liest und speichert die Passphrase nicht. Es ändert weder die SSH-Konfiguration noch die Keychain. Der temporäre Kontrollsocket liegt in einem eigenen Ordner mit Modus 0700. Prozesse desselben lokalen Benutzers können die Verbindung während dieser Zeit mitbenutzen.
 
 Nach Erfolg oder Fehler schließt das Skript die Verbindung. Bei einem harten Abbruch beendet OpenSSH die Verbindung nach 120 Sekunden Leerlauf. Wenn sie während eines Deployments abreißt, brechen die Folgeaufrufe ohne weitere Passphrase-Abfrage ab. Das separate HTTP-Basic-Auth-Passwort für den Sperrtest kann weiterhin abgefragt werden.
 
-Das Skript installiert zuerst die Sperren in httpdocs/ und diary-app-data/. Zwei harmlose Testdateien mit den Endungen .css und .sqlite müssen per HTTPS jeweils 403 liefern. Bei einem Fehler bleiben die installierten Sperren bestehen. Keine Datenbank manuell hochladen. Bei HTTP 401 benötigt das Skript HTTP_BASIC_AUTH_USERNAME. Das Passwort jeweils am curl-Prompt eingeben. Einen anderen Benutzernamen für einen Lauf so festlegen.
+Das Skript installiert zuerst die Sperren in httpdocs/ und diary-app-data/. Zwei harmlose Testdateien mit den Endungen .css und .sqlite müssen per HTTPS jeweils 403 liefern. Bei einem Fehler bleiben die installierten Sperren bestehen. Keine Datenbank manuell hochladen. Bei HTTP 401 benötigt das Skript HTTP_BASIC_AUTH_USERNAME. Eine Passworteingabe am curl-Prompt genügt für beide Dateien. Bei abgewiesener Anmeldung sind insgesamt drei Versuche in derselben SSH-Sitzung möglich. Einen anderen Benutzernamen für einen Lauf so festlegen.
 
 ```sh
 HTTP_BASIC_AUTH_USERNAME='dein-name' ./bin/deploy.mjs
@@ -60,7 +64,7 @@ HTTP_BASIC_AUTH_USERNAME='dein-name' ./bin/deploy.mjs
 
 Beim ersten Wechsel kopiert das Skript die alte Datenbank aus /diary.example.org/diary-app-data/var/server.sqlite per SQLite VACUUM INTO und prüft die Kopie. Bestehende Konten und verschlüsselte Tresore bleiben erhalten. Die Quelle bleibt unangetastet. Sitzungen werden nicht übernommen. Eigene Datenpfade vor dem Umzug manuell prüfen.
 
-**Weitere Deployments** ersetzen Programmdateien einschließlich der drei .htaccess-Dateien. Die bestehende Zieldatenbank bleibt erhalten. Wenn nach der Übernahme die Datenbank fehlt, verhindert die Statusdatei im Domain-Verzeichnis einen erneuten Import. Diese Datei behalten. Keine Spiegelung mit Löschoption verwenden. Der Upload ist kein atomarer Versionswechsel.
+**Weitere Deployments** ersetzen Programmdateien einschließlich der drei .htaccess-Dateien. Nach erfolgreichem Upload gleicht das Skript ausschließlich `httpdocs/diary/` mit dem Build ab und entfernt dort Einträge, die im Build fehlen. Eigene Dateien außerhalb dieses Webroots ablegen. Im privaten Verzeichnis entfernt das Skript nur die temporären Prüfdateien und Kopien der Sperrregeln aus dem aktuellen Lauf, solange SSH erreichbar ist. Die bestehende Zieldatenbank bleibt erhalten. Wenn nach der Übernahme die Datenbank fehlt, verhindert die Statusdatei im Domain-Verzeichnis einen erneuten Import. Diese Datei behalten. Der Upload ist kein atomarer Versionswechsel.
 
 ## SSH und Wiederherstellung
 

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = join(root, 'dist/web-toplevel');
 
-// Only copy application files. Never mirror the development data directory.
+// The returned file list is also the deployment allowlist.
 export function assemble(target = output) {
   const filesBuilt = [];
   const home = join(target,'httpdocs/diary-app-data');
@@ -32,8 +32,11 @@ export function assemble(target = output) {
   files('src',join(home,'src'),/\.php$/);
   files('bin',join(home,'bin'),/\.php$/);
   files('templates',join(home,'templates'),/\.(html|js|png|webmanifest)$/);
-  for (const name of ['DEPLOYMENT.md','THIRD_PARTY_NOTICES.md','examples/config.example.php']) {
-    copy(name,join(home,name));
+  copy('THIRD_PARTY_NOTICES.md', join(home,'THIRD_PARTY_NOTICES.md'));
+  // Remove obsolete files from a reused build directory.
+  for (const name of ['DEPLOYMENT.md','examples/config.example.php']) {
+    const obsolete = join(home,name);
+    if (lstatSync(obsolete,{throwIfNoEntry:false})?.isFile()) unlinkSync(obsolete);
   }
   copy('examples/httpdocs/.htaccess',join(target,'httpdocs/.htaccess'));
   files('public',web,/^(index\.php|router\.php|\.htaccess|favicon\.svg)$/);
