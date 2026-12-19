@@ -1,0 +1,158 @@
+# diary
+
+**Kopierfertig für Apache unter /diary/** – siehe [Installationsanleitung](DEPLOYMENT.md). Mit `npm run build` die Serverstruktur in `dist/web-toplevel/` erzeugen und mit `node tests/deployment.mjs` prüfen. Nur den Inhalt von `web-toplevel/` in das Domain-Verzeichnis übertragen.
+
+Privates Tagebuch und verknüpfte Markdown-Notizen. PHP verwaltet Konten,
+Sitzungen und pro Konto einen verschlüsselten Tresor. Preact und sql.js
+öffnen die zweite SQLite-Datenbank im Arbeitsspeicher des Browsers.
+
+## Lokal starten
+
+Die gebauten Dateien liegen in `public/assets/`. Benötigt werden PHP ab 8.2
+mit PDO SQLite und Sessions sowie ein aktueller Browser mit Web Crypto,
+WebAssembly und möglichst IndexedDB. Die Pfade sind für macOS und Linux
+ausgelegt. Auf diesem Mac liegt PHP unter `/opt/homebrew/opt/php/bin/`.
+
+```sh
+cd ./diary
+export PATH="/opt/homebrew/opt/php/bin:$PATH"
+chmod 700 var
+php bin/user.php add deinname
+php -d post_max_size=34M -d memory_limit=256M -S 127.0.0.1:8080 -t public public/router.php
+```
+
+[diary öffnen](http://127.0.0.1:8080/). Der integrierte Server ist für
+lokale Tests. Es gibt keine vorkonfigurierten Konten. Benutzername mit
+3–64 Zeichen aus A–Z, a–z, 0–9, Punkt, Unterstrich und Bindestrich wählen.
+Das CLI fragt zweimal nach dem Login-Passwort (12–72 UTF-8-Bytes).
+Das CLI prüft vor dem Prompt, dass das Terminal die Eingabe verbirgt. Ohne bestätigte Maskierung bricht es ab. Hinweise zur SSH-Diagnose stehen in [DEPLOYMENT.md](DEPLOYMENT.md).
+
+Beim ersten Login ein separates langes Tresor-Passwort wählen und sicher
+aufbewahren. **Bei Verlust sind die verschlüsselten Inhalte unzugänglich.**
+`php bin/user.php password deinname` ändert nur den Server-Login und macht
+bestehende Sitzungen bei der nächsten API-Anfrage ungültig. Ein bereits
+entsperrtes Fenster auf einem anderen Gerät kann weiterhin Klartext zeigen.
+
+## Bedienung
+
+- Monat rechts oder links wechseln, dann einen Tag wählen. Die Pfeile am
+  Tagesformular wechseln direkt das Datum. Der Ring markiert heute, die
+  ausgefüllte Kachel die Auswahl. „Kalenderzeichen“ erklärt die eigenen Symbole.
+- Unter „Felder“ die sechs Startfelder anpassen, sortieren, ergänzen oder
+  archivieren. „Falls leer“ zeigt bei unbeantworteten aktiven Ja/Nein-Fragen das gewählte Zeichen, auch an Tagen ohne Eintrag. Es wird keine Antwort angelegt. Unter „Alle Emojis“ stehen die lokalen Unicode-18-Daten mit Suche und Kategorien bereit. Die Darstellung hängt von den installierten Schriften ab. „Offen“ entfernt die Antwort, „Nein“ ist eine eigene Antwort.
+  Zeichen drücken die eigene Konfiguration aus. Es gibt keine Gesundheitswertung.
+  Archivierte Antworten bleiben am ursprünglichen Tag sichtbar. Umbenennen und
+  Symboländerungen gelten rückwirkend. Für Typwechsel ein neues Feld anlegen.
+- „Notizen“ durchsucht Titel und Inhalte lokal. Jede Notiz kann einen Ordner
+  haben. In der Vorschau öffnet `[[Titel]]` eine Notiz oder bietet die Anlage
+  an. Rückverweise erscheinen darunter. Umbenennen schreibt Links in anderen
+  Notizen nicht um. Rohes HTML erscheint als Text, Bilder als Beschreibung.
+  Externe HTTP(S)-Links werden erst beim Anklicken geöffnet.
+- Import je UTF-8-Markdown-Datei bis 4 MiB. Der Markdown-Download der aktuellen
+  Notiz enthält **Klartext**. Für den kompletten Tresor „Sicherung“ verwenden.
+- Außerhalb von Eingabefeldern wechseln ← und → den Tag, mit Umschalt den
+  Monat. H springt zu heute. Strg+K bzw. ⌘K öffnet die Notizsuche.
+- „Sperren“ benachrichtigt andere aktive Tabs derselben Origin. Nach zehn Minuten Inaktivität sperrt sich der jeweilige Tab automatisch. „Abmelden“ beendet zusätzlich
+  die Serversitzung. Auf geteilten Rechnern alle entsperrten Tabs schließen.
+
+## Speichern und Wiederherstellen
+
+„Änderungen offen“ bedeutet, dass der letzte Stand möglicherweise nur im
+Arbeitsspeicher liegt. Nach etwa 250 ms exportiert der Browser SQLite und
+schreibt einen verschlüsselten Stand in IndexedDB. „Lokal verschlüsselt“
+bestätigt diesen Schritt. Der Upload startet gebündelt nach rund 1,1 Sekunden.
+„Synchronisiert“ erscheint nach Bestätigung der aktuellen Änderung durch den
+Server. Sperren und Abmelden warten auf ausstehende Arbeiten. Beim Verlassen
+der Seite kann der Browser laufende Arbeiten abbrechen. Auch lokaler Speicher
+kann gesperrt oder gelöscht werden.
+
+Bei einem Fehler erneut versuchen oder den lokalen Stand als Backup exportieren.
+Nach Neuladen und Anmeldung ist eine lokale Sicherung am Zeitstempel wählbar.
+Dazu denselben Browser, dasselbe Profil, dieselbe Origin (inklusive Port) und
+dasselbe Konto verwenden. Ein Serverkontakt ist zum Anmelden und Öffnen nötig.
+Bei verlorenem Login erst wieder anmelden. Ein anderer Tab kann noch aktiv sein.
+
+Bei einem Versionskonflikt zuerst das lokale Backup herunterladen, dann
+„Serverstand laden“ wählen, bestätigen und den Serverstand entsperren. Es gibt
+keine automatische Zusammenführung. Benötigte Notizen vor dem Wechsel als
+Markdown exportieren, einzelne Tageswerte manuell übertragen. Veraltete lokale
+Sicherungen erst nach Prüfung löschen. Bei einer fehlenden Upload-Antwort
+akzeptiert der Client einen später gemeldeten Konflikt nur dann als Erfolg,
+wenn die Bytes auf dem Server mit dem gesendeten Stand übereinstimmen.
+
+Regelmäßig unter „Sicherung“ ein vollständiges verschlüsseltes Backup
+herunterladen. Bei einem Konto ohne Tresor auf „Tresor anlegen“ direkt
+„Backup importieren“ wählen, die .diary-Datei auswählen, ihr Passwort eingeben
+und nach der Prüfung bestätigen. Das Backup-Passwort bleibt das Tresor-Passwort.
+Warte auf „Synchronisiert“, bevor du den Tab schließt.
+
+Für einen bestehenden Tresor unter „Sicherung“ die Datei wählen und das Passwort
+**dieser Datei** eingeben. Nach Prüfung von Authentizität, Schema und
+SQLite-Integrität das Ersetzen bestätigen. Die App startet dann
+einen Download des alten Stands und verschlüsselt die importierten Daten
+unter dem aktuellen Tresor-Passwort. Vorher eine eigene Sicherung prüfen,
+da der Browser Downloads blockieren kann. Eine Wiederherstellung ersetzt
+alle Einträge, Felder und Notizen.
+
+## Technik und Vertrauensgrenzen
+
+- PHP verwendet PDO, Sessions, bcrypt (Kostenfaktor 12) und einen zufälligen
+  CSRF-Token. Kein öffentliches Registrieren, keine PHP-Pakete erforderlich.
+  Maximal 15 Fehlversuche je Konto und Quell-IP im 15-Minuten-Fenster.
+  Proxys können dadurch mehrere Nutzer gemeinsam betreffen. Die Sitzung läuft
+  nach 30 Minuten ohne authentifizierte Tresor-Anfrage oder spätestens acht Stunden nach dem Login ab, ggf. früher
+  durch serverseitige Bereinigung. Cookies sind HttpOnly und SameSite=Strict.
+- `GET /api/session` liefert Login-Status und Token. `POST /api/login` wechselt
+  Sitzungs-ID und Token. `POST /api/logout` beendet die Sitzung. Alle Anfragen
+  außer der Session-Abfrage brauchen `X-CSRF-Token`. `HEAD /api/vault` liefert
+  nur Metadaten, `GET` den gesamten Tresor, bei leerem Konto 204. Revision in
+  `X-Vault-Revision`. `PUT` ersetzt den Stand, `PATCH` aktualisiert verschlüsselte
+  Seiten. Beide erfordern `If-Match` mit der numerischen Revision (anfangs 0).
+  Prüfung und Speicherung laufen unter `BEGIN IMMEDIATE`. Bei Abweichung HTTP 409.
+- `frontend/database.ts` migriert in Transaktionen über `PRAGMA user_version`.
+  Version 1 legt entries, fields, answers und notes an. Version 2 ergänzt den
+  Notizordner, Version 3 das optionale Zeichen für offene Fragen. Ältere Sicherungen werden beim Öffnen migriert. Die Datenbank lebt in sql.js/WASM, die persistente Datei
+  `server.sqlite` enthält nur Konten, Login-Limits, Metadaten und verschlüsselte
+  Tresore. IndexedDB enthält verschlüsselte Dateien und minimale Zuordnungs-
+  und Versionsdaten. Die App persistiert keine Entschlüsselungsschlüssel.
+  JavaScript kann eine vollständige RAM-Löschung nicht garantieren.
+- Beide Dateiversionen verwenden PBKDF2-HMAC-SHA-256 mit festen 600.000
+  Iterationen, zufälligem Salz (16 Bytes), UTF-8-Passwort und einem nicht
+  exportierbaren AES-256-GCM-Schlüssel. Jede Verschlüsselung erhält eine
+  neue zufällige 12-Byte-IV und ein 16-Byte-Tag. Siehe
+  [OWASP zur Passwortableitung](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
+  und [Web Crypto zu AES-GCM](https://developer.mozilla.org/en-US/docs/Web/API/AesGcmParams).
+- `DIARY001` ist das vollständige Backup. 8 ASCII-Bytes, Salz, IV, danach
+  die verschlüsselte SQLite-Datei samt Tag. Die ersten 36 Bytes sind
+  authentifizierte Zusatzdaten. Maximal 32 MiB inklusive Hülle.
+- `DIARY002` ist das Synchronisationsformat. 8 ASCII-Bytes, Salz, IV und
+  ein Tag über eine leere Nachricht mit den ersten 36 Bytes und der geordneten
+  Folge aller Seiten-IVs und -Tags als Zusatzdaten. Danach je Seite 12 Bytes
+  IV, 4096 Bytes Geheimtext und 16 Bytes Tag. Jede Seite bindet Format, Salz
+  und Seitenindex (uint32, Big Endian, ab 0) als Zusatzdaten ein. Unveränderte
+  Seiten werden unverändert übernommen. Vor Entschlüsselung der Seiten prüft
+  der Client die authentifizierte Liste. Ein lokaler Rettungsexport in diesem
+  Format kann ebenfalls eingespielt werden.
+- PATCH überträgt den neuen 52-Byte-Kopf, die neue Seitenzahl und sortierte
+  Paare aus Index und verschlüsseltem Seitensatz. Zahlen sind uint32 Big Endian.
+  Die Basis ist der letzte bestätigte Serverstand. Erstübertragung, Restore und
+  ungünstige Deltas verwenden PUT. Über 8136 Seiten bleibt bis zur 32-MiB-Grenze
+  nur das vollständige Format möglich. PHP kann nur die äußere Struktur prüfen.
+  Die verwendete Kryptografie und das Protokoll wurden nicht unabhängig auditiert.
+- Der Server sieht Konto, Zeit, Dateigröße und welche Seiten sich ändern.
+  Die App verhindert keine Rückgabe eines kompletten alten, gültigen Tresors
+  durch einen böswilligen Server. Ein aktiv manipulierter Server kann zudem
+  JavaScript austauschen und damit Klartext oder Passwort abgreifen. HTTPS und
+  optionale separate HTTP Basic Auth lösen dieses Vertrauensproblem nicht.
+  Auch Browsererweiterungen, Eingabehilfen, Passwortmanager und das Endgerät
+  liegen außerhalb der Kontrolle der App.
+
+## Entwicklung und Betrieb
+
+Node ab 22.12, für die Tests am einfachsten Node 24, npm und Chrome.
+`npm ci`, dann `npm run build` für Typprüfung und Produktionsbuild.
+`npm run dev` baut bei Änderungen neu. Parallel `npm run serve` starten und die
+PHP-Seite neu laden. `npm test` und `npm run bench` verwenden den zuletzt
+gebauten Stand. Details und Messwerte in [VALIDATION.md](VALIDATION.md).
+
+Für Apache gilt die [Deployment-Anleitung](DEPLOYMENT.md). Das Skript prüft die Apache-Sperren und übernimmt bei Bedarf einmalig die bisherige Serverdatenbank. Die Beispiele für eigene [Apache](examples/apache.conf)- oder [Nginx](examples/nginx.conf)-vHosts mit [PHP-FPM](examples/fpm.conf) verwenden dagegen die Quellstruktur mit public/ als Webroot. Sie sind unabhängig vom Apache-Build.

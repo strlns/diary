@@ -1,0 +1,390 @@
+import { readFile } from 'node:fs/promises';
+import initSqlJs from 'sql.js';
+import { test, expect, type Page } from '@playwright/test';
+
+const pass = 'vault-browser-only-117';
+function button(page: Page, name: string) { return page.getByRole('button',{name,exact:true}); }
+async function login(page: Page, user: string) {
+  await page.goto('/');
+  await page.getByLabel('Benutzername').fill(user);
+  await page.getByLabel('Login-Passwort',{exact:true}).fill('local-test-password');
+  await button(page,'Anmelden').click();
+}
+async function create(page: Page, user: string) {
+  await login(page,user);
+  await page.locator('#password').fill(pass);
+  await page.locator('#confirm').fill(pass);
+  await button(page,'Tresor anlegen').click();
+  await synced(page);
+}
+async function synced(page: Page) {
+  await expect(page.getByRole('status')).toHaveText('Synchronisiert');
+}
+async function unlock(page: Page) {
+  await page.locator('#password').fill(pass);
+  await button(page,'Entsperren').click();
+  await synced(page);
+}
+for (const user of ['desktop','mobile']) test(user,async ({page},info) => {
+  const issues: string[] = [];
+  if (user === 'mobile') await page.setViewportSize({width:390,height:844});
+  page.on('pageerror', e => issues.push(e.message));
+  page.on('console', m => { if (m.type()==='error') issues.push(m.text()); });
+  page.on('request', r => {
+    if (!r.url().startsWith('http://127.0.0.1:18746/') || r.url().includes(pass) ||
+        r.postDataBuffer()?.includes(pass) || r.postDataBuffer()?.includes('Privater Eintrag')) issues.push('request');
+  });
+  const shot = async (name:string) => {
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({path:info.outputPath(name+'.png'),fullPage:true});
+  };
+  await page.goto('/');
+  await button(page,'Anmelden').waitFor();
+  const picture = page.locator('.art img');
+  await expect(picture).toHaveAttribute('src', /\/assets\/twilight-[\w-]+\.webp$/);
+  await picture.evaluate((img: HTMLImageElement) => img.decode());
+  await expect(picture).toBeInViewport();
+  const station = page.locator('.station');
+  if (user === 'desktop') {
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await expect(station).toHaveCSS('animation-name','moonlight',{pseudo:'after'});
+    await expect(station).toHaveCSS('visibility','hidden',{pseudo:'after',timeout:7000});
+  } else {
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await expect(station).toHaveCSS('animation-name','none',{pseudo:'after'});
+  }
+  await shot('login');
+  const infoButton = button(page,'Wie ist mein Tresor geschützt?');
+  await infoButton.focus();
+  await expect(page.getByRole('tooltip')).toContainText('Browser');
+  await infoButton.press('Escape');
+  await expect(page.getByRole('tooltip')).toBeHidden();
+  await create(page,user);
+  await shot('day');
+  await button(page,'Felder').click();
+  for (const name of ['Detail','Gezeichnet?']) {
+    await button(page,'Neues Feld').click();
+    await page.getByLabel('Bezeichnung').fill(name);
+    if (name==='Gezeichnet?') {
+      await page.getByLabel('Feldtyp').selectOption('choice');
+      await page.getByRole('combobox',{name:'Bei Ja',exact:true}).selectOption('★');
+      await page.getByRole('combobox',{name:'Bei Nein',exact:true}).selectOption('×');
+      await button(page,'Alle Emojis · Falls leer').click();
+      await page.getByRole('searchbox',{name:'Emoji suchen'}).fill('Karotte');
+      await button(page,'Karotte').click();
+      await expect(page.getByRole('combobox',{name:'Falls leer',exact:true})).toHaveValue('🥕');
+    }
+    await button(page,'Feld speichern').click();
+  }
+  await button(page,'Tagebuch').click();
+  await page.getByLabel('Tagesrückblick').fill('Privater Eintrag');
+  await page.getByLabel('Detail').fill('Zeile 1\nZeile 2');
+  const group = page.getByRole('group',{name:'Gezeichnet?'});
+  const day = page.locator('.day[aria-pressed=true]');
+  for (const [label,icon] of [['Ja','★'],['Nein','×'],['Offen','🥕'],['Ja','★']]) {
+    await group.getByText(label,{exact:true}).click();
+    await expect(day.locator('small')).toHaveText(icon);
+  }
+  await button(page,'Nächster Monat').click();
+  await expect(page.getByLabel('Tagesrückblick')).toHaveValue('Privater Eintrag');
+  await button(page,'Nächster Tag').click();
+  await expect(page.getByLabel('Detail')).toHaveValue('');
+  await button(page,'Voriger Tag').click();
+  await expect(page.getByLabel('Detail')).toHaveValue('Zeile 1\nZeile 2');
+  await button(page,'Felder').click();
+  await button(page,'Detail archivieren').click();
+  await button(page,'Tagebuch').click();
+  await expect(page.locator('.archived')).toContainText('Zeile 1');
+  await button(page,'Notizen').click();
+  await button(page,'Neue Notiz').click();
+  await page.getByLabel('Titel').fill('Erste');
+  await button(page,'Speichern').click();
+  await page.getByLabel('Markdown',{exact:true}).fill('**Text** [[Zweite]] ![alt](https://example.org/i) [url](javascript:alert(1)) <img src=x onerror=alert(1)>');
+  await button(page,'Vorschau').click();
+  await expect(page.locator('article strong')).toHaveText('Text');
+  await expect(page.locator('article img,article a,article [onerror]')).toHaveCount(0);
+  await button(page,'Zweite').click();
+  await button(page,'Speichern').click();
+  await expect(page.getByText('Rückverweise')).toBeVisible();
+  await page.getByLabel('Markdown',{exact:true}).fill('Zweiter Inhalt');
+  await button(page,'Sperren').click();
+  await expect(page.getByText('Zweiter Inhalt')).toHaveCount(0);
+  await unlock(page);
+  await expect(day.locator('small')).toHaveText('★');
+  await page.reload();
+  await unlock(page);
+  await expect(page.getByLabel('Tagesrückblick')).toHaveValue('Privater Eintrag');
+  await page.keyboard.press('Control+k');
+  await page.getByLabel('Notizen durchsuchen').fill('Inhalt');
+  await page.locator('.list button').click();
+  await expect(page.getByLabel('Markdown',{exact:true})).toHaveValue('Zweiter Inhalt');
+  await button(page,'Abmelden').click();
+  await expect(button(page,'Anmelden')).toBeVisible();
+  expect(issues).toEqual([]);
+});
+
+test('failed upload survives reload and can be recovered',async ({page}) => {
+  await create(page,'offline');
+  await page.route('**/api/vault', r => r.request().method()!=='GET' ? r.abort() : r.continue());
+  await page.getByLabel('Tagesrückblick').fill('offline body');
+  await expect(page.getByRole('status')).toHaveText('Lokal verschlüsselt');
+  await expect(page.getByRole('alert')).toContainText('nicht erreichbar');
+  await page.unroute('**/api/vault');
+  await page.reload();
+  await page.locator('.drafts .row button').first().click();
+  await page.locator('#password').fill(pass);
+  await button(page,'Lokalen Stand öffnen').click();
+  await synced(page);
+  await page.reload();
+  await unlock(page);
+  await expect(page.getByLabel('Tagesrückblick')).toHaveValue('offline body');
+});
+
+test('delayed upload, missing acknowledgement and two tabs',async ({page,context}) => {
+  await create(page,'race');
+  const second = await context.newPage();
+  await second.goto('/');
+  await unlock(second);
+  const review = page.getByLabel('Tagesrückblick');
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  let count = 0;
+  await page.route('**/api/vault',async route => {
+    if (route.request().method() === 'GET') return route.continue();
+    count++;
+    if (count === 1) await gate;
+    if (count === 2) {
+      await route.fetch();
+      return route.abort();
+    }
+    await route.continue();
+  });
+  await review.fill('one');
+  await expect.poll(() => count).toBe(1);
+  await review.fill('two');
+  await expect(page.getByRole('status')).toHaveText('Lokal verschlüsselt');
+  expect(count).toBe(1);
+  release();
+  await button(page,'Erneut versuchen').click();
+  await synced(page);
+  await second.getByLabel('Tagesrückblick').fill('conflicting edit');
+  await expect(second.getByRole('alert')).toContainText('anderen Gerät');
+  const download = second.waitForEvent('download');
+  await button(second,'Backup exportieren').click();
+  expect((await download).suggestedFilename()).toMatch(/\.diary$/);
+  second.once('dialog', d => d.accept());
+  await button(second,'Serverstand laden').click();
+  await unlock(second);
+  await expect(second.getByLabel('Tagesrückblick')).toHaveValue('two');
+});
+
+test('logout in another tab requires fresh login and allows recovery',async ({ page, context }) => {
+  await create(page,'session');
+  const second = await context.newPage();
+  await second.goto('/');
+  await page.route('**/api/vault', r => r.request().method()==='PATCH' ? r.abort() : r.continue());
+  await page.getByLabel('Tagesrückblick').fill('session recovery');
+  await button(second,'Abmelden').click();
+  await expect(button(second,'Anmelden')).toBeVisible();
+  await expect(button(page,'Anmelden')).toBeVisible();
+  await page.unroute('**/api/vault');
+  await login(page,'session');
+  await page.locator('.drafts .row button').first().click();
+  await page.locator('#password').fill(pass);
+  await button(page,'Lokalen Stand öffnen').click();
+  await synced(page);
+  await expect(page.getByLabel('Tagesrückblick')).toHaveValue('session recovery');
+});
+
+test('restore only after password, SQLite checks and confirmation', async ({page}) => {
+  await create(page,'restore');
+  const review = page.getByLabel('Tagesrückblick');
+  await review.fill('old content');
+  await button(page,'Sicherung').click();
+  const download = page.waitForEvent('download');
+  await button(page,'Backup herunterladen').click();
+  const path = await (await download).path();
+  await button(page,'Tagebuch').click();
+  await review.fill('new content');
+  await synced(page);
+  await button(page,'Sicherung').click();
+  const submit = async (value: string,file: string | Buffer=path) => {
+    await page.getByLabel('Backup-Datei').setInputFiles(typeof file === 'string' ? file :
+      { name:'bad.diary',mimeType:'application/octet-stream',buffer:file });
+    await page.locator('#password').fill(value);
+    await button(page,'Backup prüfen').click();
+  };
+  await submit('bad');
+  await expect(page.getByRole('alert')).toContainText('Passwort falsch');
+  const { derive, seal, unseal } = await import('../frontend/crypto');
+  await submit(pass,Buffer.from(await seal(await derive(pass),new Uint8Array(4096))));
+  await expect(page.getByRole('alert')).toContainText('SQLite-Struktur');
+  page.once('dialog', d => d.dismiss());
+  await submit(pass);
+  await button(page,'Tagebuch').click();
+  await expect(review).toHaveValue('new content');
+  await button(page,'Sicherung').click();
+  // Both older schemas must pass validation before migration.
+  const SQL = await initSqlJs();
+  const backup = await unseal(new Uint8Array(await readFile(path)),pass);
+  const old = new SQL.Database(backup.plain);
+  old.run("ALTER TABLE fields DROP COLUMN empty_icon; PRAGMA user_version=2;");
+  const v2 = await seal(backup.secret, new Uint8Array(old.export()));
+  page.once('dialog', d => d.accept());
+  await submit(pass,Buffer.from(v2));
+  await expect(review).toHaveValue('old content');
+  await synced(page);
+  await button(page,'Sicherung').click();
+  old.run("ALTER TABLE notes DROP COLUMN folder; PRAGMA user_version=1;");
+  old.run('INSERT INTO notes(title,body) VALUES (?,?)',['Original','Bestehende Notiz']);
+  const migrated = await seal(backup.secret, new Uint8Array(old.export()));
+  old.close();
+  page.once('dialog', d => d.accept());
+  await submit(pass,Buffer.from(migrated));
+  await expect(review).toHaveValue('old content');
+  await synced(page);
+  await page.reload();
+  await unlock(page);
+  await expect(review).toHaveValue('old content');
+  await button(page,'Notizen').click();
+  await expect(page.getByLabel('Markdown',{exact:true})).toHaveValue('Bestehende Notiz');
+});
+
+test('Markdown import, rename, export, delete, date shortcuts',async ({page}) => {
+  await create(page,'notes');
+  const date = page.getByLabel('Datum auswählen');
+  await date.fill('2024-02-28');
+  await button(page,'Nächster Tag').click();
+  await expect(date).toHaveValue('2024-02-29');
+  await page.getByLabel('Tagesrückblick').press('ArrowRight');
+  await expect(date).toHaveValue('2024-02-29');
+  await page.getByLabel('Tagesrückblick').blur();
+  await page.keyboard.press('ArrowRight');
+  await expect(date).toHaveValue('2024-03-01');
+  for (let i=0; i<5; i++) await page.keyboard.press('ArrowLeft');
+  await expect(date).toHaveValue('2024-02-25');
+  for (let i=0; i<5; i++) await page.keyboard.press('ArrowRight');
+  await expect(date).toHaveValue('2024-03-01');
+  await button(page,'Notizen').click();
+  await page.getByLabel('Markdown importieren').setInputFiles({
+    name:'Probe.md',mimeType:'text/markdown',buffer:Buffer.from('## Überschrift')
+  });
+  await page.getByLabel('Ordner (optional)').fill('Proben');
+  await button(page,'Speichern').click();
+  await expect(page.getByLabel('Markdown',{exact:true})).toHaveValue('## Überschrift');
+  await button(page,'Notiz umbenennen').click();
+  await page.getByLabel('Titel').fill('Neu');
+  await button(page,'Speichern').click();
+  const file = page.waitForEvent('download');
+  await button(page,'Markdown exportieren').click();
+  expect((await file).suggestedFilename()).toBe('Neu.md');
+  page.once('dialog',d=>d.dismiss());
+  await button(page,'Notiz löschen').click();
+  page.once('dialog',d=>d.accept());
+  await button(page,'Notiz löschen').click();
+  await expect(page.getByText('Noch keine Notizen')).toBeVisible();
+  await synced(page);
+});
+
+test('missing browser cache and failed upload block silent logout',async ({page}) => {
+  await page.addInitScript(() => { Object.defineProperty(window,'indexedDB',{value:undefined}); });
+  await create(page,'private');
+  await page.route('**/api/vault', r => r.request().method()!=='GET' ? r.abort() : r.continue());
+  await page.getByLabel('Tagesrückblick').fill('only in memory');
+  await expect(page.getByRole('alert')).toContainText('Kein lokaler Speicher');
+  await expect(page.getByRole('status')).toHaveText('Änderungen offen');
+  page.once('dialog',d=>d.dismiss());
+  const file = page.waitForEvent('download');
+  await button(page,'Abmelden').click();
+  expect((await file).suggestedFilename()).toMatch(/\.diary$/);
+  await expect(page.getByLabel('Tagesrückblick')).toHaveValue('only in memory');
+  await page.unroute('**/api/vault');
+  await button(page,'Erneut versuchen').click();
+  await synced(page);
+});
+
+test('idle timeout and explicit lock across tabs',async ({page,context}) => {
+  await page.clock.install();
+  await create(page,'idle');
+  await page.clock.fastForward(601000);
+  await expect(button(page,'Entsperren')).toBeVisible();
+  await unlock(page);
+  const second = await context.newPage();
+  await second.goto('/');
+  await unlock(second);
+  await button(page,'Sperren').click();
+  await expect(button(second,'Entsperren')).toBeVisible();
+});
+
+test('release change blocks the app until confirmed',async ({page}) => {
+  await page.goto('/');
+  await expect(button(page,'Anmelden')).toBeVisible();
+  await page.evaluate(() => localStorage.setItem('diary.release.v1', JSON.stringify({release:'old',date:'01.01.2026'})));
+  let loads = 0;
+  page.on('request', r => { if (r.url().endsWith('/assets/app.js')) loads++; });
+  await page.reload();
+  await expect(page.getByRole('heading')).toContainText('01.01.2026');
+  await button(page,'Nein, abbrechen').click();
+  await expect(page.locator('#app')).toContainText('Abgebrochen');
+  expect(loads).toBe(0);
+  await page.reload();
+  await button(page,'Ja, weiter').click();
+  await expect(button(page,'Anmelden')).toBeVisible();
+  await page.reload();
+  await expect(button(page,'Anmelden')).toBeVisible();
+});
+
+test('first login imports an encrypted backup without creating an empty vault', async ({page,context}) => {
+  await create(page,'exporter');
+  await page.getByLabel('Tagesrückblick').fill('Aus meiner Sicherung');
+  await synced(page);
+  await button(page,'Sicherung').click();
+  const download = page.waitForEvent('download');
+  await button(page,'Backup herunterladen').click();
+  const file = await (await download).path();
+  await button(page,'Abmelden').click();
+  await expect(button(page,'Anmelden')).toBeVisible();
+
+  await page.setViewportSize({width:375,height:812});
+  await login(page,'firstimport');
+  await button(page,'Backup importieren').click();
+  await button(page,'Zurück zum leeren Tresor').click();
+  await button(page,'Backup importieren').click();
+  const stale = await context.newPage();
+  await stale.goto('/');
+  await button(stale,'Backup importieren').click();
+  const writes: string[] = [];
+  context.on('request',req => {
+    if (['PUT','PATCH'].includes(req.method())) writes.push(req.headers()['if-match']);
+  });
+  const choose = page.getByLabel('Backup-Datei');
+  const submit = async (target:Page, value:string) => {
+    await target.getByLabel('Passwort des Backups',{exact:true}).fill(value);
+    await button(target,'Backup prüfen').click();
+  };
+  await choose.setInputFiles({name:'defekt.diary',mimeType:'application/octet-stream',buffer:Buffer.alloc(10)});
+  await submit(page,pass);
+  await expect(page.getByRole('alert')).toContainText('Tresordatei');
+  await choose.setInputFiles(file);
+  await submit(page,'falsch');
+  await expect(page.getByRole('alert')).toContainText('Passwort falsch');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  page.once('dialog',d=>d.dismiss());
+  await submit(page,pass);
+  await expect(button(page,'Backup prüfen')).toBeEnabled();
+  expect(writes).toEqual([]);
+  page.once('dialog',d=>d.accept());
+  await submit(page,pass);
+  await synced(page);
+  await expect(page.getByLabel('Tagesrückblick')).toHaveValue('Aus meiner Sicherung');
+  await stale.getByLabel('Backup-Datei').setInputFiles(file);
+  stale.once('dialog',d=>d.accept());
+  await submit(stale,pass);
+  await expect(stale.getByRole('alert')).toContainText('Inzwischen');
+  await expect(button(stale,'Entsperren')).toBeVisible();
+  expect(writes).toEqual(['0']);
+  await page.reload();
+  await unlock(page);
+  await expect(page.getByLabel('Tagesrückblick')).toHaveValue('Aus meiner Sicherung');
+  await expect(button(page,'Backup importieren')).toHaveCount(0);
+});

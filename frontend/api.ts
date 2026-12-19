@@ -1,0 +1,63 @@
+import { patch } from './pages';
+import type { Bytes } from './crypto';
+
+export type User = { id: number; username: string };
+export type Session = { user: User | null; csrf: string };
+export type Snapshot = { revision: number; bytes: Bytes };
+
+export class HttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function request(path: string, csrf?: string, init: RequestInit = {}) {
+  const headers = new Headers(init.headers);
+  if (csrf) headers.set('X-CSRF-Token', csrf);
+  let response: Response;
+  try {
+    response = await fetch('./api/' + path, {
+      ...init, headers, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(init.body instanceof Uint8Array ? 180000 : 30000)
+    });
+  } catch {
+    throw Error('Server nicht erreichbar. Verbindung prüfen und erneut versuchen.');
+  }
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new HttpError(response.status, typeof data?.error === 'string' ? data.error : 'Serverfehler (' + response.status + ')');
+  }
+  return response;
+}
+
+export async function session(): Promise<Session> {
+  return (await request('session')).json();
+}
+export async function login(csrf: string, username: string, password: string): Promise<Session> {
+  return (await request('login', csrf, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password })
+  })).json();
+}
+export async function logout(csrf: string) {
+  await request('logout', csrf, { method: 'POST' });
+}
+export async function download(csrf: string, metadataOnly = false): Promise<Snapshot> {
+  const response = await request('vault', csrf, { method: metadataOnly ? 'HEAD' : 'GET' });
+  const rev = response.headers.get('X-Vault-Revision');
+  if (!rev || !/^\d+$/.test(rev) || (response.status === 204) !== (Number(rev) === 0)) {
+    throw Error('Ungültige Serverantwort.');
+  }
+  return { revision: Number(rev), bytes: new Uint8Array(await response.arrayBuffer()) };
+}
+export async function upload(csrf: string, { revision, bytes }: Snapshot, base?: Bytes) {
+  const delta = patch(base, bytes);
+  const response = await request('vault', csrf, {
+    method: delta ? 'PATCH' : 'PUT', body: delta ?? bytes,
+    headers: { 'If-Match': String(revision), 'Content-Type': 'application/octet-stream' }
+  });
+  const result = await response.json();
+  if (result.revision !== revision + 1) throw Error('Upload nicht bestätigt.');
+  return result.revision as number;
+}

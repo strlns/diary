@@ -1,0 +1,16 @@
+/var/*
+!/var/.gitkeep
+/node_modules/
+/test-results/
+/config.php
+/dist/
+.DS_Store
+/HANDOVER.md
+.env
+.env.*
+!.env.example
+*.diary
+*.sqlite
+*.sqlite-*
+*.sqlite.*
+*.sqlite*.attachments/

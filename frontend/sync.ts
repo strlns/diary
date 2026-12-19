@@ -1,0 +1,163 @@
+import { download, upload, HttpError } from './api';
+import { forget, keep, type Draft } from './cache';
+import { sealPages, type PageState } from './pages';
+import { seal, type Secret, type Bytes } from './crypto';
+import type { Book } from './database';
+
+export type Status = { label: string; error: string; conflict: boolean; clean: boolean; local: boolean };
+type Saved = { draft: Draft; generation: number };
+export function same(a: Uint8Array, b: Uint8Array) {
+  return a.length === b.length && a.every((byte, i) => byte === b[i]);
+}
+
+// One writer per tab. Local checkpoints continue even during a slow upload.
+export class Sync {
+  private id = crypto.randomUUID();
+  private generation = 0;
+  private confirmed = 0;
+  private cached = 0;
+  private ready?: Saved;
+  private writing?: Promise<void>;
+  private sending?: Promise<void>;
+  private timer?: number;
+  private uploadTimer?: number;
+  private error = '';
+  private conflict = false;
+  private closed = false;
+  private book: Book;
+  private secret: Secret;
+  private owner: string;
+  private csrf: string;
+  private revision: number;
+  private recovered?: Draft;
+  private previous?: PageState;
+  private server?: Bytes;
+  notify = () => {};
+
+  constructor(book: Book, secret: Secret, owner: string, csrf: string, revision: number, recovered?: Draft, initial?: PageState) {
+    this.book = book;
+    this.secret = secret;
+    this.owner = owner;
+    this.csrf = csrf;
+    this.revision = revision;
+    this.recovered = recovered;
+    this.previous = initial;
+    this.server = initial?.bytes;
+  }
+
+  get base() { return this.revision; }
+
+  get status(): Status {
+    const clean = this.confirmed === this.generation;
+    const local = !clean && this.cached === this.generation;
+    const label = clean ? 'Synchronisiert' : local ? 'Lokal verschlüsselt' : 'Änderungen offen';
+    return { label, clean, local, error: this.error, conflict: this.conflict };
+  }
+
+  change = () => {
+    this.generation++;
+    this.notify();
+    // Coalesce rapid keystrokes into fewer uploads.
+    if (!this.uploadTimer) this.uploadTimer = window.setTimeout(() => {
+      this.uploadTimer = undefined;
+      this.pump();
+    }, 1100);
+    if (!this.timer) this.timer = window.setTimeout(this.checkpoint, 250);
+  };
+
+  backup() { return seal(this.secret, this.book.snapshot()); }
+
+  private checkpoint = () => {
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    if (this.writing) return this.writing;
+    if (this.closed || this.status.clean) return;
+    if (this.ready?.generation === this.generation) {
+      this.pump();
+      return;
+    }
+    this.writing = this.capture().catch(() => {
+      this.error = 'Verschlüsselung fehlgeschlagen. Bitte erneut versuchen.';
+    }).finally(() => {
+      this.writing = undefined;
+      this.notify();
+      this.pump();
+    });
+    return this.writing;
+  };
+
+  private async capture() {
+    do {
+      const generation = this.generation;
+      const plain = this.book.snapshot();
+      // Keep support for legacy backups within a few pages of the 32 MiB limit.
+      const bytes = plain.length / 4096 > 8136
+        ? await seal(this.secret,plain)
+        : await sealPages(this.secret,plain,this.previous);
+      this.previous = { bytes,plain };
+      const draft = { id: this.id, owner: this.owner, time: Date.now(), token: crypto.randomUUID(),
+        revision: this.revision, bytes };
+      try {
+        await keep(draft);
+        this.cached = generation;
+      } catch {
+        // Still try the server. Never claim the failed local checkpoint.
+        this.cached = 0;
+      }
+      this.ready = { draft, generation };
+      this.notify();
+      this.pump();
+    } while (this.ready.generation !== this.generation);
+  }
+
+  private pump() {
+    if (this.uploadTimer || this.closed || this.error || this.sending || !this.ready || this.ready.generation <= this.confirmed) return;
+    this.sending = this.send(this.ready).catch((e: unknown) => {
+      this.conflict = e instanceof HttpError && e.status === 409;
+      this.error = e instanceof Error ? e.message : 'Upload fehlgeschlagen.';
+      if (!this.cached) this.error += ' Kein lokaler Speicher verfügbar. Backup herunterladen!';
+    }).finally(() => {
+      this.sending = undefined;
+      this.notify();
+      this.pump();
+    });
+  }
+
+  private async send({ draft, generation }: Saved) {
+    try {
+      this.revision = await upload(this.csrf, { bytes: draft.bytes, revision: this.revision }, this.server);
+    } catch (e) {
+      // A lost response can mean a committed upload. Only acknowledge identical bytes.
+      if (e instanceof HttpError && e.status === 409) {
+        const server = await download(this.csrf);
+        if (!same(server.bytes, draft.bytes)) throw e;
+        this.revision = server.revision;
+      } else throw e;
+    }
+    this.server = draft.bytes;
+    this.confirmed = generation;
+    await forget(draft).catch(() => {});
+    if (this.recovered) {
+      await forget(this.recovered).catch(() => {});
+      this.recovered = undefined;
+    }
+  }
+
+  async flush(retry = false) {
+    clearTimeout(this.uploadTimer);
+    this.uploadTimer = undefined;
+    if (retry && !this.conflict) this.error = '';
+    await this.checkpoint();
+    while (this.sending || this.writing) await (this.writing ?? this.sending);
+    return this.status;
+  }
+
+  close() {
+    if (this.closed) return;
+    this.closed = true;
+    clearTimeout(this.uploadTimer);
+    clearTimeout(this.timer);
+    this.notify = () => {};
+    this.book.close();
+  }
+}

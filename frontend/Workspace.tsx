@@ -1,0 +1,207 @@
+import { useLayoutEffect, useState, useRef } from 'preact/hooks';
+import { BookOpen, CloudCheck, CloudUpload, Download, FileText, HardDrive, LockKeyhole, LogOut, SlidersHorizontal, Upload } from 'lucide-preact';
+import type { Book } from './database';
+import { readBackup } from './backup';
+import type { Secret } from './crypto';
+import { owner, type Draft } from './cache';
+import type { User } from './api';
+import type { PageState } from './pages';
+import { Sync } from './sync';
+import { Fields } from './Fields';
+import { Notes } from './Notes';
+import { iso, Journal } from './Journal';
+import { backupFile, Brand, message, Password, password } from './common';
+
+export type Vault = { book: Book; secret: Secret; revision: number; draft?: Draft; restored?: boolean; initial?: PageState };
+type Props = { vault: Vault; user: User; csrf: string; leave: (logout: boolean, broadcast?: boolean) => void; replace: (v: Vault) => void };
+const pages = { Tagebuch: BookOpen, Notizen: FileText, Felder: SlidersHorizontal, Sicherung: HardDrive };
+type Page = keyof typeof pages;
+
+export function Workspace({ vault, user, csrf, leave, replace }: Props) {
+  const [shield, cover] = useState(false);
+  const locking = useRef(false);
+  const [rescue, setRescue] = useState<Awaited<ReturnType<Sync['backup']>>>();
+  const { book, secret } = vault;
+  const [sync] = useState(() => new Sync(book,secret,owner(user),csrf,vault.revision,vault.draft,vault.initial));
+  const [page, navigate] = useState<Page>('Tagebuch');
+  const [focus, search] = useState(0);
+  const [day, select] = useState(iso());
+  const [status, update] = useState(sync.status);
+  const [busy, block] = useState(false);
+  const [error, fail] = useState('');
+  useLayoutEffect(() => {
+    book.changed = sync.change;
+    book.rejected = reason => {
+      fail(reason);
+      update(sync.status);
+      window.scrollTo(0,0);
+    };
+    sync.notify = () => update(sync.status);
+    if (!vault.revision || vault.draft || vault.restored) {
+      sync.change();
+      void sync.flush();
+    }
+    function key(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !document.querySelector('.workspace[inert]')) {
+        e.preventDefault(); navigate('Notizen'); search(i => i+1);
+      }
+    }
+    function warn(e: BeforeUnloadEvent) {
+      if (!sync.status.clean && !sync.status.local) { e.preventDefault(); e.returnValue = true; }
+    }
+    function hide() { if (document.hidden) void sync.flush(); }
+    function retry() { void sync.flush(true); }
+    window.addEventListener('keydown',key);
+    window.addEventListener('beforeunload',warn);
+    window.addEventListener('online',retry);
+    document.addEventListener('visibilitychange',hide);
+    return () => {
+      window.removeEventListener('keydown',key);
+      window.removeEventListener('beforeunload',warn);
+      window.removeEventListener('online',retry);
+      document.removeEventListener('visibilitychange',hide);
+      sync.close();
+    };
+  },[sync]);
+
+  // Cover immediately, even when a write or network request is still in flight.
+  useLayoutEffect(() => {
+    const timeout = 10 * 60_000;
+    let deadline = Date.now() + timeout;
+    let timer: number;
+    const channel = new BroadcastChannel('diary-lock');
+    function check(event?: Event) {
+      if (locking.current) return;
+      if (Date.now() >= deadline || event?.type === 'message') {
+        locking.current = true;
+        fail('');
+        cover(true);
+        return;
+      }
+      if (event?.isTrusted && ['keydown','pointerdown','input','wheel'].includes(event.type)) {
+        deadline = Date.now() + timeout;
+      }
+      clearTimeout(timer);
+      timer = window.setTimeout(check, deadline - Date.now());
+    }
+    const events = ['keydown','pointerdown','input','wheel','focus','pageshow'];
+    events.forEach(name => window.addEventListener(name,check,true));
+    document.addEventListener('visibilitychange',check);
+    channel.onmessage = check;
+    check();
+    return () => {
+      clearTimeout(timer);
+      events.forEach(name => window.removeEventListener(name,check,true));
+      document.removeEventListener('visibilitychange',check);
+      channel.close();
+    };
+  }, []);
+  useLayoutEffect(() => {
+    if (!shield || busy || rescue) return;
+    let active = true;
+    void (async () => {
+      const result = await sync.flush(true);
+      if (!active) return;
+      if (result.clean || result.local) leave(false, false);
+      else {
+        const bytes = await sync.backup();
+        if (active) {
+          sync.close();
+          setRescue(bytes);
+        }
+      }
+    })().catch(() => fail('Sicherung fehlgeschlagen. Tab offen lassen und erneut versuchen.'));
+    return () => { active = false; };
+  }, [shield,busy,rescue]);
+
+  async function run(action: () => Promise<void>) {
+    if (busy) return;
+    block(true); fail('');
+    try { await action(); } catch (e) { fail(message(e)); }
+    finally { block(false); }
+  }
+  async function backup() { backupFile(await sync.backup()); }
+  function exit(logout: boolean) {
+    void run(async () => {
+      const result = await sync.flush(true);
+      if (!result.clean) {
+        if (!result.local) {
+          await backup();
+          if (!confirm('Weder Upload noch lokaler Speicher verfügbar. Nur schließen, wenn du den Backup-Download geprüft hast. Jetzt schließen?')) return;
+        } else if (!confirm('Upload nicht bestätigt. Der verschlüsselte Stand bleibt in diesem Browser zur Wiederherstellung. Trotzdem schließen?')) return;
+      }
+      leave(logout);
+    });
+  }
+  function restore(form: HTMLFormElement) {
+    const file = form.querySelector<HTMLInputElement>('input[type=file]')!.files?.[0];
+    if (!file) return;
+    const pass = password(form);
+    form.reset();
+    void run(async () => {
+      const restored = await readBackup(file, pass);
+      let adopted = false;
+      try {
+        if (!(await sync.flush(true)).clean) throw Error('Zuerst den aktuellen Stand synchronisieren.');
+        if (!confirm('Geprüftes Backup einspielen? Alle Notizen, Felder und Einträge werden ersetzt. Das aktuelle Tresor-Passwort bleibt gültig.')) return;
+        await backup();
+        if (locking.current) return;
+        adopted = true;
+        replace({ book: restored, secret, revision: sync.base, restored: true });
+      } finally { if (!adopted) restored.close(); }
+    });
+  }
+
+  if (shield) return <main class="auth"><section class="panel stack">
+    <h1>Tresor gesperrt</h1>
+    {rescue ? <>
+      <p role="alert">Änderungen sind nur in diesem Tab verfügbar. Lade vor dem Schließen das verschlüsselte Backup herunter.</p>
+      <button onClick={() => backupFile(rescue)}>Backup herunterladen</button>
+      <button onClick={() => { if (confirm('Backup gesichert? Ungesicherte Änderungen gehen verloren.')) leave(false, false); }}>Zur Anmeldung</button>
+    </> : error ? <><p role="alert">{error}</p><button onClick={() => run(async () => {})}>Erneut versuchen</button></> :
+      <p>Änderungen werden gesichert …</p>}
+  </section></main>;
+  return <div class="workspace" inert={busy} aria-busy={busy} onInputCapture={() => fail('')}>
+    <aside><Brand/>
+      <nav>{(Object.keys(pages) as Page[]).map(name => {
+        const Icon = pages[name];
+        return <button aria-current={page === name ? 'page' : undefined} onClick={() => navigate(name)}><Icon/>{name}</button>;
+      })}</nav>
+      <div class="account">
+        <span class="avatar">{user.username[0].toUpperCase()}</span><span class="grow">{user.username}</span>
+        <button class="icon" aria-label="Abmelden" title="Abmelden" onClick={() => exit(true)}><LogOut/></button>
+      </div>
+    </aside>
+    <main>
+      <header class="row"><h1 class="grow">{page}</h1>
+        <span class="status" role="status">{status.clean ? <CloudCheck/> : <CloudUpload/>}{status.label}</span>
+        <button onClick={() => exit(false)} aria-label="Sperren"><LockKeyhole/><span>Sperren</span></button>
+      </header>
+      {(error || status.error) && <div role="alert" class="alert">
+        {error || status.error}
+        <div class="row wrap">
+          {status.error && !status.conflict && <button onClick={() => run(async () => { await sync.flush(true); })}>Erneut versuchen</button>}
+          <button onClick={() => run(backup)}>Backup exportieren</button>
+          {status.error && <button onClick={() => exit(false)}>{status.conflict ? 'Serverstand laden' : 'Zur Anmeldung'}</button>}
+        </div>
+      </div>}
+      {page === 'Tagebuch' && <Journal book={book} day={day} select={select} fields={() => navigate('Felder')}/>}
+      {page === 'Notizen' && <Notes book={book} focus={focus}/>}
+      {page === 'Felder' && <Fields book={book}/>}
+      {page === 'Sicherung' && <section class="panel stack">
+        <h2>Verschlüsseltes Backup</h2>
+        <p>Enthält alle Notizen, Tagesrückblicke, Felder und Antworten. Bewahre die Datei getrennt vom Tresor-Passwort auf.</p>
+        <button class="primary" onClick={() => run(backup)}><Download/>Backup herunterladen</button>
+        <hr/>
+        <h2>Wiederherstellen</h2>
+        <p>Vor dem Ersetzen wird der aktuelle Stand als Backup heruntergeladen. Dein jetziges Tresor-Passwort bleibt erhalten.</p>
+        <form autoComplete="off" class="stack" onSubmit={e => {e.preventDefault(); restore(e.currentTarget);}}>
+          <label>Backup-Datei<input type="file" required accept=".diary"/></label>
+          <Password label="Passwort des Backups"/>
+          <button><Upload/>Backup prüfen</button>
+        </form>
+      </section>}
+      <footer>← → Tag wechseln &nbsp; · &nbsp; Umschalt + ← → Monat wechseln &nbsp; · &nbsp; H Heute &nbsp; · &nbsp; Strg / ⌘ + K Suche</footer>
+    </main>
+  </div>;
+}

@@ -1,0 +1,49 @@
+# Prüfstand
+
+Mit Node 24, PHP ab 8.2 mit PDO SQLite, Python 3 und Chrome im Projektordner ausführen.
+
+```sh
+npm ci
+npm run build
+node tests/deployment.mjs
+python3 tests/password.py
+find src public bin scripts -name '*.php' -exec php -l {} \;
+npm test
+```
+
+Der Deployment-Test arbeitet mit temporären Daten. Er prüft DOCROOT, beide Sperren, Rechte, Protokollierung, Backups, die einmalige Datenübernahme und den Schutz vor Rückspielen eines Altstands. Der Terminaltest prüft verdeckte Eingabe und Abbruch ohne exec. Playwright nutzt einen lokalen PHP-Server und eigene Konten. Die UI-Tests prüfen die Wiederherstellung beider älteren SQLite-Schemata und den direkten Import bei der Ersteinrichtung. Dabei werden eine beschädigte Datei, ein falsches Passwort, Abbruch, ein konkurrierender Tab sowie erneutes Entsperren geprüft.
+
+Das Apache-Layout wurde lokal mit Apache, TLS, PHP-FPM und auf httpdocs begrenztem open_basedir durchgespielt. SSH und SCP wurden lokal simuliert. Die Testdateien lieferten 403. Nach der Migration funktionierten Login und Synchronisation. Der tatsächliche Hosting-Proxy und physische Mobilgeräte wurden nicht geprüft.
+
+## Frühere Messung der Synchronisation
+
+`npm run bench` verwendet den letzten Produktionsbuild.
+
+Je Größe drei einzelne Zeichenwechsel im selben Tagesrückblick. Zusätzliche
+synthetische Markdown-Dateien vergrößern die Datenbank. Die Spalten zeigen
+die vollständige Dateigröße mit beiden Formaten, den neuen Request-Body ohne
+HTTP-Header und die Medianzeiten des neuen Verfahrens. Die lokale Zeit beginnt
+mit der Eingabe und umfasst die Wartezeit von rund 250 ms. Die Gesamtzeit
+enthält die Bündelung von rund 1,1 s. Die Uploadzeit stammt aus Resource Timing.
+
+| SQLite-Seiten | DIARY001 in Bytes | DIARY002 in Bytes | PATCH in Bytes | Lokal | PATCH | Gesamt |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 8 | 32.820 | 33.044 | 8.312 | 258 ms | 6 ms | 1.111 ms |
+| 264 | 1.081.396 | 1.088.788 | 8.312 | 265 ms | 7 ms | 1.117 ms |
+| 1.034 | 4.235.316 | 4.264.268 | 8.312 | 277 ms | 10 ms | 1.132 ms |
+| 2.572 | 10.534.964 | 10.606.980 | 8.312 | 300 ms | 18 ms | 1.159 ms |
+
+Beim größten Beispiel änderten sich zwei SQLite-Seiten. Beim alten
+Gesamtexport unterschieden sich 99,61 % der verschlüsselten Bytes. Der
+vollständige Upload dauerte lokal im Median 77 ms. Der erste große Testlauf
+blieb mit den PHP-Standardlimits im Zustand „Lokal verschlüsselt“. Nach
+Setzen von post_max_size=34M und memory_limit=256M liefen beide Messreihen
+durch. Die konkrete Grenze wurde dabei nicht einzeln isoliert.
+
+Die Ergebnisse gelten für Loopback und diesen Bearbeitungsfall. Eine große
+Änderung kann viele Seiten betreffen. Der Client exportiert und vergleicht
+weiterhin die ganze Datenbank und schreibt einen vollständigen verschlüsselten
+Stand in IndexedDB. PHP ersetzt das gesamte BLOB in einer Transaktion. Beim
+Entsperren lädt der Browser den gesamten Tresor. Die Tests messen weder
+schwache Mobilgeräte noch eine reale Internetverbindung.
+
