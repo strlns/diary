@@ -67,3 +67,34 @@ cd /diary.example.org/httpdocs/diary-app-data
 - `./bin/maintenance.php` regelmäßig als PHP-Benutzer ausführen. `./bin/backup.php ZIELORDNER` erstellt eine geprüfte SQLite-Kopie in einem privaten Ordner außerhalb von httpdocs (0700). Sie enthält Konten und Passwort-Hashes. Zusätzlich verschlüsselt extern sichern.
 - D104 bedeutet fehlende Sperren oder falsche Ordnerstruktur. Bei D110 Upload und PHP-Fehlerlog der Domain prüfen. Das App-Log steht in var/diary.log (UTC, 0600, Neustart bei 1 MiB). SSH-PHP und Web-PHP können unterschiedliche Einstellungen haben.
 - `./bin/release.php` berechnet den Versionswert. Bei Änderungen vor dem Entsperren mit einem vertrauenswürdigen Build vergleichen. Ein manipulierter Server kann auch den Warnhinweis austauschen.
+
+## Basic Auth, HSTS und iPhone
+
+Wenn Basic Auth gewünscht ist, im WCP den gesamten Pfad /diary/ einschließlich
+API, Manifest und statischer Dateien vor PHP schützen. Die PHP-Sitzung ersetzt
+diese Prüfung nicht. Ein abgelaufenes App-Login liefert einen eigenen
+401-Fehler ohne Basic-Challenge. Eine zweite Abfrage in PHP würde beide
+Anmeldungen vermischen.
+
+Nach dem Deployment mit aktivierter Basic Auth ohne Zugangsdaten prüfen.
+
+```sh
+for path in '' manifest.webmanifest boot.js assets/app.js api/session api/vault
+do
+  curl -q -sS -D - -o /dev/null "https://diary.example.org/diary/$path" |
+    grep -Ei '^(HTTP/|WWW-Authenticate:|Strict-Transport-Security:)'
+done
+```
+
+Jede Antwort sollte HTTP 401 mit [WWW-Authenticate](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/WWW-Authenticate)
+und einem Basic-Realm enthalten. Im HTTPS-vHost ist
+[HSTS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security)
+für ein Jahr vorgesehen. Fehlt der Header, auch den vorgeschalteten Proxy
+prüfen. Die beiden 403-Sperrtests prüfen ausschließlich den Datenordner.
+
+Das [Manifest verwendet Zugangsdaten](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/crossorigin#web_manifest_with_credentials)
+der gleichen Origin. Auf dem iPhone sowohl Safari als auch die Web-App vom
+Home-Bildschirm nach vollständigem Schließen öffnen. Prüfen, ob der Dialog
+zeitnah und nur einmal erscheint, auch bei bestehender App-Sitzung. Bei
+Problemen zuerst in Safari öffnen. Der erste HTTP-Dialog liegt vor dem Start
+des App-Codes. Keine Passwörter in URLs oder im Manifest hinterlegen.

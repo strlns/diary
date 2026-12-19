@@ -37,7 +37,8 @@ function diary_log(string $message): void
     error_log($message);
 }
 
-header("Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+$styleNonce = base64_encode(random_bytes(18));
+header("Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'nonce-$styleNonce'; img-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
 header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
@@ -119,6 +120,7 @@ try {
     header('Content-Type: text/html; charset=utf-8');
     require $private . '/src/Release.php';
     echo strtr(file_get_contents($templates . '/app.html'), [
+        '{{styleNonce}}' => $styleNonce,
         '{{release}}' => Diary\releaseId(),
         '{{boot}}' => Diary\integrity($templates . '/boot.js'),
         '{{css}}' => Diary\integrity(__DIR__ . '/assets/app.css'),
