@@ -29,6 +29,7 @@ function render(source: string) {
       }
     }],
     renderer: {
+      checkbox: token => token.checked ? '☑ ' : '☐ ',
       html: token => escape(token.text),
       image: token => escape(token.text),
       link(token) {
@@ -41,7 +42,7 @@ function render(source: string) {
   const html = DOMPurify.sanitize(parser.parse(source, { async: false }), {
     ALLOWED_TAGS: ['p','br','strong','em','del','ul','ol','li','pre','code','blockquote','hr','h1','h2',
       'h3','h4','h5','h6','table','thead','tbody','th','td','tr','button','a'],
-    ALLOWED_ATTR: ['data-wiki','type','href','rel','target'], ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false
+    ALLOWED_ATTR: ['data-wiki','type','href','rel','target','align'], ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false
   });
   return { html, targets };
 }

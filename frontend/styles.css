@@ -236,3 +236,54 @@ footer { margin-top: 24px; font-size: .8rem }
 .day small { white-space: nowrap; letter-spacing: -.05em; font-size: clamp(9px,2.5vw,12px) }
 
 .gate form > label { min-width: 0; grid-template-columns: minmax(0,1fr) }
+
+/* Notizen */
+.note-sheet { gap: 14px }
+.note-list button { border-radius: 10px; padding: 10px 12px; overflow-wrap: anywhere }
+.note-list button[aria-pressed=true] { box-shadow: inset 3px 0 var(--indigo) }
+.note-list small { font-size: .79rem; color: var(--soft) }
+.composer { border: 1px solid var(--line); background: var(--well); border-radius: 14px; min-width: 0 }
+.composer:focus-within { border-color: var(--indigo); box-shadow: 0 0 0 3px #9095ff18 }
+.tools,.date-insert,.note-hints { display: flex; align-items: center; flex-wrap: wrap; padding: 7px; gap: 4px }
+.tools,.date-insert { border-bottom: 1px solid var(--edge); background: #9095ff0a }
+.tools button { border: none; min-height: 36px; color: var(--soft) }
+.tools .icon { width: 36px }
+.tools button:nth-child(-n+2),.note-hints b { color: var(--accent) }
+.tools button:focus-visible { outline-offset: -2px }
+.note-hints { padding: 10px 14px; gap: 6px 16px; border-top: 1px solid var(--edge); font-size: .8rem }
+.note-hints span:last-child { margin-left: auto }
+.editor .cm-editor { min-height: 47vh; color: var(--ink) }
+.editor .cm-editor.cm-focused { outline: none }
+.editor .cm-scroller { font: inherit; max-height: 62vh }
+.editor .cm-content { padding: 14px 12px; caret-color: var(--accent) }
+.editor .cm-placeholder { color: #939cbd }
+.editor .cm-tooltip.cm-tooltip-autocomplete {
+  color: var(--ink); background: var(--surface); border-radius: 10px;
+  border: 1px solid var(--line); box-shadow: 0 10px 28px #08091780; overflow: hidden;
+}
+.editor .cm-tooltip-autocomplete > ul { font: .94rem/1.5 system-ui,sans-serif; max-width: min(72vw,32rem) }
+.editor .cm-tooltip-autocomplete > ul > li { padding: 10px 14px; text-overflow: ellipsis; overflow: hidden }
+.editor .cm-tooltip-autocomplete > ul > li[aria-selected] { background: #393e83; color: white }
+.editor .cm-completionDetail { color: #d3d5ff; margin-left: 12px; font-style: normal }
+article { overflow-wrap: anywhere }
+article table { display: block; overflow-x: auto; border-collapse: collapse }
+article td,article th { padding: 9px 14px; border: 1px solid var(--line); min-width: 8em }
+article th { color: var(--accent); background: #9095ff12 }
+article tbody tr:nth-child(even) { background: var(--well) }
+@media (max-width: 760px), (pointer: coarse) {
+  .tools .icon { width: 44px; min-height: 44px }
+  .tools { flex-wrap: nowrap; overflow-x: auto; gap: 6px }
+  .tools button { flex-shrink: 0 }
+  .note-sheet { padding: 14px }
+  .note-heading h2 { font-size: 1.5rem; min-width: 7em }
+  .note-heading { gap: 7px }
+  .notes .panel:first-child { padding: 12px; gap: 10px }
+  .note-hints span:last-child { display: none }
+  .editor { font-size: 16px }
+  .editor .cm-content { padding: 12px 7px }
+  .note-sheet .options button { min-height: 44px }
+}
+
+.editor .cm-activeLine { background: transparent }
+.editor .cm-focused .cm-activeLine { background: #9095ff0e }
+.editor .cm-focused .cm-content:focus-visible { outline: none }

@@ -16,6 +16,16 @@ Der Deployment-Test arbeitet mit temporären Daten. Er prüft DOCROOT, beide Spe
 
 Das Apache-Layout wurde lokal mit Apache, TLS, PHP-FPM und auf httpdocs begrenztem open_basedir durchgespielt. SSH und SCP wurden lokal simuliert. Die Testdateien lieferten 403. Nach der Migration funktionierten Login und Synchronisation. Der tatsächliche Hosting-Proxy und physische Mobilgeräte wurden nicht geprüft.
 
+## Markdown-Editor
+
+Der Playwright-Test „Markdown editor“ prüft in Chrome Überschrift und
+Fließtext, Autosave, Vorschau, Fokus, Undo/Redo und Cursorposition. Er prüft
+auch Wikilinks, Folgetag, Einrückung, Aufgaben, Datumsauswahl in Tabellen,
+Tab-Navigation, Zeilen und Spalten sowie erneutes Entsperren. Screenshots
+entstehen bei 1400 und 390 Pixeln Breite. Das ersetzt keinen Test der
+Bildschirmtastatur auf iOS. Die Datumstests lassen sich zusätzlich mit
+`TZ=Europe/Berlin node --test tests/dates.test.mjs` ausführen.
+
 ## Frühere Messung der Synchronisation
 
 `npm run bench` verwendet den letzten Produktionsbuild.

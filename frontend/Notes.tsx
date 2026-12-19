@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Download, FileText, Pencil, Plus, Search, Trash2, Upload } from 'lucide-preact';
 import type { Book, Note } from './database';
+import { NoteEditor } from './NoteEditor';
 import { markdown } from './markdown';
 import { saveFile } from './common';
 
@@ -52,7 +53,7 @@ export function Notes({ book, focus }: { book: Book; focus: number }) {
           onChange={e => { void load(e.currentTarget.files?.[0]); e.currentTarget.value=''; }}/></label>
       </div>
       {error && <p role="alert">{error}</p>}
-      <div class="list">{matches.map(n => <button key={n.id} aria-pressed={current?.id===n.id && !edit} onClick={() => select(n.id)}>
+      <div class="list note-list">{matches.map(n => <button key={n.id} aria-pressed={current?.id===n.id && !edit} onClick={() => select(n.id)}>
         <FileText/><span>{n.title}{n.folder && <small>{n.folder}</small>}</span>
       </button>)}
       {!matches.length && <small>{notes.length ? 'Keine Treffer' : 'Noch keine Notizen'}</small>}</div>
@@ -73,8 +74,8 @@ export function Notes({ book, focus }: { book: Book; focus: number }) {
       {edit.id && <small>Vorhandene Wikilinks behalten ihren bisherigen Zielnamen.</small>}
       <div class="row"><button class="primary">Speichern</button>
         <button type="button" onClick={() => {setEdit(undefined); fail('');}}>Abbrechen</button></div>
-    </form> : current ? <section class="panel stack" key={current.id}>
-      <div class="row wrap"><h2 class="grow">{current.title}</h2>
+    </form> : current ? <section class="panel stack note-sheet" key={current.id}>
+      <div class="row wrap note-heading"><h2 class="grow">{current.title}</h2>
         <button class="icon" aria-label="Notiz umbenennen" onClick={() => setEdit(current)}><Pencil/></button>
         <button class="icon" aria-label="Markdown exportieren" onClick={() =>
           saveFile(current.title.replace(/[^\p{L}\p{N} ._-]/gu,'_')+'.md',current.body)}><Download/></button>
@@ -86,12 +87,12 @@ export function Notes({ book, focus }: { book: Book; focus: number }) {
         <button aria-pressed={!preview} onClick={() => show(false)}>Schreiben</button>
         <button aria-pressed={preview} onClick={() => show(true)}>Vorschau</button>
       </div>
-      {rendered ? <article onClick={e => {
+      <div hidden={preview}><NoteEditor preview={preview} note={current} notes={notes} book={book}/></div>
+      {rendered && <article onClick={e => {
         const index = (e.target as HTMLElement).closest('button')?.dataset.wiki;
         if (index !== undefined) open(rendered.targets[Number(index)]);
       }} dangerouslySetInnerHTML={{ __html: rendered.html || '<p>Diese Notiz ist leer.</p>' }}/>
-      : <textarea autoComplete="off" class="editor" aria-label="Markdown" placeholder="Markdown schreiben und mit [[Titel]] verlinken …" value={current.body}
-        onInput={e => book.saveNote(current.title,current.folder,e.currentTarget.value,current.id)}/>}
+      }
       {links?.length ? <div class="row wrap"><small>Rückverweise</small>{links.map(n =>
         <button onClick={() => select(n.id)}>{n.title}</button>)}</div> : null}
     </section> : <section class="panel stack"><h2>Platz für deine Gedanken</h2>

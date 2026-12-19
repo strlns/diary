@@ -51,9 +51,33 @@ entsperrtes Fenster auf einem anderen Gerät kann weiterhin Klartext zeigen.
 - Import je UTF-8-Markdown-Datei bis 4 MiB. Der Markdown-Download der aktuellen
   Notiz enthält **Klartext**. Für den kompletten Tresor „Sicherung“ verwenden.
 - Außerhalb von Eingabefeldern wechseln ← und → den Tag, mit Umschalt den
-  Monat. H springt zu heute. Strg+K bzw. ⌘K öffnet die Notizsuche.
+  Monat. ↑ und ↓ springen um eine Woche. H springt zu heute. Strg+K bzw. ⌘K öffnet die Notizsuche.
 - „Sperren“ benachrichtigt andere aktive Tabs derselben Origin. Nach zehn Minuten Inaktivität sperrt sich der jeweilige Tab automatisch. „Abmelden“ beendet zusätzlich
   die Serversitzung. Auf geteilten Rechnern alle entsperrten Tabs schließen.
+
+### Schreiben in Notizen
+
+- Tippe `[[` und einen Teil des Titels. Wähle eine lokale Notiz per Klick,
+  Berührung oder mit den Pfeiltasten und Enter. Freie Ziele wie `[[Neue Idee]]`
+  kannst du weiterhin selbst schreiben. Esc schließt die Vorschläge.
+- Tippe `@heute`, `@morgen`, `@übermorgen` oder `@gestern` und bestätige mit
+  Enter. Das Kalendersymbol fügt ein frei gewähltes Datum ein.
+- Nach `- Mi, 23.12.: Suppe` erzeugt Enter einen neuen Listenpunkt.
+  Tab oder ein Tipp auf den Vorschlag ergänzt `Do, 24.12.: `. Schreib direkt
+  weiter, um das Datum wegzulassen. Ohne Jahreszahl wird das nächstgelegene
+  passende Datum angenommen. Bei Schaltjahren am besten das Jahr angeben.
+- Enter führt auch nummerierte Listen, Aufgaben und Zitate fort. Ein weiterer
+  Druck auf Enter beendet den leeren Punkt. Tab und Umschalt+Tab ändern die
+  Einrückung. Esc gefolgt von Tab verlässt den Editor.
+- Die Werkzeugleiste lässt sich auf dem Handy seitlich scrollen. In Tabellen
+  mit führenden `|` wechseln Tab und Umschalt+Tab die Zelle. Du kannst die
+  Tabelle ausrichten und Zeilen oder Spalten ergänzen. Auch hier funktioniert
+  die Datumsauswahl. Die Vorschau dient zum Lesen.
+- ⌘B und ⌘I formatieren Text. ⌘Z und ⇧⌘Z machen Änderungen rückgängig und
+  wiederholen sie. Unter Windows verwende Strg+B, Strg+I, Strg+Z und Strg+Y.
+  Der Verlauf bleibt beim Wechsel zwischen Schreiben und Vorschau erhalten.
+  Er liegt nur im offenen Editor und endet etwa beim Wechsel der Notiz,
+  Sperren oder Neuladen.
 
 ## Speichern und Wiederherstellen
 
@@ -148,6 +172,12 @@ alle Einträge, Felder und Notizen.
   liegen außerhalb der Kontrolle der App.
 
 ## Entwicklung und Betrieb
+
+Der Notizeditor verwendet CodeMirror 6 mit Lezer für Markdown, Verlauf und
+Vorschläge. @susisu/mte-kernel bearbeitet Tabellen im Quelltext. Die neuen
+npm-Archive samt transitiven Paketen liegen in `vendor/`. Das Lockfile verweist
+auf die Dateien und enthält die Integritätswerte. Bei Updates diese Verweise,
+die Archive und THIRD_PARTY_NOTICES.md gemeinsam aktualisieren.
 
 Node ab 22.12, für die Tests am einfachsten Node 24, npm und Chrome.
 `npm ci`, dann `npm run build` für Typprüfung und Produktionsbuild.
