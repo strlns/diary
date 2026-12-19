@@ -49,8 +49,6 @@ function continueList(view: EditorView) {
 function tab(view: EditorView, backwards = false) {
   if (!backwards && acceptCompletion(view)) return true;
   if (editTable(view,backwards ? 'previousCell' : 'nextCell')) return true;
-  const {selection,doc} = view.state;
-  if (selection.main.empty && !/^\s*(?:[-*+]|\d+[.)])\s/.test(doc.lineAt(selection.main.head).text)) return false;
   return backwards ? indentLess(view) : indentMore(view);
 }
 
@@ -91,7 +89,7 @@ export function NoteEditor({book,note,notes,preview}: Props) {
         autocompletion({override:[suggestions(notes)],defaultKeymap:false,icons:false,activateOnTypingDelay:60,interactionDelay:0}),
         Prec.high(keymap.of([
           {key:'Mod-b',run:wrap('**')}, {key:'Mod-i',run:wrap('*')},
-          {key:'Tab',run:v=>tab(v),shift:v=>tab(v,true)},
+          {key:'Tab',run:v=>tab(v),shift:v=>tab(v,true),preventDefault:true},
           {key:'Enter',run:v => selectedCompletion(v.state)?.type === 'nextDay' && continueList(v)},
           ...completionKeymap,
           {key:'Enter',run:continueList}, {key:'Backspace',run:deleteMarkupBackward},

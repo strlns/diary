@@ -497,6 +497,17 @@ test('Markdown editor retains history across preview and completes local links, 
   await expect(lines).toHaveText(['## Montag','Plaen']);
   await key.type('X');
   await expect(lines).toHaveText(['## Montag','PlaeXn']);
+  await key.press('Tab');
+  await expect(editor).toBeFocused();
+  await expect(lines.last()).toHaveJSProperty('textContent','  PlaeXn');
+  await key.press('Shift+Tab');
+  await key.press('Shift+Tab');
+  await expect(editor).toBeFocused();
+  await expect(lines.last()).toHaveJSProperty('textContent','PlaeXn');
+  await key.press('Escape');
+  await key.press('Tab');
+  await expect(editor).not.toBeFocused();
+  await editor.focus();
   await key.press(mod+'+a');
   await key.type('- Mi, 23.12.: Suppe');
   await key.press('Enter');
