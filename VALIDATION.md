@@ -6,6 +6,7 @@ Mit Node 24, PHP ab 8.2 mit PDO SQLite, Python 3 und Chrome im Projektordner aus
 npm ci
 npm run build
 node tests/deployment.mjs
+node tests/ssh-session.mjs
 python3 tests/password.py
 find src public bin scripts -name '*.php' -exec php -l {} \;
 npm test

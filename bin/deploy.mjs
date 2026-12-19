@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync, mkdtempSync, rmSync, mkdirSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { withSession } from './ssh-session.mjs';
 import { build } from './build.mjs';
 
 import { deployment } from './deployment.mjs';
@@ -24,11 +25,8 @@ function run(command, args, options={}) {
 
 const root = 'httpdocs/diary-app-data';
 const guards = ['httpdocs/.htaccess', root + '/.htaccess'];
-const remote = (command,options={}) => run('ssh',[host,`set -eu
-cd '${base}'
-${command}`],options);
 
-function verifyProtection() {
+function verifyProtection(remote) {
   const marker = 'check-' + randomUUID();
   const names = ['css','sqlite'].map(ext => marker + '.' + ext);
   const paths = names.map(name => root + '/' + name).join(' ');
@@ -62,7 +60,11 @@ try {
     for (const file of files) console.log(file);
     console.log('Nur lokale Vorschau. Keine Verbindung, keine Datenübernahme.');
   } else {
-    remote(`test -d httpdocs
+    withSession(host, (client, rsyncShell) => {
+      const remote = (command,options={}) => run('ssh',[...client,host,`set -eu
+cd '${base}'
+${command}`],options);
+      remote(`test -d httpdocs
 for dir in httpdocs httpdocs/diary httpdocs/diary/assets ${root} ${root}/src ${root}/templates ${root}/bin ${root}/examples ${root}/var ${guards.join(' ')}; do
   if test -L "$dir"; then echo "Unerwarteter Symlink: $dir" >&2; exit 1; fi
 done
@@ -70,22 +72,23 @@ ${scp ? '' : 'command -v rsync >/dev/null'}
 mkdir -p ${root}
 umask 077
 mkdir -p ${root}/var`);
-    // Install both guards before sending any application files. Never truncate a live guard.
-    for (const file of guards) {
-      const tmp = file + '.' + randomUUID();
-      run('scp',[join(output,file),dest + tmp]);
-      remote(`mv -f '${tmp}' '${file}'`);
-    }
-    verifyProtection();
-    remote('php',{input:readFileSync(new URL('../scripts/migrate-server.php',import.meta.url)),stdio:['pipe','inherit','inherit']});
-    for (const file of files) {
-      if (guards.includes(file)) continue;
-      const path = join(stage,file);
-      mkdirSync(dirname(path),{recursive:true});
-      copyFileSync(join(output,file),path);
-    }
-    if (scp) run('scp',['-r',join(stage,'httpdocs'),dest]);
-    else run('rsync',['-rci','--delay-updates','--omit-dir-times','-e','ssh',stage+'/',dest]);
+      // Install both guards before sending any application files. Never truncate a live guard.
+      for (const file of guards) {
+        const tmp = file + '.' + randomUUID();
+        run('scp',[...client,join(output,file),dest + tmp]);
+        remote(`mv -f '${tmp}' '${file}'`);
+      }
+      verifyProtection(remote);
+      remote('php',{input:readFileSync(new URL('../scripts/migrate-server.php',import.meta.url)),stdio:['pipe','inherit','inherit']});
+      for (const file of files) {
+        if (guards.includes(file)) continue;
+        const path = join(stage,file);
+        mkdirSync(dirname(path),{recursive:true});
+        copyFileSync(join(output,file),path);
+      }
+      if (scp) run('scp',[...client,'-r',join(stage,'httpdocs'),dest]);
+      else run('rsync',['-rci','--delay-updates','--omit-dir-times','-e',rsyncShell,stage+'/',dest]);
+    });
     console.log('Übertragung abgeschlossen.');
   }
 } catch (error) {

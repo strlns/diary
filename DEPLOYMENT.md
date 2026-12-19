@@ -40,6 +40,10 @@ Die Daten liegen innerhalb des Webroots. Apache muss die .htaccess-Dateien auswe
 
 `npm run build` baut nur lokal nach dist/web-toplevel/httpdocs/. `./bin/deploy.mjs --dry-run` zeigt die lokale Dateiliste. `npm run deploy` baut und verwendet SCP. Optional gibt es `--rsync` für Server mit rsync. Weder var/ noch config.php werden aus dem lokalen Build übertragen.
 
+Pro Deployment baut OpenSSH eine gemeinsame Verbindung zu `diary.example.org` auf. Bei einem passphrasegeschützten Schlüssel genügt normalerweise eine Eingabe. Das Skript liest und speichert die Passphrase nicht. Es ändert weder die SSH-Konfiguration noch die Keychain. Der temporäre Kontrollsocket liegt in einem eigenen Ordner mit Modus 0700. Prozesse desselben lokalen Benutzers können die Verbindung während dieser Zeit mitbenutzen.
+
+Nach Erfolg oder Fehler schließt das Skript die Verbindung. Bei einem harten Abbruch beendet OpenSSH die Verbindung nach 120 Sekunden Leerlauf. Wenn sie während eines Deployments abreißt, brechen die Folgeaufrufe ohne weitere Passphrase-Abfrage ab. Das separate HTTP-Basic-Auth-Passwort für den Sperrtest kann weiterhin abgefragt werden.
+
 Das Skript installiert zuerst die Sperren in httpdocs/ und diary-app-data/. Zwei harmlose Testdateien mit den Endungen .css und .sqlite müssen per HTTPS jeweils 403 liefern. Bei einem Fehler bleiben die installierten Sperren bestehen. Keine Datenbank manuell hochladen. Bei 401 den Basic-Auth-Namen angeben und das Passwort jeweils am curl-Prompt eingeben.
 
 ```sh
