@@ -193,6 +193,8 @@ auf die Dateien und enthält die Integritätswerte. Bei Updates diese Verweise,
 die Archive und THIRD_PARTY_NOTICES.md gemeinsam aktualisieren.
 
 Node ab 22.12, für die Tests am einfachsten Node 24, npm und Chrome.
+Mit nvm im Projektordner `nvm use` ausführen, falls die Shell die Version
+aus `.nvmrc` beim Verzeichniswechsel nicht automatisch aktiviert.
 `npm ci`, dann `npm run build` für Typprüfung und Produktionsbuild.
 `npm run dev` baut bei Änderungen neu. Parallel `npm run serve` starten und die
 PHP-Seite neu laden. `npm test` und `npm run bench` verwenden den zuletzt
