@@ -19,8 +19,8 @@ function format(value: string, options: Intl.DateTimeFormatOptions) {
 function meaning(f: Field, yes?: boolean) {
   return f.name + ' · ' + (f.kind === 'text' ? 'Text vorhanden' : yes === undefined ? 'Offen' : yes ? 'Ja' : 'Nein');
 }
-type Props = { book: Book; day: string; select: (day: string) => void; fields: () => void };
-export function Journal({ book, day, select, fields }: Props) {
+type Props = { book: Book; day: string; select: (day: string) => void; notes: () => void; fields: () => void };
+export function Journal({ book, day, select, notes, fields }: Props) {
   const [month, setMonth] = useState(day.slice(0,7));
   const first = month + '-01';
   const start = offset(first, -((date(first).getDay()+6)%7));
@@ -42,6 +42,10 @@ export function Journal({ book, day, select, fields }: Props) {
   useLayoutEffect(() => {
     function key(e: KeyboardEvent) {
       if (document.querySelector('.workspace[inert]') || (e.target as HTMLElement).closest('input,textarea,select,[contenteditable]') || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        e.preventDefault();
+        jump(offset(day,e.key === 'ArrowUp' ? -7 : 7));
+      }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault();
         const n = e.key === 'ArrowLeft' ? -1 : 1;
@@ -111,7 +115,8 @@ export function Journal({ book, day, select, fields }: Props) {
       {config.filter(f => f.archived && values.has(f.id)).map(f => <div class="archived">
         <small>{f.name} · archiviert</small><p>{f.kind === 'text' ? values.get(f.id) : values.get(f.id)==='yes' ? 'Ja' : 'Nein'}</p>
       </div>)}
-      <button class="plain" onClick={fields}><SlidersHorizontal/>Felder anpassen</button>
+      <div class="row wrap"><button class="plain" onClick={notes}><AlignLeft/>Zu den Notizen</button>
+      <button class="plain" onClick={fields}><SlidersHorizontal/>Felder anpassen</button></div>
     </section>
   </div>;
 }

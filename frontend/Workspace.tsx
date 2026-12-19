@@ -185,7 +185,7 @@ export function Workspace({ vault, user, csrf, leave, replace }: Props) {
           {status.error && <button onClick={() => exit(false)}>{status.conflict ? 'Serverstand laden' : 'Zur Anmeldung'}</button>}
         </div>
       </div>}
-      {page === 'Tagebuch' && <Journal book={book} day={day} select={select} fields={() => navigate('Felder')}/>}
+      {page === 'Tagebuch' && <Journal book={book} day={day} select={select} notes={() => navigate('Notizen')} fields={() => navigate('Felder')}/>}
       {page === 'Notizen' && <Notes book={book} focus={focus}/>}
       {page === 'Felder' && <Fields book={book}/>}
       {page === 'Sicherung' && <section class="panel stack">
@@ -201,7 +201,7 @@ export function Workspace({ vault, user, csrf, leave, replace }: Props) {
           <button><Upload/>Backup prüfen</button>
         </form>
       </section>}
-      {page === 'Tagebuch' && <footer>← → Tag wechseln &nbsp; · &nbsp; Umschalt + ← → Monat wechseln &nbsp; · &nbsp; H Heute &nbsp; · &nbsp; Strg / ⌘ + K Suche</footer>}
+      {page === 'Tagebuch' && <footer>← → Tag wechseln · ↑ ↓ Woche wechseln &nbsp; · &nbsp; Umschalt + ← → Monat wechseln &nbsp; · &nbsp; H Heute &nbsp; · &nbsp; Strg / ⌘ + K Suche</footer>}
     </main>
   </div>;
 }
