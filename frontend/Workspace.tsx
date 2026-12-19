@@ -10,14 +10,14 @@ import { Sync } from './sync';
 import { Fields } from './Fields';
 import { Notes } from './Notes';
 import { iso, Journal } from './Journal';
-import { backupFile, Brand, message, Password, password } from './common';
+import { backupFile, Brand, message, Password, password, UpdateNotice } from './common';
 
 export type Vault = { book: Book; secret: Secret; revision: number; draft?: Draft; restored?: boolean; initial?: PageState };
-type Props = { vault: Vault; user: User; csrf: string; leave: (logout: boolean, broadcast?: boolean) => void; replace: (v: Vault) => void };
+type Props = { vault: Vault; user: User; csrf: string; updateAvailable: boolean; leave: (logout: boolean, broadcast?: boolean) => void; replace: (v: Vault) => void };
 const pages = { Tagebuch: BookOpen, Notizen: FileText, Felder: SlidersHorizontal, Sicherung: HardDrive };
 type Page = keyof typeof pages;
 
-export function Workspace({ vault, user, csrf, leave, replace }: Props) {
+export function Workspace({ vault, user, csrf, leave, replace, updateAvailable }: Props) {
   const [shield, cover] = useState(false);
   const locking = useRef(false);
   const [rescue, setRescue] = useState<Awaited<ReturnType<Sync['backup']>>>();
@@ -121,6 +121,13 @@ export function Workspace({ vault, user, csrf, leave, replace }: Props) {
     finally { block(false); }
   }
   async function backup() { backupFile(await sync.backup()); }
+  function reload() {
+    if (!confirm('Änderungen synchronisieren und neu laden? Der Tresor wird gesperrt. Offene Formularentwürfe gehen verloren.')) return;
+    void run(async () => {
+      const result = await sync.flush(true);
+      if (result.clean && !locking.current) location.reload();
+    });
+  }
   function exit(logout: boolean) {
     void run(async () => {
       const result = await sync.flush(true);
@@ -177,6 +184,7 @@ export function Workspace({ vault, user, csrf, leave, replace }: Props) {
         <span class="status" role="status">{status.clean ? <CloudCheck/> : <CloudUpload/>}{status.label}</span>
         <button onClick={() => exit(false)} aria-label="Sperren"><LockKeyhole/><span>Sperren</span></button>
       </header>
+      {updateAvailable && <UpdateNotice reload={reload}/>}
       {(error || status.error) && <div role="alert" class="alert">
         {error || status.error}
         <div class="row wrap">

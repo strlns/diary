@@ -1,9 +1,16 @@
 import { useState } from 'preact/hooks';
-import { BookOpen, Eye, EyeOff, KeyRound } from 'lucide-preact';
+import { BookOpen, Eye, EyeOff, KeyRound, RefreshCw } from 'lucide-preact';
 import type { Bytes } from './crypto';
 
 export function Brand() {
   return <div class="brand"><BookOpen size={29} strokeWidth={1.7}/>diary</div>;
+}
+
+export function UpdateNotice({reload}: {reload: () => void}) {
+  return <div class="row wrap update-notice" aria-live="polite">
+    <small>Update verfügbar</small>
+    <button class="plain" type="button" onClick={reload}><RefreshCw/>Neu laden</button>
+  </div>;
 }
 
 export function Password({ label, login, confirm }: { label: string; login?: boolean; confirm?: boolean }) {

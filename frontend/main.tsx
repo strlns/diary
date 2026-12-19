@@ -8,7 +8,8 @@ import { derive, unseal } from './crypto';
 import { readBackup } from './backup';
 import { openDatabase } from './database';
 import { Workspace, type Vault } from './Workspace';
-import { backupFile, Brand, message, password, Password } from './common';
+import { useUpdateAvailable } from './release';
+import { backupFile, Brand, message, password, Password, UpdateNotice } from './common';
 import station from './twilight.webp';
 import './styles.css';
 
@@ -24,6 +25,7 @@ function LockInfo() {
 }
 
 function App() {
+  const updateAvailable = useUpdateAvailable();
   const [session, setSession] = useState<api.Session>();
   const [vault, open] = useState<Vault>();
   const [key, remount] = useState(0);
@@ -133,7 +135,7 @@ function App() {
     }
     setDrafts([]); choose(undefined);
   }
-  if (vault && user) return <Workspace key={key} user={user} csrf={session!.csrf} vault={vault} leave={leave}
+  if (vault && user) return <Workspace key={key} user={user} csrf={session!.csrf} vault={vault} leave={leave} updateAvailable={updateAvailable}
     replace={v => { open(v); remount(k => k+1); }}/>;
   const ready = session && (!user || exists !== undefined);
   const action = !user ? 'Anmelden' : importing ? 'Backup prüfen' : create ? 'Tresor anlegen' : draft ? 'Lokalen Stand öffnen' : 'Entsperren';
@@ -146,6 +148,7 @@ function App() {
         <Brand/>
       </div>}
       <div class="gate" inert={busy} aria-busy={busy}>
+        {updateAvailable && <UpdateNotice reload={() => location.reload()}/>}
         {user && <div class="row identity"><LockKeyhole/>{user.username}
           <button class="plain" disabled={busy} onClick={() => leave(true)}><LogOut/>Abmelden</button></div>}
         {ready && <form key={action} class="stack" aria-label={action} autoComplete={user ? 'off' : 'on'} onSubmit={e => {

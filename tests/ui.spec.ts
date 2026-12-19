@@ -348,7 +348,7 @@ test('release change blocks the app until confirmed',async ({page}) => {
   await expect(button(page,'Anmelden')).toBeVisible();
   await page.evaluate(() => localStorage.setItem('diary.release.v1', JSON.stringify({release:'old',date:'01.01.2026'})));
   let loads = 0;
-  page.on('request', r => { if (r.url().endsWith('/assets/app.js')) loads++; });
+  page.on('request', r => { if (new URL(r.url()).pathname === '/assets/app.js') loads++; });
   await page.reload();
   await expect(page.getByRole('heading')).toContainText('01.01.2026');
   await button(page,'Nein, abbrechen').click();
@@ -359,6 +359,44 @@ test('release change blocks the app until confirmed',async ({page}) => {
   await expect(button(page,'Anmelden')).toBeVisible();
   await page.reload();
   await expect(button(page,'Anmelden')).toBeVisible();
+  expect(loads).toBe(2);
+});
+
+test('resumed app detects a new release and reloads only after sync', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await create(page,'resume');
+  const current = await page.locator('#app').getAttribute('data-release');
+  const head = await page.request.head('/');
+  expect(head.headers()['x-diary-release']).toBe(current);
+  expect(head.headers()['cache-control']).toContain('no-store');
+  for (const asset of ['boot.js','assets/app.js','assets/app.css','manifest.webmanifest']) {
+    await expect(page.locator(`[href="./${asset}?v=${current}"],[src="./${asset}?v=${current}"]`)).toHaveCount(1);
+  }
+  const reload = button(page,'Neu laden');
+  await expect(reload).toHaveCount(0);
+  await page.route(/\/$/,route => route.request().method()==='HEAD'
+    ? route.fulfill({status:200,headers:{'X-Diary-Release':'a'.repeat(64)}}) : route.continue());
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(reload).toBeVisible();
+  const review = page.getByLabel('Tagesrückblick');
+  await review.fill('Vor dem Update');
+  await page.route('**/api/vault', r => r.abort());
+  page.once('dialog',d=>d.accept());
+  await reload.click();
+  await expect(page.getByRole('alert')).toContainText('nicht erreichbar');
+  await expect(review).toHaveValue('Vor dem Update');
+  await page.unroute('**/api/vault');
+  page.once('dialog',d=>d.accept());
+  await reload.click();
+  await unlock(page);
+  await expect(review).toHaveValue('Vor dem Update');
+  await button(page,'Sperren').click();
+  await expect(button(page,'Entsperren')).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+  await expect(reload).toBeVisible();
+  await reload.click();
+  await expect(reload).toHaveCount(0);
+  await expect(button(page,'Entsperren')).toBeVisible();
 });
 
 test('first login imports an encrypted backup without creating an empty vault', async ({page,context}) => {

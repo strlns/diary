@@ -135,6 +135,7 @@ header { margin-bottom: 28px }
 .status svg { color: var(--accent) }
 .alert { border-radius: 12px; background: #352922; border: 1px solid #735441; margin-bottom: 20px; padding: 16px }
 .alert .row { margin-top: 12px }
+.update-notice { justify-content: space-between; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid var(--edge) }
 .panel { background: var(--surface); border: 1px solid var(--edge); border-radius: 17px; overflow-wrap: anywhere;
   padding: clamp(18px,2.1vw,30px); min-width: 0 }
 main > .panel { max-width: 780px }

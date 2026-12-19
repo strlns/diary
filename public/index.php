@@ -121,9 +121,12 @@ try {
     if ($path !== '/' && $path !== '/index.php') { http_response_code(404); exit('Nicht gefunden.'); }
     header('Content-Type: text/html; charset=utf-8');
     require $private . '/src/Release.php';
+    $release = Diary\releaseId();
+    header('X-Diary-Release: ' . $release);
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
     echo strtr(file_get_contents($templates . '/app.html'), [
         '{{styleNonce}}' => $styleNonce,
-        '{{release}}' => Diary\releaseId(),
+        '{{release}}' => $release,
         '{{boot}}' => Diary\integrity($templates . '/boot.js'),
         '{{css}}' => Diary\integrity(__DIR__ . '/assets/app.css'),
         '{{app}}' => Diary\integrity(__DIR__ . '/assets/app.js'),

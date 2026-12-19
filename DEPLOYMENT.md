@@ -20,6 +20,12 @@ SSH-Host und das Zielverzeichnis (sonst Domain und /Domain).
 
 Danach [diary öffnen](https://diary.example.org/diary/). Auf dem Handy im Browser anmelden und bei Bedarf zum Home-Bildschirm hinzufügen. Der erste Aufruf auf einem neuen Gerät hat keinen Versionsvergleich. Zum Öffnen ist eine Verbindung erforderlich.
 
+### Updates auf dem Home-Bildschirm
+
+Eine bereits laufende Web-App kann beim Öffnen die bisherige Ansicht fortsetzen. Beim Zurückkehren in den Vordergrund prüft diary mit einer ungecachten HEAD-Anfrage an den App-Startpfad den Header `X-Diary-Release`. Bei einem Unterschied erscheint „Update verfügbar“. „Neu laden“ wartet bei offenem Tresor nach Bestätigung auf erfolgreiche Synchronisation. Offene Formularentwürfe vorher abschließen. Beim Neustart die Versionsänderung prüfen. Skripte und Stylesheet verwenden die Versionskennung in der URL.
+
+Für den ersten Wechsel von einer Version ohne diesen Hinweis zuerst synchronisieren, die Web-App vollständig schließen und wieder öffnen. Website-Daten und lokale Sicherungen behalten.
+
 ## Dateistruktur und Schutz
 
 ```text
@@ -46,7 +52,7 @@ Pro Deployment baut OpenSSH eine gemeinsame Verbindung zu `diary.example.org` au
 
 Nach Erfolg oder Fehler schließt das Skript die Verbindung. Bei einem harten Abbruch beendet OpenSSH die Verbindung nach 120 Sekunden Leerlauf. Wenn sie während eines Deployments abreißt, brechen die Folgeaufrufe ohne weitere Passphrase-Abfrage ab. Das separate HTTP-Basic-Auth-Passwort für den Sperrtest kann weiterhin abgefragt werden.
 
-Das Skript installiert zuerst die Sperren in httpdocs/ und diary-app-data/. Zwei harmlose Testdateien mit den Endungen .css und .sqlite müssen per HTTPS jeweils 403 liefern. Bei einem Fehler bleiben die installierten Sperren bestehen. Keine Datenbank manuell hochladen. Bei 401 den Basic-Auth-Namen angeben und das Passwort jeweils am curl-Prompt eingeben.
+Das Skript installiert zuerst die Sperren in httpdocs/ und diary-app-data/. Zwei harmlose Testdateien mit den Endungen .css und .sqlite müssen per HTTPS jeweils 403 liefern. Bei einem Fehler bleiben die installierten Sperren bestehen. Keine Datenbank manuell hochladen. Bei HTTP 401 benötigt das Skript HTTP_BASIC_AUTH_USERNAME. Das Passwort jeweils am curl-Prompt eingeben. Einen anderen Benutzernamen für einen Lauf so festlegen.
 
 ```sh
 HTTP_BASIC_AUTH_USERNAME='dein-name' ./bin/deploy.mjs

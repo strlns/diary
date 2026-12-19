@@ -6,7 +6,7 @@ function start() {
   root.className = "";
   const script = document.createElement('script');
   script.type = 'module';
-  script.src = './assets/app.js';
+  script.src = './assets/app.js?v=' + release;
   script.integrity = integrity;
   script.onerror = () => { root.textContent = 'App konnte nicht geprüft oder geladen werden. Bitte neu laden.'; };
   root.replaceChildren();
