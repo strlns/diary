@@ -123,11 +123,18 @@ for (const user of ['desktop','mobile']) test(user,async ({page},info) => {
   await button(page,'Neue Notiz').click();
   await page.getByLabel('Titel').fill('Erste');
   await button(page,'Speichern').click();
-  await page.getByLabel('Markdown',{exact:true}).fill('**Text** [[Zweite]] ![alt](https://example.org/i) [url](javascript:alert(1)) <img src=x onerror=alert(1)>');
+  const markdown = page.getByLabel('Markdown',{exact:true});
+  await markdown.fill('**Text** ![alt](https://example.org/i) [url](javascript:alert(1)) <img src=x onerror=alert(1)>');
   await button(page,'Vorschau').click();
   await expect(page.locator('article strong')).toHaveText('Text');
   await expect(page.locator('article img,article a,article [onerror]')).toHaveCount(0);
-  await button(page,'Zweite').click();
+  await button(page,'Schreiben').click();
+  await markdown.press('Control+End');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('[[Zweite');
+  await page.getByRole('option',{name:'„Zweite“ anlegen …'}).click();
+  await expect(page.getByLabel('Titel')).toHaveValue('Zweite');
   await button(page,'Speichern').click();
   await expect(page.getByText('Rückverweise')).toBeVisible();
   await page.getByLabel('Markdown',{exact:true}).fill('Zweiter Inhalt');
@@ -255,7 +262,7 @@ test('restore only after password, SQLite checks and confirmation', async ({page
   const SQL = await initSqlJs();
   const backup = await unseal(new Uint8Array(await readFile(path)),pass);
   const old = new SQL.Database(backup.plain);
-  old.run("ALTER TABLE fields DROP COLUMN empty_icon; PRAGMA user_version=2;");
+  old.run("ALTER TABLE notes DROP COLUMN link_id; ALTER TABLE fields DROP COLUMN empty_icon; PRAGMA user_version=2;");
   const v2 = await seal(backup.secret, new Uint8Array(old.export()));
   page.once('dialog', d => d.accept());
   await submit(pass,Buffer.from(v2));
@@ -296,11 +303,13 @@ test('Markdown import, rename, export, delete, date shortcuts',async ({page}) =>
   await page.getByLabel('Markdown importieren').setInputFiles({
     name:'Probe.md',mimeType:'text/markdown',buffer:Buffer.from('## Überschrift')
   });
-  await page.getByLabel('Ordner (optional)').fill('Proben');
+  await page.getByRole('combobox',{name:'Ordner',exact:true}).selectOption({label:'Neuer Ordner …'});
+  await page.getByLabel('Ordnername').fill('Proben');
   await button(page,'Speichern').click();
   await expect(page.getByLabel('Markdown',{exact:true})).toHaveText('## Überschrift');
   await button(page,'Notiz umbenennen').click();
   await page.getByLabel('Titel').fill('Neu');
+  await expect(page.getByRole('combobox',{name:'Ordner',exact:true}).locator('option:checked')).toHaveText('Proben');
   await button(page,'Speichern').click();
   const file = page.waitForEvent('download');
   await button(page,'Markdown exportieren').click();
@@ -515,16 +524,16 @@ test('Markdown editor retains history across preview and completes local links, 
   await expect(suggestion).toHaveText('Do, 24.12.:');
   await key.press('Tab');
   await key.type('[[Ein');
-  await expect(suggestion).toHaveText('Einkauf');
+  await expect(suggestion.first()).toHaveText('Einkauf');
   await key.press('Enter');
-  await expect(lines.last()).toHaveText('- Do, 24.12.: [[Einkauf]]');
+  await expect(lines.last()).toHaveText(/^- Do, 24\.12\.: \[Einkauf\]\(diary-note:[a-f0-9-]+\)$/);
   await key.press('Enter');
   await expect(suggestion).toHaveText('Fr, 25.12.:');
   await key.press('Enter');
   await expect(lines.last()).toHaveText('');
   await button(page,'Wikilink').click();
   await suggestion.filter({hasText:'Einkauf'}).click();
-  await expect(lines.last()).toHaveText('[[Einkauf]]');
+  await expect(lines.last()).toHaveText(/^\[Einkauf\]\(diary-note:[a-f0-9-]+\)$/);
   await key.press('Enter');
   await key.type('1. Test');
   await key.press('Enter');
@@ -570,7 +579,7 @@ test('Markdown editor retains history across preview and completes local links, 
   await unlock(page);
   await button(page,'Notizen').click();
   await page.locator('.list button').filter({hasText:'Essensplan'}).click();
-  await expect(editor).toContainText('[[Einkauf]]');
+  await expect(editor).toContainText('[Einkauf](diary-note:');
   expect(issues).toEqual([]);
 });
 
@@ -638,6 +647,7 @@ test('full vault rejects growth and exports a restorable encrypted backup',async
   const seed = await unseal(new Uint8Array(await readFile(await (await download).path())),pass);
   const SQL = await initSqlJs();
   const db = new SQL.Database(seed.plain);
+  db.run('ALTER TABLE notes DROP COLUMN link_id; PRAGMA user_version=3;');
   const used = Number(db.exec('PRAGMA page_count')[0].values[0][0]);
   // One overflow page carries 4092 bytes. Leave no spare pages for an expanding entry.
   db.run("INSERT INTO notes(title,body) VALUES ('Test',printf('%.*c',?, 'X'))",[(8191-used)*4092]);
@@ -682,4 +692,55 @@ test('full vault rejects growth and exports a restorable encrypted backup',async
   await page.reload();
   await unlock(page);
   await expect(review).toHaveValue('Letzter gültiger Stand');
+});
+
+test('note links retain their target, refresh their label and respect deletion', async ({page}) => {
+  await create(page,'links');
+  await button(page,'Notizen').click();
+  const editor = page.getByRole('textbox',{name:'Markdown',exact:true});
+  async function add(title:string) {
+    await button(page,'Neue Notiz').click();
+    await page.getByLabel('Titel').fill(title);
+    await button(page,'Speichern').click();
+  }
+  await add('Ziel');
+  await button(page,'Notiz umbenennen').click();
+  const folder = page.getByRole('combobox',{name:'Ordner',exact:true});
+  await folder.selectOption({label:'Neuer Ordner …'});
+  await page.getByLabel('Ordnername').fill('Archiv');
+  await button(page,'Speichern').click();
+  await add('Quelle');
+  await editor.fill('[[Ziel]]\n\n`[[Ziel]]`');
+  await page.locator('.note-list button').filter({hasText:'Ziel'}).click();
+  await button(page,'Notiz umbenennen').click();
+  await page.getByLabel('Titel').fill('Neuer Titel');
+  await expect(folder.locator('option:checked')).toHaveText('Archiv');
+  await button(page,'Speichern').click();
+  await expect(page.getByText('Rückverweise')).toBeVisible();
+  await page.locator('.note-list button').filter({hasText:'Quelle'}).click();
+  const lines = editor.locator('.cm-line');
+  await expect(lines.first()).toHaveText(/^\[Ziel\]\(diary-note:[a-f0-9-]+\)$/);
+  await expect(lines.last()).toHaveText('`[[Ziel]]`');
+  const idLink = await lines.first().textContent();
+  await button(page,'Vorschau').click();
+  await page.locator('article').getByRole('button',{name:'Ziel',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Neuer Titel',exact:true})).toBeVisible();
+  await page.locator('.note-list button').filter({hasText:'Quelle'}).click();
+  await editor.press('Control+Home');
+  await editor.press('Home');
+  await editor.press('ArrowRight');
+  await editor.press('ArrowRight');
+  await button(page,'Wikilink').click();
+  await expect(page.locator('.cm-completionLabel').first()).toHaveText('Neuer Titel');
+  await page.keyboard.press('Enter');
+  await expect(lines.first()).toHaveText(idLink!.replace('[Ziel]','[Neuer Titel]'));
+  await page.locator('.note-list button').filter({hasText:'Neuer Titel'}).click();
+  page.once('dialog',d=>d.accept());
+  await button(page,'Notiz löschen').click();
+  await add('Neuer Titel');
+  await page.locator('.note-list button').filter({hasText:'Quelle'}).click();
+  await button(page,'Vorschau').click();
+  await page.locator('article').getByRole('button',{name:'Neuer Titel',exact:true}).click();
+  await expect(page.getByRole('alert')).toContainText('nicht vorhanden');
+  await expect(page.getByRole('heading',{name:'Quelle',exact:true})).toBeVisible();
 });

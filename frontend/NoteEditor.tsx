@@ -9,6 +9,7 @@ import { markdown, deleteMarkupBackward, insertNewlineContinueMarkupCommand } fr
 import { GFM } from '@lezer/markdown';
 import type { Book, Note } from './database';
 import { suggestions } from './noteCompletion';
+import { legacyWiki, type LinkDraft } from './noteLinks';
 import { writtenDate } from './noteDates';
 import { editTable, tableAt } from './noteTable';
 
@@ -61,10 +62,13 @@ function insertTable(view: EditorView) {
   return true;
 }
 
-type Props = { book: Book; note: Note; notes: Note[]; preview: boolean };
-export function NoteEditor({book,note,notes,preview}: Props) {
+type Props = { book: Book; note: Note; notes: Note[]; preview: boolean; createLinked: (draft: LinkDraft) => void };
+export function NoteEditor({book,note,notes,preview,createLinked}: Props) {
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView>();
+  const latest = useRef({notes,createLinked});
+  latest.current = {notes,createLinked};
+  const picker = useRef(false);
   const [table,inTable] = useState(false);
   const [calendar,toggleCalendar] = useState(false);
   useLayoutEffect(() => {
@@ -85,18 +89,22 @@ export function NoteEditor({book,note,notes,preview}: Props) {
         EditorState.transactionExtender.of(tr => tr.docChanged && !tr.isUserEvent('input.type') &&
           !tr.isUserEvent('delete') ? {annotations:isolateHistory.of('full')} : null),
         EditorView.lineWrapping, highlightActiveLine(), history(), placeholder('Schreib deine Gedanken auf …'),
-        markdown({extensions:GFM,addKeymap:false,completeHTMLTags:false,pasteURLAsLink:false}),
-        autocompletion({override:[suggestions(notes)],defaultKeymap:false,icons:false,activateOnTypingDelay:60,interactionDelay:0}),
+        markdown({extensions:[GFM,legacyWiki],addKeymap:false,completeHTMLTags:false,pasteURLAsLink:false}),
+        autocompletion({override:[suggestions(() => latest.current.notes, n => book.ensureLinkId(n), d => latest.current.createLinked(d), () => picker.current)],defaultKeymap:false,icons:false,activateOnTypingDelay:60,interactionDelay:0}),
         Prec.high(keymap.of([
           {key:'Mod-b',run:wrap('**')}, {key:'Mod-i',run:wrap('*')},
           {key:'Tab',run:v=>tab(v),shift:v=>tab(v,true),preventDefault:true},
+          {key:'Ctrl-Space',run:openPicker},
           {key:'Enter',run:v => selectedCompletion(v.state)?.type === 'nextDay' && continueList(v)},
           ...completionKeymap,
           {key:'Enter',run:continueList}, {key:'Backspace',run:deleteMarkupBackward},
           ...historyKeymap, ...defaultKeymap
         ])),
         EditorView.updateListener.of(update => {
-          if (update.selectionSet || update.docChanged) inTable(!!tableAt(update.view));
+          if (update.selectionSet || update.docChanged) {
+            picker.current = false;
+            inTable(!!tableAt(update.view));
+          }
         })
       ]
     });
@@ -114,6 +122,11 @@ export function NoteEditor({book,note,notes,preview}: Props) {
     wasPreview.current = preview;
   }, [preview]);
 
+  function openPicker(view: EditorView) {
+    picker.current = true;
+    return startCompletion(view);
+  }
+
   function run(command: Command) {
     const view = editor.current!;
     view.focus();
@@ -124,12 +137,7 @@ export function NoteEditor({book,note,notes,preview}: Props) {
   }
   return <div class="composer">
     <div class="tools" role="group" aria-label="Markdown-Werkzeuge">
-      {tool('Wikilink', Link2, view => {
-        const empty = view.state.selection.main.empty;
-        wrap('[[',']]')(view);
-        if (empty) startCompletion(view);
-        return true;
-      })}
+      {tool('Wikilink', Link2, openPicker)}
       <button class="icon" title="Datum einfügen" aria-label="Datum einfügen" aria-expanded={calendar}
         onClick={() => toggleCalendar(!calendar)}><CalendarDays/></button>
       {tool('Fett',Bold,wrap('**'))}

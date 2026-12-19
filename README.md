@@ -43,10 +43,10 @@ entsperrtes Fenster auf einem anderen Gerät kann weiterhin Klartext zeigen.
   Zeichen drücken die eigene Konfiguration aus. Es gibt keine Gesundheitswertung.
   Archivierte Antworten bleiben am ursprünglichen Tag sichtbar. Umbenennen und
   Symboländerungen gelten rückwirkend. Für Typwechsel ein neues Feld anlegen.
-- „Notizen“ durchsucht Titel und Inhalte lokal. Jede Notiz kann einen Ordner
-  haben. In der Vorschau öffnet `[[Titel]]` eine Notiz oder bietet die Anlage
-  an. Rückverweise erscheinen darunter. Umbenennen schreibt Links in anderen
-  Notizen nicht um. Rohes HTML erscheint als Text, Bilder als Beschreibung.
+- „Notizen“ durchsucht Titel und Inhalte lokal. Beim Anlegen und Umbenennen
+  lässt sich ein bestehender oder ein neuer Ordner auswählen. Notizlinks
+  behalten ihr Ziel bei einer Umbenennung. Rückverweise erscheinen unter der
+  Notiz. Rohes HTML erscheint als Text, Bilder als Beschreibung.
   Externe HTTP(S)-Links werden erst beim Anklicken geöffnet.
 - Import je UTF-8-Markdown-Datei bis 4 MiB. Der Markdown-Download der aktuellen
   Notiz enthält **Klartext**. Für den kompletten Tresor „Sicherung“ verwenden.
@@ -57,9 +57,11 @@ entsperrtes Fenster auf einem anderen Gerät kann weiterhin Klartext zeigen.
 
 ### Schreiben in Notizen
 
-- Tippe `[[` und einen Teil des Titels. Wähle eine lokale Notiz per Klick,
-  Berührung oder mit den Pfeiltasten und Enter. Freie Ziele wie `[[Neue Idee]]`
-  kannst du weiterhin selbst schreiben. Esc schließt die Vorschläge.
+- Öffne die Linkauswahl über das Linksymbol oder tippe `[[` und einen Teil des
+  Titels. Wähle eine Notiz aus oder lege sie direkt aus der Auswahl an.
+  Der Markdown-Link speichert den sichtbaren Titel und eine stabile Ziel-ID.
+  Setze den Cursor in einen Link und öffne die Auswahl erneut, um den Titel zu
+  aktualisieren oder das Ziel zu wechseln. Alte `[[Titel]]` bleiben lesbar.
 - Tippe `@heute`, `@morgen`, `@übermorgen` oder `@gestern` und bestätige mit
   Enter. Das Kalendersymbol fügt ein frei gewähltes Datum ein.
 - Nach `- Mi, 23.12.: Suppe` erzeugt Enter einen neuen Listenpunkt.
@@ -148,7 +150,8 @@ alle Einträge, Felder und Notizen.
   Die Anfrage erfordert eine gültige Sitzung und den CSRF-Token.
 - `frontend/database.ts` migriert in Transaktionen über `PRAGMA user_version`.
   Version 1 legt entries, fields, answers und notes an. Version 2 ergänzt den
-  Notizordner, Version 3 das optionale Zeichen für offene Fragen. Ältere Sicherungen werden beim Öffnen migriert. Die Datenbank lebt in sql.js/WASM, die persistente Datei
+  Notizordner, Version 3 das optionale Zeichen für offene Fragen und Version 4
+  stabile Notiz-IDs. Ältere Sicherungen werden beim Öffnen migriert. Die Datenbank lebt in sql.js/WASM, die persistente Datei
   `server.sqlite` enthält nur Konten, Login-Limits, Metadaten und verschlüsselte
   Tresore. IndexedDB enthält verschlüsselte Dateien und minimale Zuordnungs-
   und Versionsdaten. Die App persistiert keine Entschlüsselungsschlüssel.

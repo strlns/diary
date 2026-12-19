@@ -1,5 +1,6 @@
 import DOMPurify from 'dompurify';
 import { Marked } from 'marked';
+import { legacyPattern, linkId, type NoteTarget } from './noteLinks';
 
 function escape(text: string) {
   return text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -9,23 +10,26 @@ export function markdown(source: string) {
   try {
     return render(source);
   } catch {
-    return { html: '<p>Vorschau nicht möglich. Der Markdown-Text bleibt erhalten.</p>', targets: [] as string[] };
+    return { html: '<p>Vorschau nicht möglich. Der Markdown-Text bleibt erhalten.</p>', targets: [] as NoteTarget[] };
   }
 }
 
 function render(source: string) {
-  const targets: string[] = [];
+  const targets: NoteTarget[] = [];
+  function noteButton(target: NoteTarget, label: string) {
+    const index = targets.push(target)-1;
+    return '<button type="button" data-wiki="' + index + '">' + label + '</button>';
+  }
   const parser = new Marked({
     extensions: [{
       name: 'wiki', level: 'inline',
       start(src) { return src.indexOf('[['); },
       tokenizer(src) {
-        const match = /^\[\[([^\[\]\n]{1,160})\]\]/.exec(src);
+        const match = legacyPattern.exec(src);
         if (match?.[1].trim()) return { type: 'wiki', raw: match[0], text: match[1].trim() };
       },
       renderer(token) {
-        targets.push(token.text);
-        return '<button type="button" data-wiki="' + (targets.length-1) + '">' + escape(token.text) + '</button>';
+        return noteButton({title:token.text},escape(token.text));
       }
     }],
     renderer: {
@@ -33,6 +37,8 @@ function render(source: string) {
       html: token => escape(token.text),
       image: token => escape(token.text),
       link(token) {
+        const id = linkId(token.href);
+        if (id) return noteButton({id},this.parser.parseInline(token.tokens));
         const label = this.parser.parseInline(token.tokens);
         if (!/^https?:\/\//i.test(token.href)) return label;
         return '<a rel="noopener noreferrer" target="_blank" href="' + escape(token.href) + '">' + label + '</a>';

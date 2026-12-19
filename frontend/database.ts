@@ -2,12 +2,13 @@ import emoji from './emoji.tsv?raw';
 import initSqlJs, { type Database, type SqlValue } from 'sql.js';
 import wasm from 'sql.js/dist/sql-wasm-browser.wasm?url';
 import type { Bytes } from './crypto';
+import { noteLink, noteIdPattern, upgradeLegacyLinks } from './noteLinks';
 
 export type Field = {
   id: number; name: string; kind: 'text' | 'choice'; position: number;
   yes: string; no: string; empty_icon: string; archived: number;
 };
-export type Note = { id: number; title: string; body: string; folder: string };
+export type Note = { id: number; title: string; body: string; folder: string; link_id: string };
 export type Answer = { day: string; field: number; value: string };
 export const catalogue = emoji.split('\n').map(line => {
   const [icon, name, group] = line.split('\t');
@@ -43,7 +44,8 @@ const migrations = [
    CREATE TABLE notes(id INTEGER PRIMARY KEY, title TEXT NOT NULL UNIQUE COLLATE NOCASE
      CHECK(length(trim(title)) BETWEEN 1 AND 160), body TEXT NOT NULL) STRICT;`,
   "ALTER TABLE notes ADD COLUMN folder TEXT NOT NULL DEFAULT '';",
-  "ALTER TABLE fields ADD COLUMN empty_icon TEXT NOT NULL DEFAULT '';"
+  "ALTER TABLE fields ADD COLUMN empty_icon TEXT NOT NULL DEFAULT '';",
+  "ALTER TABLE notes ADD COLUMN link_id TEXT NOT NULL DEFAULT '';"
 ];
 function migrate(db: Database, version: number, target = migrations.length) {
   for (let i = version; i < target; i++) {
@@ -84,6 +86,9 @@ export async function openDatabase(data?: Bytes) {
       templates.forEach(([name, kind, yes, no], i) =>
         db.run('INSERT INTO fields(name,kind,position,yes,no) VALUES (?,?,?,?,?)', [name, kind, i, yes, no]));
     }
+    const ids = db.exec("SELECT link_id FROM notes WHERE link_id <> ''")[0]?.values ?? [];
+    const unique = new Set(ids.map(([id]) => id));
+    if (unique.size !== ids.length || [...unique].some(id => typeof id !== 'string' || !noteIdPattern.test(id))) throw Error();
     const book = new Book(db);
     if (book.fields().some(f => !Object.hasOwn(icons, f.yes) || !Object.hasOwn(icons, f.no) || !Object.hasOwn(icons, f.empty_icon))) throw Error();
     return book;
@@ -112,8 +117,11 @@ export class Book {
     return rows;
   }
   private write(sql: string, params: SqlValue[]) {
+    return this.update(() => { this.db.run(sql, params); });
+  }
+  private update(work: () => void) {
     try {
-      this.db.run(sql, params);
+      work();
     } catch (error) {
       const full = error instanceof Error && error.message.includes('database or disk is full');
       this.rejected(full
@@ -123,6 +131,18 @@ export class Book {
     }
     this.changed();
     return true;
+  }
+  private transaction(work: () => void) {
+    return this.update(() => {
+      this.db.run('BEGIN');
+      try {
+        work();
+        this.db.run('COMMIT');
+      } catch (error) {
+        try { this.db.run('ROLLBACK'); } catch { /* SQLITE_FULL can roll back itself. */ }
+        throw error;
+      }
+    });
   }
   fields() { return this.read<Field>('SELECT * FROM fields ORDER BY position,id'); }
   saveField(field: Pick<Field, 'name' | 'kind' | 'yes' | 'no' | 'empty_icon'>, id?: number) {
@@ -159,9 +179,53 @@ export class Book {
   saveNote(title: string, folder: string, body: string, id?: number) {
     const ok = id
       ? this.write('UPDATE notes SET title=?,folder=?,body=? WHERE id=?', [title, folder, body, id])
-      : this.write('INSERT INTO notes(title,folder,body) VALUES (?,?,?)', [title, folder, body]);
+      : this.write('INSERT INTO notes(title,folder,body,link_id) VALUES (?,?,?,?)', [title, folder, body, crypto.randomUUID()]);
     if (!ok) return;
     return id ?? Number(scalar(this.db, 'SELECT last_insert_rowid()'));
   }
-  deleteNote(id: number) { this.write('DELETE FROM notes WHERE id=?', [id]); }
+  ensureLinkId(note: Note) {
+    const current = this.read<{link_id: string}>('SELECT link_id FROM notes WHERE id=?', [note.id])[0];
+    if (!current) return;
+    if (current.link_id) return current.link_id;
+    const id = crypto.randomUUID();
+    if (this.write('UPDATE notes SET link_id=? WHERE id=?', [id,note.id])) return id;
+  }
+  createLinkedNote(title: string, folder: string, source: Note, from: number, to: number) {
+    const stored = this.read<{body: string}>('SELECT body FROM notes WHERE id=?',[source.id])[0];
+    if (stored?.body !== source.body || from < 0 || from > to || to > source.body.length) {
+      this.rejected('Die Ausgangsnotiz wurde geändert. Bitte öffne die Linkauswahl erneut.');
+      return;
+    }
+    const id = crypto.randomUUID();
+    let row = 0;
+    const ok = this.transaction(() => {
+      this.db.run('INSERT INTO notes(title,folder,body,link_id) VALUES (?,?,?,?)',[title,folder,'',id]);
+      row = Number(scalar(this.db,'SELECT last_insert_rowid()'));
+      const body = source.body.slice(0,from) + noteLink(id,title) + source.body.slice(to);
+      this.db.run('UPDATE notes SET body=? WHERE id=?',[body,source.id]);
+    });
+    if (ok) return row;
+  }
+  renameNote(note: Note, title: string, folder: string) {
+    if (note.title === title) return this.saveNote(title,folder,note.body,note.id);
+    return this.rewriteNote(note,{title,folder}) ? note.id : undefined;
+  }
+  deleteNote(note: Note) { return this.rewriteNote(note); }
+  private rewriteNote(target: Note, rename?: Pick<Note, 'title' | 'folder'>) {
+    const id = target.link_id || crypto.randomUUID();
+    const notes = this.notes();
+    const ambiguous = notes.some(n => n.id !== target.id && n.title.toLowerCase() === target.title.toLowerCase());
+    return this.transaction(() => {
+      if (!rename) this.db.run('DELETE FROM notes WHERE id=?',[target.id]);
+      for (const note of notes) {
+        if (note.id === target.id && !rename) continue;
+        const body = upgradeLegacyLinks(note.body,target.title,id,ambiguous);
+        if (note.id === target.id && rename) {
+          this.db.run('UPDATE notes SET title=?,folder=?,body=?,link_id=? WHERE id=?',[rename.title,rename.folder,body,id,note.id]);
+        } else if (body !== note.body) {
+          this.db.run('UPDATE notes SET body=? WHERE id=?',[body,note.id]);
+        }
+      }
+    });
+  }
 }
