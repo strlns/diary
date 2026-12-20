@@ -46,6 +46,7 @@ export function EditorHelp() {
           <p>Esc und danach Tab verlässt den Editor.</p>
         </Topic>
         <Topic icon={Link2} title="Notizlinks und Markdown">
+          <p>Markiere mindestens drei Zeilen und wähle „In neue Notiz“. Erst beim Speichern wird die Auswahl verschoben. Abbrechen erhält Text und Markierung.</p>
           <p>Tippe <code>[[</code> und einen Titel. Wähle eine Notiz oder lege eine an. Zum Aktualisieren eines Linktexts öffne das Linksymbol mit dem Cursor im Link.</p>
           <p><code>## Titel</code> erzeugt eine Überschrift. <code>**fett**</code> und <code>*kursiv*</code> funktionieren auch mit Strg/⌘ + B und Strg/⌘ + I.</p>
           <p>Strg/⌘ + Z macht Änderungen auch nach einem Wechsel zur Vorschau rückgängig.</p>

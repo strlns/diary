@@ -372,3 +372,15 @@ main:has(> .notes) header { margin-bottom: 18px }
   padding: 12px; margin: 12px 0 0; border-radius: 9px; background: var(--well) }
 .editor-help dt { font-family: ui-monospace,monospace }
 .editor-help dd { margin: 0; color: var(--soft) }
+
+.note-sheet[hidden] { display: none }
+.editor-bar.has-selection .tools { flex-wrap: nowrap; overflow-x: auto }
+.move-note { margin-left: 6px; padding: 6px 10px; min-height: 36px; border: 0;
+  background: #30356e; color: var(--ink); flex: none }
+.move-note svg { color: var(--accent) }
+.selection-preview { min-width: 0; padding: 10px 14px; background: var(--well);
+  border-left: 3px solid var(--indigo); border-radius: 4px 10px 10px 4px }
+.selection-preview p { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; color: var(--ink) }
+@media (max-width: 780px), (pointer: coarse) {
+  .move-note { min-height: 44px }
+}

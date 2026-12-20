@@ -26,6 +26,11 @@ entstehen bei 1400 und 390 Pixeln Breite. Das ersetzt keinen Test der
 Bildschirmtastatur auf iOS. Die Datumstests lassen sich zusätzlich mit
 `TZ=Europe/Berlin node --test tests/dates.test.mjs` ausführen.
 
+Beim Verschieben einer Auswahl prüfen die Tests die Mindestzahl markierter
+Zeilen, die Vorschau, Abbrechen mit erhaltener Markierung, doppelte Titel,
+Ordnerübernahme und den Ausgangstext nach einem Reload. Die Testdatei
+enthält Windows-Zeilenumbrüche und ein Emoji.
+
 ## Bilder und verschachtelte Listen
 
 Die Playwright-Tests verwenden erzeugte JPEG-Daten und das lokale PNG-Icon.

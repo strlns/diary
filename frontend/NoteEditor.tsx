@@ -1,7 +1,7 @@
 import { prepareImage } from './images';
 import { message } from './common';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { ImagePlus, Bold, Italic, List, ListOrdered, ListChecks, IndentIncrease, IndentDecrease,
+import { Scissors, ImagePlus, Bold, Italic, List, ListOrdered, ListChecks, IndentIncrease, IndentDecrease,
   CalendarDays, Link2, Table2, Undo2, Redo2, Heading2 } from 'lucide-preact';
 import { EditorView, keymap, highlightActiveLine, placeholder, type Command } from '@codemirror/view';
 import { Annotation, EditorState, Prec } from '@codemirror/state';
@@ -87,8 +87,21 @@ function tab(view: EditorView, backwards = false) {
   return indentItem(view,backwards);
 }
 
-type Props = { book: Book; note: Note; notes: Note[]; preview: boolean; createLinked: (draft: LinkDraft) => void };
-export function NoteEditor({book,note,notes,preview,createLinked}: Props) {
+function canMove(state: EditorState) {
+  const {from,to} = state.selection.main;
+  // A selection ending at the start of the next line excludes that line.
+  return state.selection.ranges.length === 1 && to > from &&
+    state.doc.lineAt(to-1).number >= state.doc.lineAt(from).number+2 &&
+    /\S/.test(state.sliceDoc(from,to));
+}
+
+type Props = {
+  book: Book; note: Note; notes: Note[]; preview: boolean;
+  createLinked: (draft: LinkDraft) => void;
+  move: (from: number, to: number) => void;
+};
+export function NoteEditor({book,note,notes,preview,createLinked,move}: Props) {
+  const [movable, setMovable] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView>();
   const latest = useRef({notes,createLinked});
@@ -174,6 +187,7 @@ export function NoteEditor({book,note,notes,preview,createLinked}: Props) {
             insertion.current = update.changes.mapPos(insertion.current,1);
           }
           if (update.selectionSet || update.docChanged) {
+            setMovable(canMove(update.state));
             picker.current = false;
             inTable(!!tableAt(update.view));
           }
@@ -208,7 +222,14 @@ export function NoteEditor({book,note,notes,preview,createLinked}: Props) {
     return <button type="button" class="icon" title={label} aria-label={label} onClick={() => run(command)}><Icon/></button>;
   }
   return <div class="composer">
-    <div class="editor-bar">
+    <div class={'editor-bar'+(movable ? ' has-selection' : '')}>
+      {movable && <button type="button" class="move-note" disabled={processing}
+        title="Ausschneiden und in neue Notiz einfügen" aria-label="Ausschneiden und in neue Notiz einfügen"
+        onMouseDown={e=>e.preventDefault()} onClick={()=>{
+          const state = editor.current!.state;
+          const {from,to} = state.selection.main;
+          if (canMove(state)) move(from,to);
+        }}><Scissors/>In neue Notiz</button>}
       <div class="tools" role="group" aria-label="Markdown-Werkzeuge">
         {tool('Wikilink', Link2, openPicker)}
         <button class="icon" title="Datum einfügen" aria-label="Datum einfügen" aria-expanded={calendar}

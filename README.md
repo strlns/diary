@@ -65,6 +65,10 @@ Das Fragezeichen rechts an der Werkzeugleiste öffnet die Schreibhilfe.
 Auf dem Handy klappt das Register nach der Notizauswahl ein. Über
 „Register“ oder Strg/⌘ + K kommst du zurück zur Notizsuche.
 
+- Markiere mindestens drei Markdown-Zeilen und wähle „In neue Notiz“.
+  Der Dialog zeigt den Textanfang und übernimmt den bisherigen Ordner.
+  Erst beim Speichern verschiebt die App die genaue Auswahl. Der Vorgang
+  nutzt keine Zwischenablage. Abbrechen erhält die Markierung im Editor.
 - Öffne die Linkauswahl über das Linksymbol oder tippe `[[` und einen Teil des
   Titels. Wähle eine Notiz aus oder lege sie direkt aus der Auswahl an.
   Der Markdown-Link speichert den sichtbaren Titel und eine stabile Ziel-ID.

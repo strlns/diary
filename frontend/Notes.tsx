@@ -5,9 +5,21 @@ import type { Book, Note } from './database';
 import { NoteEditor } from './NoteEditor';
 import { markdown } from './markdown';
 import { saveFile } from './common';
-import type { NoteTarget, LinkDraft } from './noteLinks';
+import type { NoteTarget } from './noteLinks';
 
-type NoteForm = Partial<Note> & { link?: LinkDraft & {source: Note} };
+type NoteForm = Partial<Note> & {
+  selection?: {action: 'link'|'move'; source: Note; from: number; to: number};
+};
+
+function selectionForm(source: Note, from: number, to: number, action: 'link'|'move'): NoteForm {
+  // CodeMirror counts CRLF as a single character in imported Markdown.
+  for (const match of source.body.matchAll(/\r\n/g)) {
+    if (match.index >= to) break;
+    if (match.index < from) from++;
+    to++;
+  }
+  return {folder:source.folder, selection:{source,from,to,action}};
+}
 
 function lower(text: string) { return text.toLowerCase(); }
 
@@ -67,6 +79,9 @@ export function Notes({ book, focus, csrf }: { book: Book; focus: number; csrf: 
   const [folded, fold] = useState(false);
   const [preview, show] = useState(false);
   const [edit, setEdit] = useState<NoteForm>();
+  const moving = edit?.selection?.action === 'move' ? edit.selection : undefined;
+  const titleField = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => { if (edit) titleField.current?.focus(); }, [edit]);
   const [folderChoice, setFolderChoice] = useState('');
   const [error, fail] = useState('');
   const current = notes.find(n => n.id === id) ?? notes[0];
@@ -135,9 +150,10 @@ export function Notes({ book, focus, csrf }: { book: Book; focus: number; csrf: 
         </button>)}
         {!matches.length && <small>{notes.length ? 'Keine Treffer' : 'Noch keine Notizen'}</small>}</div>
       </div>
-      {error && <p role="alert">{error}</p>}
+      {!edit && error && <p role="alert">{error}</p>}
     </section>
-    {edit ? <form autoComplete="off" class="panel stack" key={edit.title} onSubmit={e => {
+    {edit && <form autoComplete="off" class="panel stack" key={edit.title} onInput={()=>fail('')}
+      onKeyDown={e=>{ if (e.key === 'Escape') { setEdit(undefined); fail(''); } }} onSubmit={e => {
       e.preventDefault();
       const form = new FormData(e.currentTarget);
       const title = String(form.get('title')).trim();
@@ -149,9 +165,9 @@ export function Notes({ book, focus, csrf }: { book: Book; focus: number; csrf: 
       if (chosenFolder === 'new' && !destination) return fail('Namen für den neuen Ordner eingeben.');
       const original = notes.find(n => n.id === edit.id);
       let saved: number | undefined;
-      if (edit.link) {
-        const {source,from,to} = edit.link;
-        saved = book.createLinkedNote(title,destination,source,from,to);
+      if (edit.selection) {
+        const {source,from,to,action} = edit.selection;
+        saved = book.createFromSelection(title,destination,source,from,to,action);
       } else if (original) {
         saved = book.renameNote(original,title,destination);
       } else if (!edit.id) {
@@ -160,7 +176,12 @@ export function Notes({ book, focus, csrf }: { book: Book; focus: number; csrf: 
       if (saved) select(saved,destination);
     }}>
       <h2>{edit.id ? 'Notiz umbenennen' : 'Neue Notiz'}</h2>
-      <label>Titel<input name="title" autoFocus required maxLength={160} defaultValue={edit.title}/></label>
+      {moving && <div class="selection-preview">
+        <small>Aus „{moving.source.title}“ · wird beim Speichern verschoben</small>
+        <p>Inhalt zu Beginn: {moving.source.body.slice(moving.from,moving.to).trim().slice(0,240)}{moving.to-moving.from > 240 && '…'}</p>
+      </div>}
+      <label>Titel<input name="title" ref={titleField} required maxLength={160} defaultValue={edit.title}/></label>
+      {error && <p role="alert">{error}</p>}
       <label>Ordner<select name="folder" value={folderChoice} onChange={e => setFolderChoice(e.currentTarget.value)}>
         <option value="">Ohne Ordner</option>
         {folders.map((f,i) => <option key={f} value={String(i)}>{f}</option>)}
@@ -169,7 +190,8 @@ export function Notes({ book, focus, csrf }: { book: Book; focus: number; csrf: 
       {folderChoice === 'new' && <label>Ordnername<input name="newFolder" required maxLength={80}/></label>}
       <div class="row"><button class="primary">Speichern</button>
         <button type="button" onClick={() => {setEdit(undefined); fail('');}}>Abbrechen</button></div>
-    </form> : current ? <section class="panel stack note-sheet" key={current.id}>
+    </form>}
+    {current && (!edit || moving) ? <section class="panel stack note-sheet" hidden={!!moving} key={current.id}>
       <div class="row wrap note-heading"><h2 class="grow">{current.title}</h2>
         <button class="icon" aria-label="Notiz umbenennen" onClick={() => beginEdit(current)}><Pencil/></button>
         <button class="icon" aria-label="Markdown exportieren" onClick={() =>
@@ -182,12 +204,13 @@ export function Notes({ book, focus, csrf }: { book: Book; focus: number; csrf: 
         <button aria-pressed={!preview} onClick={() => show(false)}>Schreiben</button>
         <button aria-pressed={preview} onClick={() => show(true)}>Vorschau</button>
       </div>
-      <div hidden={preview}><NoteEditor preview={preview} note={current} notes={notes} book={book}
-        createLinked={draft => beginEdit({title:draft.title,folder:current.folder,link:{...draft,source:current}})}/></div>
+      <div hidden={preview}><NoteEditor preview={preview || !!moving} note={current} notes={notes} book={book}
+        move={(from,to) => beginEdit(selectionForm(current,from,to,'move'))}
+        createLinked={({title,from,to}) => beginEdit({...selectionForm(current,from,to,'link'),title})}/></div>
       {preview && <Preview book={book} csrf={csrf} body={current.body} open={open}/>}
       {links?.length ? <div class="row wrap"><small>Rückverweise</small>{links.map(n =>
         <button onClick={() => select(n.id)}>{n.title}</button>)}</div> : null}
-    </section> : <section class="panel stack"><h2>Platz für deine Gedanken</h2>
+    </section> : !edit && <section class="panel stack"><h2>Platz für deine Gedanken</h2>
       <p>Lege eine Notiz an oder importiere eine Markdown-Datei. Verknüpfe Notizen über die Linkauswahl und öffne sie in der Vorschau.</p>
     </section>}
   </div>;
