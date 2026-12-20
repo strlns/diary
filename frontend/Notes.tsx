@@ -63,14 +63,17 @@ export function Notes({ book, focus, csrf }: { book: Book; focus: number; csrf: 
   const notes = book.notes();
   const [id, choose] = useState<number>();
   const [query, search] = useState('');
-  const [folder, filter] = useState('');
+  const [folder, filter] = useState<string>();
   const [preview, show] = useState(false);
   const [edit, setEdit] = useState<NoteForm>();
   const [folderChoice, setFolderChoice] = useState('');
   const [error, fail] = useState('');
   const current = notes.find(n => n.id === id) ?? notes[0];
-  const matches = notes.filter(n => (!folder || n.folder === folder) && (!query || lower(n.title+'\n'+n.body).includes(lower(query))));
-  const folders = Array.from(new Set(notes.map(n => n.folder).filter(Boolean)));
+  const matches = notes.filter(n => (folder === undefined || n.folder === folder) && (!query || lower(n.title+'\n'+n.body).includes(lower(query))));
+  const folders = Array.from(new Set(notes.map(n => n.folder).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'de'));
+  useEffect(() => {
+    if (folder !== undefined && !notes.some(note => note.folder === folder)) filter(undefined);
+  },[folder,notes]);
   const links = current && notes.filter(n => n !== current && /\[\[|diary-note:/.test(n.body) &&
     markdown(n.body).targets.some(t => linkedNote(notes,t)?.id === current.id));
   function beginEdit(note: NoteForm) {
@@ -78,8 +81,12 @@ export function Notes({ book, focus, csrf }: { book: Book; focus: number; csrf: 
     setFolderChoice(index < 0 ? '' : String(index));
     fail(''); setEdit(note);
   }
-  function select(id: number) {
-    choose(id); show(false); setEdit(undefined); fail(''); filter(''); search('');
+  function select(id: number, destination?: string) {
+    choose(id); show(false); setEdit(undefined); fail('');
+    if (destination !== undefined || !matches.some(n => n.id === id)) {
+      search('');
+      if ((destination ?? notes.find(n=>n.id===id)?.folder) !== folder) filter(undefined);
+    }
   }
   useEffect(() => {
     if (focus) document.querySelector<HTMLInputElement>('#search')?.focus();
@@ -104,8 +111,11 @@ export function Notes({ book, focus, csrf }: { book: Book; focus: number; csrf: 
     <section class="panel stack">
       <span class="control"><Search/><input autoComplete="off" type="search" id="search" aria-label="Notizen durchsuchen"
         placeholder="Suchen …" value={query} onInput={e => search(e.currentTarget.value)}/></span>
-      {folders.length > 0 && <select aria-label="Ordner filtern" value={folder} onChange={e => filter(e.currentTarget.value)}>
-        <option value="">Alle Ordner</option>{folders.map(f => <option>{f}</option>)}</select>}
+      {folders.length > 0 && <select aria-label="Ordner filtern" value={folder === undefined ? '' : 'f'+folder}
+        onChange={e => filter(e.currentTarget.value ? e.currentTarget.value.slice(1) : undefined)}>
+        <option value="">Alle Ordner</option>
+        {notes.some(n => !n.folder) && <option value="f">Ohne Ordner</option>}
+        {folders.map(f => <option key={f} value={'f'+f}>{f}</option>)}</select>}
       <div class="row"><button class="primary grow" onClick={() => beginEdit({folder})}><Plus/>Neue Notiz</button>
         <label class="file icon" title="Markdown importieren"><Upload/><input aria-label="Markdown importieren" type="file" accept=".md,text/markdown"
           onChange={e => { void load(e.currentTarget.files?.[0]); e.currentTarget.value=''; }}/></label>
@@ -136,7 +146,7 @@ export function Notes({ book, focus, csrf }: { book: Book; focus: number; csrf: 
       } else if (!edit.id) {
         saved = book.saveNote(title,destination,edit.body ?? '');
       }
-      if (saved) select(saved);
+      if (saved) select(saved,destination);
     }}>
       <h2>{edit.id ? 'Notiz umbenennen' : 'Neue Notiz'}</h2>
       <label>Titel<input name="title" autoFocus required maxLength={160} defaultValue={edit.title}/></label>

@@ -710,6 +710,12 @@ test('note links retain their target, refresh their label and respect deletion',
   await page.getByLabel('Ordnername').fill('Archiv');
   await button(page,'Speichern').click();
   await add('Quelle');
+  const filter = page.getByLabel('Ordner filtern');
+  await filter.selectOption({label:'Ohne Ordner'});
+  await expect(page.locator('.note-list button')).toHaveText(['Quelle']);
+  await page.locator('.note-list button').click();
+  await expect(filter.locator('option:checked')).toHaveText('Ohne Ordner');
+  await filter.selectOption({label:'Alle Ordner'});
   await editor.fill('[[Ziel]]\n\n`[[Ziel]]`');
   await page.locator('.note-list button').filter({hasText:'Ziel'}).click();
   await button(page,'Notiz umbenennen').click();
