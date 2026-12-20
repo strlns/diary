@@ -37,7 +37,7 @@ Für den ersten Wechsel von einer Version ohne diesen Hinweis zuerst synchronisi
     └── diary-app-data/           per .htaccess gesperrt
         ├── .htaccess             Require all denied
         ├── bin/, src/, templates/, php-vendor/
-        └── var/                  0700, server.sqlite 0600, sessions/, diary.log
+        └── var/                  0700, server.sqlite 0600, sessions/, attachments/, diary.log
 ```
 
 Daten, privater PHP-Code und Composer-Dateien liegen unter `httpdocs/diary-app-data/`. Der Zugriff per HTTP ist durch die .htaccess im Webroot und die zweite Sperre im App-Verzeichnis untersagt. Apache muss diese Regeln auch für statische Dateien auswerten. Das setzt Apache 2.4 mit mod_rewrite, mod_mime, mod_headers, mod_dir und den passenden Overrides einschließlich AuthConfig voraus. Ein Proxy, der Apache umgeht, kann Dateien offenlegen. Das PHP-Startprogramm prüft die Sperrdateien, kann direkte Dateiabrufe aber nicht verhindern. Keine fremden Anwendungen unter dieser Origin betreiben. PHP braucht Schreibrechte für `httpdocs/diary-app-data/var/`. Bei TLS am Proxy muss HTTPS für Apache und PHP korrekt signalisiert werden. Für große Tresore bei Apache und allen vorgeschalteten Proxys mindestens 32 MiB pro Request erlauben. Die App begrenzt den Tresor einschließlich Verschlüsselung auf 32 MiB. Für PHP sind 256M memory_limit vorgesehen.
@@ -77,7 +77,7 @@ cd /diary.example.org/httpdocs/diary-app-data
 - Für die SSH-Wartungsskripte bei Bedarf das neuere PHP ausdrücklich aufrufen, etwa `/usr/local/php82/bin/php bin/check.php`.
 - Nur ohne vorhandenes Konto mit `./bin/user.php add NAME` eines anlegen. Mit `./bin/user.php password NAME` das Login-Passwort ändern. Ohne verdeckte Eingabe bricht das Skript ab. Das Tresor-Passwort bleibt unverändert.
 - Ohne Tresor direkt „Backup importieren“ wählen. Datei und bisheriges Tresor-Passwort angeben, prüfen und bestätigen. Bei bestehendem Tresor ersetzt eine Wiederherstellung unter „Sicherung“ den aktuellen Inhalt.
-- `./bin/maintenance.php` regelmäßig als PHP-Benutzer ausführen. `./bin/backup.php ZIELORDNER` erstellt eine geprüfte SQLite-Kopie in einem privaten Ordner außerhalb von httpdocs (0700). Sie enthält Konten und Passwort-Hashes. Zusätzlich verschlüsselt extern sichern.
+- `./bin/maintenance.php` regelmäßig als PHP-Benutzer ausführen. `./bin/backup.php ZIELORDNER` erstellt eine geprüfte SQLite-Kopie in einem privaten Ordner außerhalb von httpdocs (0700). Sie enthält Konten und Passwort-Hashes. Falls Bilder vorhanden sind, entsteht daneben `<Dateiname>.sqlite.attachments/`. Beide Teile zusammen aufbewahren. Beim Rückspielen auf eine leere Installation bei gestoppter App die Datei als `var/server.sqlite` und den Begleitordner als `var/attachments/` wiederherstellen (Ordner 0700, Dateien 0600, PHP-Benutzer). Eine isolierte SQLite-Kopie enthält keine Bilder. Zusätzlich verschlüsselt extern sichern.
 - D104 bedeutet fehlende Sperren oder falsche Ordnerstruktur. Bei D110 Upload und PHP-Fehlerlog der Domain prüfen. Das App-Log steht in httpdocs/diary-app-data/var/diary.log (UTC, 0600, Neustart bei 1 MiB). Vor erfolgreicher Validierung des Datenpfads protokolliert PHP im Fehlerlog der Domain. SSH-PHP und Web-PHP können unterschiedliche Einstellungen haben.
 - `./bin/release.php` berechnet den Versionswert. Bei Änderungen vor dem Entsperren mit einem vertrauenswürdigen Build vergleichen. Ein manipulierter Server kann auch den Warnhinweis austauschen.
 

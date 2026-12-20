@@ -1,8 +1,48 @@
-import { limit, unseal } from './crypto';
+import { limit, unseal, type Bytes } from './crypto';
 import { openDatabase } from './database';
+import { checkCipher, decodeImage, loadImage, quota, type ImageRef, type Pending } from './images';
+
+const magic = new TextEncoder().encode('DIARY003');
+const incomplete = 'Bildanhänge fehlen oder die Sicherung ist beschädigt.';
+
+// The authenticated SQLite manifest determines order, sizes and digests.
+// Locked local exports only have the public references, never the keys.
+export async function bundle(csrf: string, bytes: Bytes, images: ImageRef[] = [], pending: Pending[] = []) {
+  if (!images.length) return bytes;
+  const header = new Uint8Array(12);
+  header.set(magic);
+  new DataView(header.buffer).setUint32(8,bytes.length);
+  const parts: BlobPart[] = [header,bytes];
+  for (const ref of images) {
+    const data = await loadImage(csrf,ref.id,pending);
+    await checkCipher(ref,data);
+    parts.push(data);
+  }
+  return new Blob(parts);
+}
 
 export async function readBackup(file: File, pass: string) {
-  if (file.size > limit) throw Error('Datei größer als 32 MiB.');
-  const { plain } = await unseal(new Uint8Array(await file.arrayBuffer()), pass);
-  return openDatabase(plain);
+  const header = new Uint8Array(await file.slice(0,12).arrayBuffer());
+  const bundled = magic.every((v,i)=>header[i]===v);
+  if (bundled && (header.length !== 12 || file.size > 12+limit+quota)) throw Error(incomplete);
+  const size = bundled ? new DataView(header.buffer).getUint32(8) : file.size;
+  if (size > limit) throw Error('Datei größer als 32 MiB.');
+  let offset = bundled ? 12 : 0;
+  const { plain } = await unseal(new Uint8Array(await file.slice(offset,offset+size).arrayBuffer()),pass);
+  offset += size;
+  const book = await openDatabase(plain);
+  try {
+    const images = book.images();
+    if (bundled !== !!images.length || images.reduce((n,i)=>n+i.size,offset) !== file.size) throw Error(incomplete);
+    for (const meta of images) {
+      const bytes = new Uint8Array(await file.slice(offset,offset+meta.size).arrayBuffer());
+      await decodeImage(meta,bytes);
+      book.pending.push({id:meta.id,data:new Blob([bytes])});
+      offset += meta.size;
+    }
+    return book;
+  } catch (error) {
+    book.close();
+    throw error;
+  }
 }

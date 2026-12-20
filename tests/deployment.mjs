@@ -93,7 +93,11 @@ try {
     chmodSync(join(external,file),mode);
   }
   php([join(home,'bin/maintenance.php')]);
+  const img = crypto.randomUUID()+'.bin';
+  mkdirSync(join(external,'attachments/1'),{recursive:true,mode:0o700});
+  writeFileSync(join(external,'attachments/1',img),'DIMG0001'+'x'.repeat(64),{mode:0o600});
   const backup = php([join(home,'bin/backup.php'),tmp]).trim();
+  assert.equal(readFileSync(join(backup+'.attachments','1',img),'utf8'),'DIMG0001'+'x'.repeat(64));
   assert.equal(php(['-r','echo (new PDO("sqlite:".$argv[1]))->query("SELECT username FROM users")->fetchColumn();',backup]),'tester');
   assert.equal(php([join(home,'bin/release.php')]),php(['bin/release.php']));
   renameSync(join(home,'config.php'),join(home,'config.saved'));

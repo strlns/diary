@@ -1,6 +1,6 @@
 import DOMPurify from 'dompurify';
 import { Marked } from 'marked';
-import { legacyPattern, linkId, type NoteTarget } from './noteLinks';
+import { noteIdPattern, legacyPattern, linkId, type NoteTarget } from './noteLinks';
 
 function escape(text: string) {
   return text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -35,7 +35,11 @@ function render(source: string) {
     renderer: {
       checkbox: token => token.checked ? '☑ ' : '☐ ',
       html: token => escape(token.text),
-      image: token => escape(token.text),
+      image(token) {
+        const id = token.href.startsWith('diary-image:') ? token.href.slice(12) : '';
+        if (!noteIdPattern.test(id)) return escape(token.text);
+        return '<span data-image="'+id+'">'+escape(token.text)+'</span>';
+      },
       link(token) {
         const id = linkId(token.href);
         if (id) return noteButton({id},this.parser.parseInline(token.tokens));
@@ -47,8 +51,8 @@ function render(source: string) {
   });
   const html = DOMPurify.sanitize(parser.parse(source, { async: false }), {
     ALLOWED_TAGS: ['p','br','strong','em','del','ul','ol','li','pre','code','blockquote','hr','h1','h2',
-      'h3','h4','h5','h6','table','thead','tbody','th','td','tr','button','a'],
-    ALLOWED_ATTR: ['data-wiki','type','href','rel','target','align'], ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false
+      'h3','h4','h5','h6','table','thead','tbody','th','td','tr','button','a','span'],
+    ALLOWED_ATTR: ['data-wiki','data-image','type','href','rel','target','align'], ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false
   });
   return { html, targets };
 }

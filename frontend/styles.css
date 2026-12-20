@@ -300,3 +300,4 @@ article tbody tr:nth-child(even) { background: var(--well) }
 .editor .cm-activeLine { background: transparent }
 .editor .cm-focused .cm-activeLine { background: #9095ff0e }
 .editor .cm-focused .cm-content:focus-visible { outline: none }
+article img { max-width: 100%; height: auto; vertical-align: middle; border-radius: 8px }

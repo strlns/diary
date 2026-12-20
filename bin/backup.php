@@ -18,4 +18,27 @@ $copy = new PDO('sqlite:' . $file);
 if ($copy->query('PRAGMA integrity_check')->fetchColumn() !== 'ok') {
     throw new RuntimeException('Sicherung fehlerhaft.');
 }
+// Images are immutable and always published before their vault revision.
+// Copy after VACUUM so the snapshot cannot reference a later upload.
+$root = diary_storage() . '/attachments';
+if (is_link($root)) throw new RuntimeException('Ungültiger Bildordner.');
+if (is_dir($root)) {
+    $targetDir = $file . '.attachments';
+    if (!mkdir($targetDir, 0700)) throw new RuntimeException('Bildsicherung fehlgeschlagen.');
+    foreach ($copy->query('SELECT id FROM users')->fetchAll(PDO::FETCH_COLUMN) as $user) {
+        $dir = "$root/$user";
+        if (is_link($dir)) throw new RuntimeException('Ungültiger Bildordner.');
+        if (!is_dir($dir)) continue;
+        $store = new Diary\Attachments((int)$user);
+        if (!mkdir("$targetDir/$user", 0700)) throw new RuntimeException('Bildsicherung fehlgeschlagen.');
+        foreach (new FilesystemIterator($dir) as $entry) {
+            $name = $entry->getFilename();
+            if (!preg_match('~^(' . Diary\Attachments::ID . ')\.bin$~D', $name, $match)) continue;
+            $bytes = $store->read($match[1]);
+            $dest = "$targetDir/$user/$name";
+            if ($bytes === null || file_put_contents($dest, $bytes) !== strlen($bytes)
+                || file_get_contents($dest) !== $bytes) throw new RuntimeException('Bildsicherung fehlgeschlagen.');
+        }
+    }
+}
 echo $file, PHP_EOL;

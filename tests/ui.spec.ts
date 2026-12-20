@@ -744,3 +744,106 @@ test('note links retain their target, refresh their label and respect deletion',
   await expect(page.getByRole('alert')).toContainText('nicht vorhanden');
   await expect(page.getByRole('heading',{name:'Quelle',exact:true})).toBeVisible();
 });
+
+test('encrypted pictures survive retry, reload, another device and full restore', async ({page,browser},info) => {
+  test.setTimeout(80000);
+  await create(page,'pictures');
+  await button(page,'Zu den Notizen').click();
+  await button(page,'Neue Notiz').click();
+  await page.getByLabel('Titel').fill('Fotos');
+  await button(page,'Speichern').click();
+  const editor = page.getByRole('textbox',{name:'Markdown',exact:true});
+  await editor.fill('Start ');
+  await synced(page);
+  const puts: Buffer[] = [];
+  let vaultWrites = 0;
+  page.on('request',req=>{
+    if (req.url().endsWith('/api/vault') && ['PATCH','PUT'].includes(req.method())) vaultWrites++;
+    if (req.url().includes('/api/attachments/') && req.method()==='PUT') puts.push(req.postDataBuffer()!);
+  });
+  const image = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width=2500; canvas.height=500;
+    const c=canvas.getContext('2d')!;
+    c.fillStyle='#5755ca'; c.fillRect(0,0,2500,500);
+    return canvas.toDataURL('image/jpeg').split(',')[1];
+  });
+  const picker = page.waitForEvent('filechooser');
+  await button(page,'Bild einfügen').click();
+  await (await picker).setFiles({name:'invalid.jpg',mimeType:'image/jpeg',buffer:Buffer.from('<svg/>')});
+  await expect(page.getByRole('alert')).toContainText('JPEG');
+  await page.route('**/api/attachments/*',route=>route.abort(),{times:1});
+  await page.getByLabel('Bild auswählen').setInputFiles({name:'private-name.jpg',mimeType:'image/jpeg',buffer:Buffer.from(image,'base64')});
+  await expect(editor).toContainText('diary-image:');
+  await page.keyboard.type('Indigo');
+  await expect(page.getByRole('alert')).toContainText('Server nicht erreichbar');
+  expect(vaultWrites).toBe(0);
+  expect(puts[0].subarray(0,8).toString()).toBe('DIMG0001');
+  expect(puts[0].includes('private-name')).toBe(false);
+  await button(page,'Vorschau').click();
+  await expect(page.getByAltText('Indigo')).toHaveJSProperty('naturalWidth',2048);
+  const rescue = page.waitForEvent('download');
+  await button(page,'Backup exportieren').click();
+  expect((await readFile(await (await rescue).path())).subarray(0,8).toString()).toBe('DIARY003');
+  await page.reload();
+  await page.locator('.drafts .row button').first().click();
+  await page.locator('#password').fill(pass);
+  await button(page,'Lokalen Stand öffnen').click();
+  await synced(page);
+  expect(puts[1].equals(puts[0])).toBe(true);
+  await button(page,'Zu den Notizen').click();
+  const png = await readFile('templates/icon-192.png');
+  const transfer = await page.evaluateHandle(data => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([new Uint8Array(data)],'icon.png',{type:'image/png'}));
+    return transfer;
+  },Array.from(png));
+  const box = (await editor.boundingBox())!;
+  await editor.dispatchEvent('drop',{dataTransfer:transfer,clientX:box.x+2,clientY:box.y+13});
+  await expect(editor).toHaveText(/^!\[Bild\].*Start !\[Indigo\]/);
+  await synced(page);
+  async function preview(target: Page) {
+    await button(target,'Zu den Notizen').click();
+    await button(target,'Vorschau').click();
+    await expect(target.locator('article img')).toHaveCount(2);
+    await expect(target.getByAltText('Indigo')).toHaveJSProperty('naturalWidth',2048);
+  }
+  const other = await browser.newPage({viewport:{width:390,height:844}});
+  await login(other,'pictures');
+  await unlock(other);
+  await preview(other);
+  await other.screenshot({path:info.outputPath('mobile-images.png'),fullPage:true});
+  await other.close();
+  await button(page,'Sicherung').click();
+  const download = page.waitForEvent('download');
+  await button(page,'Backup herunterladen').click();
+  const file = await readFile(await (await download).path());
+  expect(file.includes('Indigo')).toBe(false);
+  expect(file.includes(puts[0])).toBe(true);
+  await button(page,'Abmelden').click();
+  await button(page,'Anmelden').waitFor();
+  await login(page,'album');
+  await button(page,'Backup importieren').click();
+  async function restore(buffer:Buffer) {
+    await page.getByLabel('Backup-Datei').setInputFiles({name:'images.diary',mimeType:'application/octet-stream',buffer});
+    await page.locator('#password').fill(pass);
+    await button(page,'Backup prüfen').click();
+  }
+  await restore(file.subarray(0,-1));
+  await expect(page.getByRole('alert')).toContainText('fehlen');
+  const broken = Buffer.from(file);
+  broken[broken.length-1]^=1;
+  await restore(broken);
+  await expect(page.getByRole('alert')).toContainText('beschädigt');
+  page.once('dialog',d=>d.accept());
+  await restore(file);
+  await synced(page);
+  await page.reload();
+  await unlock(page);
+  await preview(page);
+  await button(page,'Sicherung').click();
+  page.once('dialog',d=>d.accept());
+  await restore(file);
+  await preview(page);
+  await synced(page);
+});

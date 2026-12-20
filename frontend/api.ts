@@ -68,3 +68,13 @@ export async function upload(csrf: string, { revision, bytes }: Snapshot, base?:
   if (result.revision !== revision + 1) throw Error('Upload nicht bestätigt.');
   return result.revision as number;
 }
+
+export async function attachment(csrf: string, id: string, body?: Bytes) {
+  if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id)) throw Error('Ungültige Bild-ID.');
+  const response = await request('attachments/'+id, csrf, body ? {
+    method:'PUT', body, headers:{'Content-Type':'application/octet-stream'}
+  } : {});
+  if (body && response.status !== 204) throw Error('Bild-Upload nicht bestätigt.');
+  if (Number(response.headers.get('Content-Length')) > 4194304) throw Error('Bild zu groß.');
+  return new Uint8Array(await response.arrayBuffer());
+}

@@ -1,3 +1,4 @@
+import { checkImages, type ImageMeta, type Pending } from './images';
 import emoji from './emoji.tsv?raw';
 import initSqlJs, { type Database, type SqlValue } from 'sql.js';
 import wasm from 'sql.js/dist/sql-wasm-browser.wasm?url';
@@ -45,9 +46,10 @@ const migrations = [
      CHECK(length(trim(title)) BETWEEN 1 AND 160), body TEXT NOT NULL) STRICT;`,
   "ALTER TABLE notes ADD COLUMN folder TEXT NOT NULL DEFAULT '';",
   "ALTER TABLE fields ADD COLUMN empty_icon TEXT NOT NULL DEFAULT '';",
-  "ALTER TABLE notes ADD COLUMN link_id TEXT NOT NULL DEFAULT '';"
+  "ALTER TABLE notes ADD COLUMN link_id TEXT NOT NULL DEFAULT '';",
+  "CREATE TABLE images(id TEXT PRIMARY KEY, size INTEGER NOT NULL, digest TEXT NOT NULL, secret TEXT NOT NULL) STRICT;"
 ];
-function migrate(db: Database, version: number, target = migrations.length) {
+function migrate(db: Database, version: number, target = 4) {
   for (let i = version; i < target; i++) {
     db.run('BEGIN;' + migrations[i] + 'PRAGMA user_version = ' + (i + 1) + '; COMMIT;');
   }
@@ -79,7 +81,7 @@ export async function openDatabase(data?: Bytes) {
       } finally { reference.close(); }
       if (scalar(db, 'PRAGMA integrity_check') !== 'ok' || db.exec('PRAGMA foreign_key_check').length ||
           db.exec("SELECT 1 FROM answers JOIN fields ON field=id WHERE kind='choice' AND value NOT IN ('yes','no') LIMIT 1").length) throw Error();
-      migrate(db, version);
+      if (version < 4) migrate(db, version);
     } else {
       db.run('PRAGMA page_size=4096');
       migrate(db, 0);
@@ -90,6 +92,7 @@ export async function openDatabase(data?: Bytes) {
     const unique = new Set(ids.map(([id]) => id));
     if (unique.size !== ids.length || [...unique].some(id => typeof id !== 'string' || !noteIdPattern.test(id))) throw Error();
     const book = new Book(db);
+    checkImages(book.images());
     if (book.fields().some(f => !Object.hasOwn(icons, f.yes) || !Object.hasOwn(icons, f.no) || !Object.hasOwn(icons, f.empty_icon))) throw Error();
     return book;
   } catch {
@@ -174,6 +177,24 @@ export class Book {
   answer(day: string, field: Field, value: string) {
     if (!value) this.write('DELETE FROM answers WHERE day=? AND field=?', [day, field.id]);
     else this.write('INSERT OR REPLACE INTO answers(day,field,value) VALUES (?,?,?)', [day, field.id, value]);
+  }
+  pending: Pending[] = [];
+  images() {
+    return Number(scalar(this.db,'PRAGMA user_version')) >= 5
+      ? this.read<ImageMeta>('SELECT * FROM images ORDER BY id LIMIT 1025') : [];
+  }
+  saveImage(note: Note, body: string, meta: ImageMeta, data: Blob) {
+    checkImages([...this.images(),meta]);
+    const {id,size,digest,secret} = meta;
+    const ok = this.transaction(() => {
+      // Defer allocating pages until needed, even a full v4 vault must still open.
+      if (scalar(this.db,'PRAGMA user_version') === 4) this.db.run(migrations[4]+'PRAGMA user_version=5;');
+      this.db.run('INSERT INTO images VALUES (?,?,?,?)',[id,size,digest,secret]);
+      this.db.run('UPDATE notes SET body=? WHERE id=?',[body,note.id]);
+      if (this.db.getRowsModified() !== 1) throw Error();
+    });
+    if (ok) this.pending.push({id,data});
+    return ok;
   }
   notes() { return this.read<Note>('SELECT * FROM notes ORDER BY title COLLATE NOCASE'); }
   saveNote(title: string, folder: string, body: string, id?: number) {

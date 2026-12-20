@@ -1,3 +1,4 @@
+import { publish } from './images';
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { ArrowRight, LockKeyhole, LogOut, Upload, UserRound } from 'lucide-preact';
@@ -5,7 +6,7 @@ import * as api from './api';
 import { forget, list, type Draft } from './cache';
 import { same } from './sync';
 import { derive, unseal } from './crypto';
-import { readBackup } from './backup';
+import { readBackup, bundle } from './backup';
 import { openDatabase } from './database';
 import { Workspace, type Vault } from './Workspace';
 import { useUpdateAvailable } from './release';
@@ -106,6 +107,8 @@ function App() {
         }
         // Fresh salt, and the normal first upload still requires If-Match: 0.
         const secret = await derive(pass);
+        await publish(session!.csrf,book.images(),book.pending);
+        book.pending = [];
         open({ book, secret, revision: 0 });
         adopted = true;
         setDrafts([]);
@@ -181,7 +184,7 @@ function App() {
           {draft && <button onClick={() => choose(undefined)}>Serverstand wählen</button>}
           {drafts.map(d => <div class="row wrap" key={d.id}>
             <button aria-pressed={draft === d} onClick={() => { setImportMode(false); fail(''); choose(d); }}>{new Date(d.time).toLocaleString('de-DE')}</button>
-            <button onClick={() => backupFile(d.bytes)}>Export</button>
+            <button onClick={() => run(async () => backupFile(await bundle(session!.csrf,d.bytes,d.images,d.pending)))}>Export</button>
             <button disabled={busy} onClick={() => {
               if (confirm('Lokale Sicherung unwiderruflich löschen?')) void run(async () => { await forget(d); await load(); });
             }}>Löschen</button>

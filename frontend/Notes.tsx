@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'preact/hooks';
+import { decodeImage, loadImage } from './images';
+import { useEffect, useState, useRef, useLayoutEffect, useMemo } from 'preact/hooks';
 import { Download, FileText, Pencil, Plus, Search, Trash2, Upload } from 'lucide-preact';
 import type { Book, Note } from './database';
 import { NoteEditor } from './NoteEditor';
@@ -17,7 +18,48 @@ function linkedNote(notes: Note[], link: NoteTarget) {
   return exact ?? (matches.length === 1 ? matches[0] : undefined);
 }
 
-export function Notes({ book, focus }: { book: Book; focus: number }) {
+function Preview({ book, csrf, body, open }: {
+  book: Book; csrf: string; body: string; open: (link: NoteTarget) => void
+}) {
+  const article = useRef<HTMLElement>(null);
+  const rendered = useMemo(() => markdown(body),[body]);
+  useLayoutEffect(() => {
+    let active = true;
+    const urls = new Map<string,string>();
+    const images = new Map(book.images().map(meta => [meta.id,meta]));
+    const slots = article.current!.querySelectorAll<HTMLElement>('span[data-image]');
+    async function display() {
+      for (const slot of slots) {
+        if (!active) return;
+        const id = slot.dataset.image!;
+        const alt = slot.textContent || 'Bild';
+        slot.textContent = alt+' wird geladen …';
+        try {
+          const meta = images.get(id);
+          if (!meta) throw Error();
+          if (!urls.has(id)) {
+            const blob = await decodeImage(meta,await loadImage(csrf,id,book.pending));
+            if (!active) return;
+            urls.set(id,URL.createObjectURL(blob));
+          }
+          const img = new Image();
+          img.alt = alt;
+          img.src = urls.get(id)!;
+          img.loading = 'lazy';
+          slot.replaceChildren(img);
+        } catch { slot.textContent = alt+' (nicht verfügbar)'; }
+      }
+    }
+    void display();
+    return () => { active = false; urls.forEach(url=>URL.revokeObjectURL(url)); };
+  },[book,csrf,rendered]);
+  return <article ref={article} onClick={e => {
+    const index = (e.target as HTMLElement).closest('button')?.dataset.wiki;
+    if (index !== undefined) open(rendered.targets[Number(index)]);
+  }} dangerouslySetInnerHTML={{ __html: rendered.html || '<p>Diese Notiz ist leer.</p>' }}/>;
+}
+
+export function Notes({ book, focus, csrf }: { book: Book; focus: number; csrf: string }) {
   const notes = book.notes();
   const [id, choose] = useState<number>();
   const [query, search] = useState('');
@@ -57,7 +99,7 @@ export function Notes({ book, focus }: { book: Book; focus: number }) {
       beginEdit({ folder, title: file.name.replace(/\.md$/i, '').slice(0,160), body });
     } catch { fail('Keine lesbare UTF-8-Datei.'); }
   }
-  const rendered = preview && current ? markdown(current.body) : undefined;
+
   return <div class="notes">
     <section class="panel stack">
       <span class="control"><Search/><input autoComplete="off" type="search" id="search" aria-label="Notizen durchsuchen"
@@ -121,11 +163,7 @@ export function Notes({ book, focus }: { book: Book; focus: number }) {
       </div>
       <div hidden={preview}><NoteEditor preview={preview} note={current} notes={notes} book={book}
         createLinked={draft => beginEdit({title:draft.title,folder:current.folder,link:{...draft,source:current}})}/></div>
-      {rendered && <article onClick={e => {
-        const index = (e.target as HTMLElement).closest('button')?.dataset.wiki;
-        if (index !== undefined) open(rendered.targets[Number(index)]);
-      }} dangerouslySetInnerHTML={{ __html: rendered.html || '<p>Diese Notiz ist leer.</p>' }}/>
-      }
+      {preview && <Preview book={book} csrf={csrf} body={current.body} open={open}/>}
       {links?.length ? <div class="row wrap"><small>Rückverweise</small>{links.map(n =>
         <button onClick={() => select(n.id)}>{n.title}</button>)}</div> : null}
     </section> : <section class="panel stack"><h2>Platz für deine Gedanken</h2>

@@ -48,7 +48,7 @@ entsperrtes Fenster auf einem anderen Gerät kann weiterhin Klartext zeigen.
 - „Notizen“ durchsucht Titel und Inhalte lokal. Beim Anlegen und Umbenennen
   lässt sich ein bestehender oder ein neuer Ordner auswählen. Notizlinks
   behalten ihr Ziel bei einer Umbenennung. Rückverweise erscheinen unter der
-  Notiz. Rohes HTML erscheint als Text, Bilder als Beschreibung.
+  Notiz. Rohes HTML erscheint als Text, externe Bilder als Beschreibung.
   Externe HTTP(S)-Links werden erst beim Anklicken geöffnet.
 - Import je UTF-8-Markdown-Datei bis 4 MiB. Der Markdown-Download der aktuellen
   Notiz enthält **Klartext**. Für den kompletten Tresor „Sicherung“ verwenden.
@@ -82,6 +82,26 @@ entsperrtes Fenster auf einem anderen Gerät kann weiterhin Klartext zeigen.
   Der Verlauf bleibt beim Wechsel zwischen Schreiben und Vorschau erhalten.
   Er liegt nur im offenen Editor und endet etwa beim Wechsel der Notiz,
   Sperren oder Neuladen.
+
+### Bilder in Notizen
+
+Mit „Bild einfügen“ den Systemdialog öffnen. Je nach Gerät bietet dieser auch
+die Kamera an. Am Desktop ein Bild in das Schreibfeld ziehen. Jeweils ein
+JPEG oder PNG bis 16 MiB, 32 Megapixel und 16.384 Pixel Kantenlänge auswählen.
+Der Browser kodiert das Bild ohne die ursprünglichen Metadaten neu und
+verkleinert es auf höchstens 2048 Pixel Kantenlänge. Die Originaldatei selbst
+wird nicht gesichert. In `![Bild](diary-image:UUID)` lässt sich „Bild“ durch
+eine Beschreibung ersetzen. Der Markdown-Export enthält nur den Verweis.
+
+Die Vorschau lädt ausschließlich eigene, verschlüsselte Anhänge. Bilddateien
+werden vor der zugehörigen Notiz hochgeladen. Die App behält unbestätigte
+Bilder verschlüsselt in der lokalen Sicherung. Bereits synchronisierte Bilder
+brauchen für Vorschau und vollständiges Backup eine Serververbindung.
+Fehlt eine Datei, bricht der Export ab. Pro Konto gelten 128 MiB und 1024
+Dateien, pro verschlüsseltem Bild 4 MiB. Das Entfernen eines Verweises oder
+einer Notiz löscht keine Bilddatei. Auch ungenutzte Bilder im Bildverzeichnis
+des Tresors bleiben im Backup und belegen Platz. Bei einer abgebrochenen
+Wiederherstellung können bereits übertragene Dateien auf dem Server bleiben.
 
 ## Speichern und Wiederherstellen
 
@@ -158,13 +178,28 @@ alle Einträge, Felder und Notizen.
   Tresore. IndexedDB enthält verschlüsselte Dateien und minimale Zuordnungs-
   und Versionsdaten. Die App persistiert keine Entschlüsselungsschlüssel.
   JavaScript kann eine vollständige RAM-Löschung nicht garantieren.
-- Beide Dateiversionen verwenden PBKDF2-HMAC-SHA-256 mit festen 600.000
+- DIARY001 und DIARY002 verwenden PBKDF2-HMAC-SHA-256 mit festen 600.000
   Iterationen, zufälligem Salz (16 Bytes), UTF-8-Passwort und einem nicht
   exportierbaren AES-256-GCM-Schlüssel. Jede Verschlüsselung erhält eine
   neue zufällige 12-Byte-IV und ein 16-Byte-Tag. Siehe
   [OWASP zur Passwortableitung](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
   und [Web Crypto zu AES-GCM](https://developer.mozilla.org/en-US/docs/Web/API/AesGcmParams).
-- `DIARY001` ist das vollständige Backup. 8 ASCII-Bytes, Salz, IV, danach
+- Ab dem ersten Bild ergänzt Schema 5 die Tabelle `images`. Pro Bild liegen
+  darin eine zufällige UUID, Länge, SHA-256 des verschlüsselten Anhangs und
+  ein separater zufälliger AES-256-Schlüssel. Die verschlüsselte Datei enthält
+  `DIMG0001`, eine zufällige 12-Byte-IV und AES-GCM-Geheimtext mit 16-Byte-Tag.
+  Header einschließlich IV und die ASCII-UUID bilden die Zusatzdaten.
+  `GET/PUT api/attachments/UUID` erfordern Sitzung und CSRF-Token. Der Server
+  sieht IDs, Größen und Zugriffe. Ein Restore kann dieselben Bilddateien
+  wiederverwenden. Kopien sind dadurch über Konten hinweg zuordenbar.
+- `DIARY003` bündelt bei Bildern den verschlüsselten Tresor und die separaten
+  verschlüsselten Dateien. Nach der Kennung folgt die Tresorlänge (uint32
+  Big Endian), dann der Tresor, dann alle Bilder nach ID sortiert. Der
+  authentifizierte Katalog in SQLite bestimmt Reihenfolge, Länge und Prüfsumme.
+  Der Import prüft jedes Bild vor der Bestätigung. Anschließend werden alle
+  Dateien vor dem Tresor bereitgestellt. Alte Clients können Schema 5 und
+  Bildbackups nicht lesen.
+- `DIARY001` ist das vollständige Backup ohne Bilder. 8 ASCII-Bytes, Salz, IV, danach
   die verschlüsselte SQLite-Datei samt Tag. Die ersten 36 Bytes sind
   authentifizierte Zusatzdaten. Maximal 32 MiB inklusive Hülle.
 - `DIARY002` ist das Synchronisationsformat. 8 ASCII-Bytes, Salz, IV und

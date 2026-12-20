@@ -1,3 +1,5 @@
+import { bundle } from './backup';
+import { publish } from './images';
 import { download, upload, HttpError } from './api';
 import { forget, keep, type Draft } from './cache';
 import { sealPages, type PageState } from './pages';
@@ -43,6 +45,7 @@ export class Sync {
     this.csrf = csrf;
     this.revision = revision;
     this.recovered = recovered;
+    if (recovered) book.pending = [...(recovered.pending ?? [])];
     this.previous = initial;
     this.server = initial?.bytes;
   }
@@ -78,7 +81,11 @@ export class Sync {
     return this.checkpoint();
   };
 
-  backup() { return seal(this.secret, this.book.snapshot()); }
+  async backup() {
+    const images = this.book.images();
+    const pending = [...this.book.pending];
+    return bundle(this.csrf,await seal(this.secret,this.book.snapshot()),images,pending);
+  }
 
   private checkpoint = () => {
     clearTimeout(this.timer);
@@ -102,6 +109,8 @@ export class Sync {
   private async capture() {
     do {
       const generation = this.generation;
+      const images = this.book.images().map(({id,size,digest}) => ({id,size,digest}));
+      const pending = [...this.book.pending];
       const plain = this.book.snapshot();
       // Keep support for legacy backups within a few pages of the 32 MiB limit.
       const bytes = plain.length / 4096 > 8136
@@ -109,13 +118,17 @@ export class Sync {
         : await sealPages(this.secret,plain,this.previous);
       this.previous = { bytes,plain };
       const draft = { id: this.id, owner: this.owner, time: Date.now(), token: crypto.randomUUID(),
-        revision: this.revision, bytes };
+        revision: this.revision, bytes, images, pending };
       try {
         await keep(draft);
         this.cached = generation;
       } catch {
-        // Still try the server. Never claim the failed local checkpoint.
+        // New images must have a local retry copy before publishing.
         this.cached = 0;
+        if (pending.length) {
+          this.error = 'Bild nicht lokal gesichert. Speicherplatz prüfen oder Backup exportieren.';
+          return;
+        }
       }
       this.ready = { draft, generation };
       this.notify();
@@ -140,6 +153,8 @@ export class Sync {
   }
 
   private async send({ draft, generation }: Saved) {
+    const pending = draft.pending ?? [];
+    if (pending.length) await publish(this.csrf,this.book.images(),pending);
     try {
       this.revision = await upload(this.csrf, { bytes: draft.bytes, revision: this.revision }, this.server);
     } catch (e) {
@@ -152,6 +167,7 @@ export class Sync {
     }
     this.server = draft.bytes;
     this.confirmed = generation;
+    this.book.pending = this.book.pending.filter(image => !pending.includes(image));
     await forget(draft).catch(() => {});
     if (this.recovered) {
       await forget(this.recovered).catch(() => {});

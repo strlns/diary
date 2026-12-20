@@ -71,6 +71,17 @@ test('session, CSRF, size, revision, isolation, logout and rate limit', async ({
   const second = await playwright.request.newContext({baseURL});
   const bob = await start(second,'bob');
   expect((await second.get('/api/vault',{headers:bob})).status()).toBe(204);
+  const path = '/api/attachments/'+crypto.randomUUID();
+  const cipher = Buffer.alloc(100);
+  cipher.write('DIMG0001');
+  expect((await request.put(path,{data:cipher})).status()).toBe(403);
+  expect((await request.put(path,{headers,data:Buffer.alloc(100)})).status()).toBe(400);
+  expect((await request.put(path,{headers,data:Buffer.alloc(4194305)})).status()).toBe(413);
+  for (let i=0;i<2;i++) expect((await request.put(path,{headers,data:cipher})).status()).toBe(204);
+  expect((await request.put(path,{headers,data:cipher.subarray(0,99)})).status()).toBe(409);
+  expect((await request.get(path)).status()).toBe(403);
+  expect((await second.get(path,{headers:bob})).status()).toBe(404);
+  expect((await (await request.get(path,{headers})).body()).equals(cipher)).toBe(true);
   await second.dispose();
   expect((await request.post('/api/logout',{headers})).status()).toBe(200);
   expect((await request.get('/api/vault',{headers})).status()).toBe(403);

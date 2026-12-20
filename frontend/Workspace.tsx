@@ -1,3 +1,4 @@
+import { publish } from './images';
 import { useLayoutEffect, useState, useRef } from 'preact/hooks';
 import { BookOpen, CloudCheck, CloudUpload, Download, FileText, HardDrive, LockKeyhole, LogOut, SlidersHorizontal, Upload } from 'lucide-preact';
 import type { Book } from './database';
@@ -153,6 +154,9 @@ export function Workspace({ vault, user, csrf, leave, replace, updateAvailable }
         if (!confirm('Geprüftes Backup einspielen? Alle Notizen, Felder und Einträge werden ersetzt. Das aktuelle Tresor-Passwort bleibt gültig.')) return;
         await backup();
         if (locking.current) return;
+        await publish(csrf,restored.images(),restored.pending);
+        restored.pending = [];
+        if (locking.current) return;
         adopted = true;
         replace({ book: restored, secret, revision: sync.base, restored: true });
       } finally { if (!adopted) restored.close(); }
@@ -194,11 +198,12 @@ export function Workspace({ vault, user, csrf, leave, replace, updateAvailable }
         </div>
       </div>}
       {page === 'Tagebuch' && <Journal book={book} day={day} select={select} notes={() => navigate('Notizen')} fields={() => navigate('Felder')}/>}
-      {page === 'Notizen' && <Notes book={book} focus={focus}/>}
+      {page === 'Notizen' && <Notes csrf={csrf} book={book} focus={focus}/>}
       {page === 'Felder' && <Fields book={book}/>}
       {page === 'Sicherung' && <section class="panel stack">
         <h2>Verschlüsseltes Backup</h2>
-        <p>Enthält alle Notizen, Tagesrückblicke, Felder und Antworten. Bewahre die Datei getrennt vom Tresor-Passwort auf.</p>
+        <p>Enthält alle Notizen, Bildanhänge, Tagesrückblicke, Felder und Antworten. Bewahre die Datei getrennt vom Tresor-Passwort auf.</p>
+        {book.images().length > 0 && <small>Auch entfernte Bildverweise können noch Bilddaten im Backup haben. Für bereits synchronisierte Bilder ist eine Serververbindung nötig.</small>}
         <button class="primary" onClick={() => run(backup)}><Download/>Backup herunterladen</button>
         <hr/>
         <h2>Wiederherstellen</h2>

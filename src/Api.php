@@ -35,6 +35,11 @@ final class Api
             http_response_code(204);
             exit;
         }
+        if (preg_match('~^/api/attachments/(' . Attachments::ID . ')$~D', $path, $match)
+            && in_array($method, ['GET','PUT'], true)) {
+            $_SESSION['last_seen'] = time();
+            $this->attachment($match[1], $method);
+        }
         if ($path === '/api/vault' && in_array($method, ['HEAD','GET','PUT','PATCH'], true)) {
             $_SESSION['last_seen'] = time();
         }
@@ -48,6 +53,30 @@ final class Api
         if ($path === '/api/vault' && in_array($method, ['HEAD', 'GET'], true)) $this->download($method === 'HEAD');
         if ($path === '/api/vault' && in_array($method, ['PUT','PATCH'], true)) $this->upload($method === 'PATCH');
         $this->json(['error' => 'Endpunkt nicht gefunden.'], 404);
+    }
+
+    private function attachment(string $id, string $method): never
+    {
+        $store = new Attachments($_SESSION['user']['id']);
+        if ($method === 'GET') {
+            $bytes = $store->read($id);
+            if ($bytes === null) $this->json(['error' => 'Bild fehlt.'], 404);
+            header('Content-Type: application/octet-stream');
+            header('Content-Length: ' . strlen($bytes));
+            echo $bytes;
+            exit;
+        }
+        $bytes = file_get_contents('php://input', false, null, 0, Attachments::MAX_BYTES + 1);
+        if ($bytes === false || strlen($bytes) > Attachments::MAX_BYTES) $this->json(['error' => 'Bild zu groß.'], 413);
+        if (strlen($bytes) <= 36 || !str_starts_with($bytes, 'DIMG0001') ||
+            (isset($_SERVER['CONTENT_LENGTH']) && strlen($bytes) !== (int)$_SERVER['CONTENT_LENGTH'])) {
+            $this->json(['error' => 'Ungültiger oder unvollständiger Bildanhang.'], 400);
+        }
+        $status = $store->put($id, $bytes);
+        if ($status === 409) $this->json(['error' => 'Bild-ID bereits vergeben.'], 409);
+        if ($status === 507) $this->json(['error' => 'Bildspeicher voll (128 MiB oder 1024 Bilder). Backup exportieren.'], 507);
+        http_response_code(204);
+        exit;
     }
 
     private function csrf(): void

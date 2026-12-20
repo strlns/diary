@@ -28,7 +28,7 @@ export function Password({ label, login, confirm }: { label: string; login?: boo
 export function password(form: HTMLFormElement, confirm = false) {
   return form.querySelector<HTMLInputElement>(confirm ? '#confirm' : '#password')!.value;
 }
-export function saveFile(name: string, data: Bytes | string) {
+export function saveFile(name: string, data: Bytes | Blob | string) {
   const a = document.createElement('a');
   a.download = name;
   a.href = URL.createObjectURL(new Blob([data], {
@@ -37,7 +37,7 @@ export function saveFile(name: string, data: Bytes | string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
-export function backupFile(bytes: Bytes) {
+export function backupFile(bytes: Bytes | Blob) {
   saveFile('diary-' + new Date().toISOString().replace(/[:.]/g, '-') + '.diary', bytes);
 }
 export function message(e: unknown) {

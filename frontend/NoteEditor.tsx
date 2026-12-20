@@ -1,8 +1,10 @@
+import { prepareImage } from './images';
+import { message } from './common';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { Bold, Italic, List, ListOrdered, ListChecks, IndentIncrease, IndentDecrease,
+import { ImagePlus, Bold, Italic, List, ListOrdered, ListChecks, IndentIncrease, IndentDecrease,
   CalendarDays, Link2, Table2, Undo2, Redo2, Heading2 } from 'lucide-preact';
 import { EditorView, keymap, highlightActiveLine, placeholder, type Command } from '@codemirror/view';
-import { EditorState, Prec } from '@codemirror/state';
+import { Annotation, EditorState, Prec } from '@codemirror/state';
 import { isolateHistory, history, historyKeymap, defaultKeymap, indentMore, indentLess, undo, redo } from '@codemirror/commands';
 import { autocompletion, acceptCompletion, startCompletion, selectedCompletion, completionKeymap } from '@codemirror/autocomplete';
 import { markdown, deleteMarkupBackward, insertNewlineContinueMarkupCommand } from '@codemirror/lang-markdown';
@@ -12,6 +14,8 @@ import { suggestions } from './noteCompletion';
 import { legacyWiki, type LinkDraft } from './noteLinks';
 import { writtenDate } from './noteDates';
 import { editTable, tableAt } from './noteTable';
+
+const imageInsert = Annotation.define<Awaited<ReturnType<typeof prepareImage>>>();
 
 function wrap(marker: string, end = marker): Command {
   return view => {
@@ -69,6 +73,29 @@ export function NoteEditor({book,note,notes,preview,createLinked}: Props) {
   const latest = useRef({notes,createLinked});
   latest.current = {notes,createLinked};
   const picker = useRef(false);
+  const input = useRef<HTMLInputElement>(null);
+  const insertion = useRef<number>();
+  const [processing, processImage] = useState(false);
+  const [error, fail] = useState('');
+  async function insertImage(files: FileList, pos: number) {
+    const view = editor.current;
+    if (!view || insertion.current !== undefined || !files.length) return;
+    if (files.length !== 1) return fail('Bitte jeweils ein Bild einfügen.');
+    insertion.current = pos;
+    processImage(true);
+    fail('');
+    try {
+      const prepared = await prepareImage(files[0]);
+      if (editor.current !== view) return;
+      const from = insertion.current;
+      const moved = view.state.selection.main.head !== pos;
+      const insert = '![Bild](diary-image:'+prepared.meta.id+')';
+      view.dispatch({changes:{from,insert}, selection:moved ? undefined : {anchor:from+2, head:from+6},
+        annotations:imageInsert.of(prepared), scrollIntoView:true});
+      view.focus();
+    } catch (e) { fail(message(e)); }
+    finally { insertion.current = undefined; processImage(false); }
+  }
   const [table,inTable] = useState(false);
   const [calendar,toggleCalendar] = useState(false);
   useLayoutEffect(() => {
@@ -77,11 +104,29 @@ export function NoteEditor({book,note,notes,preview,createLinked}: Props) {
       doc: note.body,
       dispatchTransactions(transactions, view) {
         const updated = transactions.at(-1)?.state;
-        if (updated && transactions.some(tr => tr.docChanged) &&
-            !book.saveNote(note.title,note.folder,updated.sliceDoc(),note.id)) return;
+        if (updated && transactions.some(tr => tr.docChanged)) {
+          const image = transactions[0]?.annotation(imageInsert);
+          const saved = image ? book.saveImage(note,updated.sliceDoc(),image.meta,image.data)
+            : book.saveNote(note.title,note.folder,updated.sliceDoc(),note.id);
+          if (!saved) return;
+        }
         view.update(transactions);
       },
       extensions: [
+        EditorView.domEventHandlers({
+          dragover(event) {
+            if (!event.dataTransfer?.types.includes('Files')) return false;
+            event.preventDefault();
+            return true;
+          },
+          drop(event,view) {
+            if (!event.dataTransfer?.files.length) return false;
+            event.preventDefault();
+            const pos = view.posAtCoords({x:event.clientX,y:event.clientY},false);
+            void insertImage(event.dataTransfer.files,pos);
+            return true;
+          }
+        }),
         EditorView.cspNonce.of(document.getElementById('app')!.dataset.styleNonce!),
         EditorView.contentAttributes.of({'aria-label':'Markdown',spellcheck:'false',autocorrect:'off',autocapitalize:'off'}),
         EditorState.phrases.of({'Completions':'Vorschläge','Completion options':'Vorschläge'}),
@@ -101,6 +146,9 @@ export function NoteEditor({book,note,notes,preview,createLinked}: Props) {
           ...historyKeymap, ...defaultKeymap
         ])),
         EditorView.updateListener.of(update => {
+          if (update.docChanged && insertion.current !== undefined) {
+            insertion.current = update.changes.mapPos(insertion.current,1);
+          }
           if (update.selectionSet || update.docChanged) {
             picker.current = false;
             inTable(!!tableAt(update.view));
@@ -140,6 +188,12 @@ export function NoteEditor({book,note,notes,preview,createLinked}: Props) {
       {tool('Wikilink', Link2, openPicker)}
       <button class="icon" title="Datum einfügen" aria-label="Datum einfügen" aria-expanded={calendar}
         onClick={() => toggleCalendar(!calendar)}><CalendarDays/></button>
+      <button class="icon" title="Bild einfügen" aria-label="Bild einfügen" disabled={processing}
+        onClick={() => input.current?.click()}><ImagePlus/></button>
+      <input hidden ref={input} type="file" accept="image/jpeg,image/png" aria-label="Bild auswählen" onChange={e => {
+        if (e.currentTarget.files) void insertImage(e.currentTarget.files,editor.current!.state.selection.main.head);
+        e.currentTarget.value = '';
+      }}/>
       {tool('Fett',Bold,wrap('**'))}
       {tool('Kursiv',Italic,wrap('*'))}
       {tool('Überschrift',Heading2,prefix('## '))}
@@ -166,6 +220,8 @@ export function NoteEditor({book,note,notes,preview,createLinked}: Props) {
       <button onClick={() => run(v=>editTable(v,'insertRow'))}>+ Zeile</button>
       <button onClick={() => run(v=>editTable(v,'insertColumn'))}>+ Spalte</button>
     </div>}
+    {processing && <small aria-live="polite">Bild wird verschlüsselt …</small>}
+    {error && <p role="alert">{error}</p>}
     <div class="editor" ref={host}/>
     <small class="note-hints"><span><b>[[</b> Notiz</span><span><b>@</b> Datum</span><span><b>Esc → Tab</b> Editor verlassen</span></small>
   </div>;
