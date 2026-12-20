@@ -27,3 +27,26 @@ export function followingDay(line: string, today = new Date()) {
   next.setDate(next.getDate()+1);
   if (next.getFullYear() <= 9999) return writtenDate(next, !!year, !!weekday) + colon + ' ';
 }
+
+const names = ['sonntag','montag','dienstag','mittwoch','donnerstag','freitag','samstag'];
+export function dateChoices(input: string, today = new Date()) {
+  const term = input.toLowerCase();
+  const year = today.getFullYear();
+  const month = today.getMonth();
+  const day = today.getDate();
+  const offset = (days: number) => new Date(year,month,day+days,12);
+  if (/^[+-]\d{1,3}$/.test(term)) return [{name:term,date:writtenDate(offset(Number(term)))}];
+  const parts = /^(\d{1,2})\.(\d{1,2})(?:\.(\d{4})?)?$/.exec(term);
+  if (parts) {
+    const [,d,m,y] = parts;
+    const date = new Date(y ? +y : year,+m-1,+d,12);
+    if (+d !== date.getDate() || +m !== date.getMonth()+1 || date.getFullYear() < 1000) return [];
+    return [{name:term,date:writtenDate(date)}];
+  }
+  const options = relativeDates(today);
+  for (let i=1;i<=7;i++) {
+    const date = offset(i);
+    options.push({name:names[date.getDay()],date:writtenDate(date)});
+  }
+  return options.filter(o=>o.name.startsWith(term));
+}

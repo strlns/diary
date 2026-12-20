@@ -65,14 +65,19 @@ entsperrtes Fenster auf einem anderen Gerät kann weiterhin Klartext zeigen.
   Setze den Cursor in einen Link und öffne die Auswahl erneut, um den Titel zu
   aktualisieren oder das Ziel zu wechseln. Alte `[[Titel]]` bleiben lesbar.
 - Tippe `@heute`, `@morgen`, `@übermorgen` oder `@gestern` und bestätige mit
-  Enter. Das Kalendersymbol fügt ein frei gewähltes Datum ein.
+  Enter. Auch `@+3` (in drei Tagen), `@-2`, `@montag` (nächster Montag),
+  `@24.12.` (laufendes Jahr) und `@24.12.2026` ergänzen das Datum samt
+  Wochentag. Das Kalendersymbol öffnet die Datumsauswahl mit dem heutigen Tag.
 - Nach `- Mi, 23.12.: Suppe` erzeugt Enter einen neuen Listenpunkt.
   Tab oder ein Tipp auf den Vorschlag ergänzt `Do, 24.12.: `. Schreib direkt
   weiter, um das Datum wegzulassen. Ohne Jahreszahl wird das nächstgelegene
   passende Datum angenommen. Bei Schaltjahren am besten das Jahr angeben.
 - Enter führt auch nummerierte Listen, Aufgaben und Zitate fort. Ein weiterer
   Druck auf Enter beendet den leeren Punkt. Tab und Umschalt+Tab ändern die
-  Einrückung. Esc gefolgt von Tab verlässt den Editor.
+  Einrückung. Folgetage beziehen sich auf die jeweilige Listenebene.
+  Bei offenem Datumsvorschlag mit „Einrücken“ oder Strg/⌘ + ] einen
+  Unterpunkt beginnen. Enter auf einem leeren Unterpunkt führt eine Ebene
+  zurück. Esc gefolgt von Tab verlässt den Editor.
 - Die Werkzeugleiste lässt sich auf dem Handy seitlich scrollen. In Tabellen
   mit führenden `|` wechseln Tab und Umschalt+Tab die Zelle. Du kannst die
   Tabelle ausrichten und Zeilen oder Spalten ergänzen. Auch hier funktioniert

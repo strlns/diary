@@ -8,10 +8,12 @@ import { Annotation, EditorState, Prec } from '@codemirror/state';
 import { isolateHistory, history, historyKeymap, defaultKeymap, indentMore, indentLess, undo, redo } from '@codemirror/commands';
 import { autocompletion, acceptCompletion, startCompletion, selectedCompletion, completionKeymap } from '@codemirror/autocomplete';
 import { markdown, deleteMarkupBackward, insertNewlineContinueMarkupCommand } from '@codemirror/lang-markdown';
+import { syntaxTree } from '@codemirror/language';
 import { GFM } from '@lezer/markdown';
 import type { Book, Note } from './database';
 import { suggestions } from './noteCompletion';
 import { legacyWiki, type LinkDraft } from './noteLinks';
+import { iso } from './Journal';
 import { writtenDate } from './noteDates';
 import { editTable, tableAt } from './noteTable';
 
@@ -51,10 +53,37 @@ function continueList(view: EditorView) {
   return true;
 }
 
+// Empty markers can change levels without rewriting text the user already typed.
+function indentItem(view: EditorView, backwards = false) {
+  const {state} = view;
+  const {head,empty} = state.selection.main;
+  const line = state.doc.lineAt(head);
+  const marker = /^( *)([-*+]|\d+[.)]) (?:\[ \] )?$/.exec(line.text);
+  if (empty && head === line.to && marker) {
+    let item = syntaxTree(state).resolveInner(head,-1);
+    while (item.parent && item.name !== 'ListItem') item = item.parent;
+    if (item.name === 'ListItem') {
+      if (backwards && item.parent?.parent?.name === 'ListItem') return continueList(view);
+      const sibling = item.prevSibling;
+      if (!backwards && sibling?.name === 'ListItem') {
+        const parent = state.doc.lineAt(sibling.from).text;
+        const prefix = /^ *(?:[-*+]|\d+[.)]) +/.exec(parent)?.[0];
+        if (prefix) {
+          const child = line.text.trimStart().replace(/^\d+/, '1');
+          const insert = ' '.repeat(prefix.length)+child;
+          view.dispatch({changes:{from:line.from,to:head,insert},selection:{anchor:line.from+insert.length}});
+          return true;
+        }
+      }
+    }
+  }
+  return backwards ? indentLess(view) : indentMore(view);
+}
+
 function tab(view: EditorView, backwards = false) {
   if (!backwards && acceptCompletion(view)) return true;
   if (editTable(view,backwards ? 'previousCell' : 'nextCell')) return true;
-  return backwards ? indentLess(view) : indentMore(view);
+  return indentItem(view,backwards);
 }
 
 function insertTable(view: EditorView) {
@@ -139,6 +168,7 @@ export function NoteEditor({book,note,notes,preview,createLinked}: Props) {
         Prec.high(keymap.of([
           {key:'Mod-b',run:wrap('**')}, {key:'Mod-i',run:wrap('*')},
           {key:'Tab',run:v=>tab(v),shift:v=>tab(v,true),preventDefault:true},
+          {key:'Mod-]',run:v=>indentItem(v)}, {key:'Mod-[',run:v=>indentItem(v,true)},
           {key:'Ctrl-Space',run:openPicker},
           {key:'Enter',run:v => selectedCompletion(v.state)?.type === 'nextDay' && continueList(v)},
           ...completionKeymap,
@@ -200,8 +230,8 @@ export function NoteEditor({book,note,notes,preview,createLinked}: Props) {
       {tool('Liste',List,prefix('- '))}
       {tool('Nummerierte Liste',ListOrdered,prefix('1. '))}
       {tool('Aufgabenliste',ListChecks,prefix('- [ ] '))}
-      {tool('Einrücken',IndentIncrease,indentMore)}
-      {tool('Ausrücken',IndentDecrease,indentLess)}
+      {tool('Einrücken',IndentIncrease,v=>indentItem(v))}
+      {tool('Ausrücken',IndentDecrease,v=>indentItem(v,true))}
       {tool('Tabelle einfügen',Table2,insertTable)}
       {tool('Rückgängig',Undo2,undo)}
       {tool('Wiederholen',Redo2,redo)}
@@ -212,7 +242,7 @@ export function NoteEditor({book,note,notes,preview,createLinked}: Props) {
       toggleCalendar(false);
       run(view => { view.dispatch(view.state.replaceSelection(writtenDate(date))); return true; });
     }}>
-      <input class="grow" type="date" name="date" min="1000-01-01" max="9999-12-31" required aria-label="Datum für die Notiz"/>
+      <input class="grow" type="date" name="date" defaultValue={iso()} min="1000-01-01" max="9999-12-31" required aria-label="Datum für die Notiz"/>
       <button class="primary">Einfügen</button>
     </form>}
     {table && <div class="tools">
@@ -223,6 +253,6 @@ export function NoteEditor({book,note,notes,preview,createLinked}: Props) {
     {processing && <small aria-live="polite">Bild wird verschlüsselt …</small>}
     {error && <p role="alert">{error}</p>}
     <div class="editor" ref={host}/>
-    <small class="note-hints"><span><b>[[</b> Notiz</span><span><b>@</b> Datum</span><span><b>Esc → Tab</b> Editor verlassen</span></small>
+    <small class="note-hints"><span><b>[[</b> Notiz</span><span><b>@mo</b> Wochentag</span><span><b>@+3</b> in 3 Tagen</span><span><b>Esc → Tab</b> Editor verlassen</span></small>
   </div>;
 }

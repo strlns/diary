@@ -2,7 +2,7 @@ import { insertCompletionText, pickedCompletion, type Completion, type Completio
 import { syntaxTree } from '@codemirror/language';
 import type { Note } from './database';
 import { linkId, noteLink, legacyPattern, type LinkDraft } from './noteLinks';
-import { followingDay, relativeDates } from './noteDates';
+import { followingDay, dateChoices } from './noteDates';
 
 export function suggestions(
   notes: () => Note[],
@@ -13,9 +13,13 @@ export function suggestions(
   function choices(from: number, to: number, term: string, selected?: string, allowNew = true): CompletionResult {
     const query = term.trim().toLowerCase();
     const available = notes();
+    const rank = (note: Note) => {
+      const title = note.title.toLowerCase();
+      return note.link_id === selected ? 0 : title === query ? 1 : title.startsWith(query) ? 2 : 3;
+    };
     const options: Completion[] = available
       .filter(n => selected || n.title.toLowerCase().includes(query))
-      .sort((a,b) => Number(b.link_id === selected) - Number(a.link_id === selected))
+      .sort((a,b) => rank(a)-rank(b))
       .map(note => ({
         label:note.title, detail:note.folder,
         apply(view, completion, start, end) {
@@ -61,15 +65,19 @@ export function suggestions(
       const closing = /^[^\[\]\n]{0,160}\]\]/.exec(rest)?.[0];
       return choices(wiki.from,pos+(closing?.length ?? 0),term);
     }
-    const when = ctx.matchBefore(/@[a-zäöüÄÖÜA-Z]*/);
+    const when = selection.empty && ctx.matchBefore(/@(?:[a-zäöüÄÖÜA-Z]*|[+-]\d{0,3}|[\d.]{1,10})/);
     if (when && (when.from === 0 || !/[\p{L}\d_.]/u.test(state.sliceDoc(when.from-1, when.from)))) {
-      return { from: when.from, filter: false, options: relativeDates()
-        .filter(d => d.name.startsWith(when.text.slice(1).toLowerCase()))
+      return { from: when.from, filter: false, options: dateChoices(when.text.slice(1))
         .map(d => ({ label: '@'+d.name, detail: d.date, apply: d.date })) };
     }
     const line = state.doc.lineAt(pos);
-    if (line.number > 1 && line.to === pos && /^\s*(?:[-*+]|\d+[.)])\s+(?:\[ \]\s+)?$/.test(line.text)) {
-      const next = followingDay(state.doc.line(line.number-1).text);
+    if (selection.empty && line.number > 1 && line.to === pos && /^\s*(?:[-*+]|\d+[.)])\s+(?:\[ \]\s+)?$/.test(line.text)) {
+      // Only siblings share a date sequence. Skip any children of the previous item.
+      let item = tree.resolveInner(pos,-1);
+      while (item.parent && item.name !== 'ListItem') item = item.parent;
+      const previous = item.prevSibling;
+      const next = item.name === 'ListItem' && previous?.name === 'ListItem'
+        && followingDay(state.doc.lineAt(previous.from).text);
       if (next) return {from: pos, options:[{label: next, type:'nextDay', detail:'Folgetag · Tab'}]};
     }
     return ctx.explicit && linkPicker() ? choices(selection.from,selection.to,'') : null;
