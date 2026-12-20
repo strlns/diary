@@ -29,7 +29,7 @@ export function assemble(target = output) {
   }
   function composerFiles(src, dest) {
     for (const entry of readdirSync(join(root,src),{withFileTypes:true})) {
-      if (entry.name === '.git') continue;
+      if (entry.name === '.git' || entry.name === '.DS_Store') continue;
       const source = join(src,entry.name);
       const target = join(dest,entry.name);
       if (entry.isDirectory()) composerFiles(source,target);

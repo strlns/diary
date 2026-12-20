@@ -33,7 +33,7 @@ final class Release
             new RecursiveDirectoryIterator($root . '/php-vendor', FilesystemIterator::SKIP_DOTS)
         );
         foreach ($vendor as $entry) {
-            if (!$entry->isFile() || preg_match('~(?:^|/)\.git/~',$entry->getPathname())) continue;
+            if (!$entry->isFile() || $entry->getFilename() === '.DS_Store' || preg_match('~(?:^|/)\.git/~',$entry->getPathname())) continue;
             $file = $entry->getPathname();
             $name = substr($file,strlen($root)+1);
             // Use the same Markdown policy as the deployment package.

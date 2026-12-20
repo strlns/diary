@@ -99,7 +99,11 @@ try {
   const backup = php([join(home,'bin/backup.php'),tmp]).trim();
   assert.equal(readFileSync(join(backup+'.attachments','1',img),'utf8'),'DIMG0001'+'x'.repeat(64));
   assert.equal(php(['-r','echo (new PDO("sqlite:".$argv[1]))->query("SELECT username FROM users")->fetchColumn();',backup]),'tester');
+  const finderFile = join(home,'php-vendor','.DS_Store');
+  assert.ok(!existsSync(finderFile));
+  writeFileSync(finderFile,'Finder metadata');
   assert.equal(php([join(home,'bin/release.php')]),php(['bin/release.php']));
+  rmSync(finderFile);
   renameSync(join(home,'config.php'),join(home,'config.saved'));
   const target = join(data,'server.sqlite');
   assert.ok(!existsSync(target));
