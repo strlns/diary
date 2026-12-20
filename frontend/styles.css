@@ -444,3 +444,7 @@ main:has(> .notes) header { margin-bottom: 18px }
 }
 .swatches span { display:grid; place-items:center; width:34px; height:34px; border-radius:50%;
   color:var(--on-primary); background:linear-gradient(130deg,var(--primary) 68%,var(--contrast) 69%) }
+.date-copy { padding:0 10px; border-bottom:1px solid var(--edge) }
+.date-copy .preferences p { margin:12px 0; font-size:.91rem }
+.date-samples { background:var(--well); border-radius:10px; padding:10px; font-size:.9rem; font-variant-numeric:tabular-nums }
+.date-samples div { padding:3px }

@@ -1,4 +1,8 @@
 const weekdays = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const names = ['sonntag','montag','dienstag','mittwoch','donnerstag','freitag','samstag'];
+const longDays = names.map(name=>name[0].toUpperCase()+name.slice(1));
+const weekdayPattern = [...longDays,...weekdays].join('|');
+const dayIndex = (name:string) => weekdays.findIndex(day=>day.toLowerCase()===name.slice(0,2).toLowerCase());
 const pad = (n: number) => String(n).padStart(2, '0');
 
 export function writtenDate(date: Date, year = true, weekday = true) {
@@ -13,30 +17,106 @@ export function relativeDates(today = new Date()) {
   });
 }
 
-// Without a year, use the nearest matching calendar date. Never change the source automatically.
-function nextDate(text: string, today: Date) {
-  const match = /^(?:(So|Mo|Di|Mi|Do|Fr|Sa),\s*)?(\d{1,2})\.(\d{1,2})\.(\d{4})?(:?)(?=\s|$)/i.exec(text);
+const dateLead = new RegExp(String.raw`^(?:(?:${weekdayPattern})(?:,\s*|[ \t]+))?(?:\d{1,2}\.\d{1,2}\.|\d{4}-\d{2}-)`,'i');
+export const looksDated = (text:string)=>dateLead.test(text);
+const datedLine = new RegExp(String.raw`^(?:(${weekdayPattern})(,\s*|[ \t]+))?(?:(\d{1,2})\.(\d{1,2})\.(\d{4})?|([1-9]\d{3})-(\d{2})-(\d{2}))(?=[:\s|]|$)`,'i');
+
+export function offsetDays(date: Date, days: number) {
+  return new Date(date.getFullYear(),date.getMonth(),date.getDate()+days,12);
+}
+export function daysBetween(a:Date,b:Date) {
+  const utc = (d:Date)=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate());
+  return (utc(b)-utc(a))/86400000;
+}
+
+function weekdayLike(sample:string, index:number) {
+  const name = (sample.length>2 ? longDays : weekdays)[index];
+  return sample===sample.toUpperCase() ? name.toUpperCase() : sample===sample.toLowerCase() ? name.toLowerCase() : name;
+}
+
+// Match only complete, unambiguous date tokens. Keep punctuation and weekday spelling.
+export function readDate(text:string, today = new Date()) {
+  const match = datedLine.exec(text);
   if (!match) return;
-  const [, weekday, day, month, year, colon] = match;
-  const candidates = year ? [+year] : Array.from({length: 17}, (_, i) => today.getFullYear() + i - 8);
-  const dates = candidates.map(y => new Date(y, +month-1, +day, 12))
-    .filter(d => d.getDate() === +day && d.getMonth() === +month-1 &&
-      (!weekday || weekdays[d.getDay()].toLowerCase() === weekday.toLowerCase()) && (!year || d.getFullYear() === +year));
-  const next = dates.sort((a,b) => Math.abs(+a - +today) - Math.abs(+b - +today))[0];
-  if (!next) return;
-  next.setDate(next.getDate()+1);
-  if (next.getFullYear() <= 9999) return {date:next, year:!!year, weekday:!!weekday, colon};
+  const [token,weekday,separator,d,m,y,isoYear,isoMonth,isoDay] = match;
+  const year = y || isoYear, month = m || isoMonth, day = d || isoDay;
+  const candidates = year ? [+year] : Array.from({length:17},(_,i)=>today.getFullYear()+i-8);
+  const date = candidates.map(n=>new Date(n,+month-1,+day,12))
+    .filter(t=>t.getDate()===+day && t.getMonth()===+month-1 && t.getFullYear()>=1000 && t.getFullYear()<=9999 &&
+      (!weekday || t.getDay()===dayIndex(weekday)) && (!year || t.getFullYear()===+year))
+    .sort((a,b)=>Math.abs(+a-+today)-Math.abs(+b-+today))[0];
+  if (!date) return;
+  function format(t:Date) {
+    const prefix = weekday ? weekdayLike(weekday,t.getDay())+separator : '';
+    const dd=String(t.getDate()).padStart(day.length,'0'), mm=String(t.getMonth()+1).padStart(month.length,'0');
+    return prefix+(isoYear ? t.getFullYear()+'-'+mm+'-'+dd : dd+'.'+mm+'.'+(year?t.getFullYear():''));
+  }
+  return {date,year:!!year,token,format};
+}
+
+function nextDate(text:string,today:Date) {
+  const item=readDate(text,today);
+  if (item && offsetDays(item.date,1).getFullYear()<=9999) return {date:offsetDays(item.date,1),year:item.year};
 }
 
 export const listPrefix = /^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/;
-export function followingDay(line: string, today = new Date()) {
-  const marker = listPrefix.exec(line);
-  if (!marker) return;
-  const next = nextDate(line.slice(marker[0].length),today);
-  if (next) return writtenDate(next.date,next.year,next.weekday)+next.colon+' ';
+const weekdayOnly = new RegExp(`^(${weekdayPattern})(?=[:\\s]|$)`,'i');
+
+// Most recent sibling first. Recognize a weekly cadence only with evidence.
+export function listSuggestion(lines:string[],today=new Date()) {
+  const rows = [];
+  for (const line of lines) {
+    const marker = listPrefix.exec(line);
+    if (!marker) break;
+    const text = line.slice(marker[0].length);
+    const item = readDate(text,today);
+    const label = weekdayOnly.exec(text)?.[1];
+    if (!item && (!label || /^\s+\d/.test(text.slice(label.length)))) break;
+    const token = item?.token ?? label!;
+    rows.push({item,token,index:item ? item.date.getDay() : dayIndex(token),suffix:text[token.length]===':' ? ': ' : ' '});
+  }
+  const last = rows[0];
+  if (!last) return;
+  // A dated sequence must run forwards within the same week or into the next.
+  const indices = [last.index];
+  for (let i=1;i<rows.length;i++) {
+    const earlier=rows[i].item, later=rows[i-1].item;
+    if (!!earlier!==!!later) break;
+    if (earlier && later) {
+      const gap=daysBetween(earlier.date,later.date);
+      if (gap<1 || gap>7) break;
+    }
+    indices.push(rows[i].index);
+  }
+  let target:number|undefined;
+  for (let n=1;n<=7 && n*2<=indices.length;n++) {
+    if (indices.slice(0,n).every((v,i)=>v===indices[n+i]) && new Set(indices.slice(0,n)).size===n) {
+      target=indices[n-1]; break;
+    }
+  }
+  // One Mo/Mi/Fr cycle is distinctive. Keep consecutive dates daily until a pattern repeats.
+  if (target===undefined && indices.length>=3) {
+    const week=[1,3,5];
+    const end=week.indexOf(last.index);
+    if (end>=0 && indices.slice(0,4).every((v,i)=>v===week[(end-i+week.length)%week.length])) {
+      target=week[(end+1)%week.length];
+    }
+  }
+  if (target!==undefined) {
+    const delta=(target-last.index+7)%7 || 7;
+    const date=last.item && offsetDays(last.item.date,delta);
+    if (date && date.getFullYear()>9999) return;
+    return {text:(last.item && date ? last.item.format(date) : weekdayLike(last.token,target))+last.suffix,pattern:true};
+  }
+  if (!last.item) return;
+  const date=offsetDays(last.item.date,1);
+  if (date.getFullYear()<=9999) return {text:last.item.format(date)+last.suffix,pattern:false};
 }
 
-const names = ['sonntag','montag','dienstag','mittwoch','donnerstag','freitag','samstag'];
+export function followingDay(line: string, today = new Date()) {
+  return listSuggestion([line],today)?.text;
+}
+
 export function dateChoices(input: string, today = new Date()) {
   const term = input.toLowerCase();
   const year = today.getFullYear();
@@ -59,14 +139,32 @@ export function dateChoices(input: string, today = new Date()) {
   return options.filter(o=>o.name.startsWith(term));
 }
 
+// A full weekday is unambiguous. Short names need a comma to avoid ordinary words like "so".
+export const dateFragment = new RegExp(String.raw`(?:^|[\s|(])((?:${longDays.join('|')})|(?:${weekdayPattern})(?:, *| +(?=\d))(?:\d{1,2}(?:\.[\d.]{0,6})?)?|\d{1,2}\.[\d.]{0,6})$`,'i');
+const partialDate = new RegExp(String.raw`^(?:(${weekdayPattern})(?:, *| +))?(\d{1,2})\.(\d{0,2})(\.?)(\d{0,3})$`,'i');
+const weekdayStart = new RegExp(String.raw`^(${weekdayPattern})(, *| +)(\d{0,2})$`,'i');
+
 // Resolve partial dates in local calendar time. A neighbouring date takes
 // precedence over the clock, especially in plans crossing New Year.
 export function completeDate(fragment: string, previous = '', today = new Date()) {
-  const match = /^(?:(So|Mo|Di|Mi|Do|Fr|Sa), *)?(\d{1,2})\.(\d{0,2})(\.?)(\d{0,3})$/i.exec(fragment);
+  const next = nextDate(previous,today);
+  const start = weekdayStart.exec(fragment);
+  const index = start ? dayIndex(start[1]) : names.indexOf(fragment.toLowerCase());
+  if (index >= 0) {
+    const earliest = next?.date ?? new Date(today.getFullYear(),today.getMonth(),today.getDate()+1,12);
+    const date = new Date(earliest);
+    date.setDate(date.getDate()+(index-date.getDay()+7)%7);
+    if (date.getFullYear()>9999) return;
+    const digits = start?.[3] ?? '';
+    const text = writtenDate(date,next?.year ?? true,false);
+    if (!text.startsWith(digits)) return;
+    const separator = !start ? ', ' : !digits && start[2]===',' ? ' ' : '';
+    return fragment+separator+text.slice(digits.length);
+  }
+  const match = partialDate.exec(fragment);
   if (!match) return;
   const [,weekday,day,month,dot,year] = match;
   if ((!month && dot) || (!dot && year) || +day < 1 || +day > 31) return;
-  const next = nextDate(previous,today);
   if (!weekday && (!next || next.date.getDate() !== +day)) return;
   const anchor = next?.date ?? today;
   const results: Date[] = [];
@@ -74,7 +172,7 @@ export function completeDate(fragment: string, previous = '', today = new Date()
   for (let i=-radius;i<=radius;i++) {
     const date = new Date(anchor.getFullYear(),anchor.getMonth()+i,+day,12);
     if (date.getDate() !== +day || date.getFullYear()<1000 || date.getFullYear()>9999) continue;
-    if (weekday && weekdays[date.getDay()].toLowerCase() !== weekday.toLowerCase()) continue;
+    if (weekday && date.getDay() !== dayIndex(weekday)) continue;
     const mm = pad(date.getMonth()+1);
     if (dot ? +month !== +mm : !mm.startsWith(month)) continue;
     if (!String(date.getFullYear()).startsWith(year)) continue;

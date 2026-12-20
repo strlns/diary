@@ -56,7 +56,7 @@ export function editTable(view: EditorView, action: 'format'|'nextCell'|'previou
 type Node = ReturnType<typeof syntaxTree>['topNode'];
 
 // Lezer excludes escaped pipes and reports delimiters even around empty cells.
-function cells(row: Node) {
+export function cells(row: Node) {
   const bars = row.getChildren('TableDelimiter');
   const start = bars[0]?.from === row.from ? bars.shift()!.to : row.from;
   const ends = bars.map(b=>b.from);

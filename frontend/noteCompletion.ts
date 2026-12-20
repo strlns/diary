@@ -2,7 +2,7 @@ import { insertCompletionText, pickedCompletion, type Completion, type Completio
 import { syntaxTree } from '@codemirror/language';
 import type { Note } from './database';
 import { linkId, noteLink, legacyPattern, type LinkDraft } from './noteLinks';
-import { followingDay, dateChoices } from './noteDates';
+import { listSuggestion, dateChoices } from './noteDates';
 
 export function suggestions(
   notes: () => Note[],
@@ -75,10 +75,14 @@ export function suggestions(
       // Only siblings share a date sequence. Skip any children of the previous item.
       let item = tree.resolveInner(pos,-1);
       while (item.parent && item.name !== 'ListItem') item = item.parent;
-      const previous = item.prevSibling;
-      const next = item.name === 'ListItem' && previous?.name === 'ListItem'
-        && followingDay(state.doc.lineAt(previous.from).text);
-      if (next) return {from: pos, options:[{label: next, type:'nextDay', detail:'Folgetag · Tab'}]};
+      const lines:string[] = [];
+      if (item.name==='ListItem') {
+        for (let node=item.prevSibling; node?.name==='ListItem' && lines.length<14; node=node.prevSibling) {
+          lines.push(state.doc.lineAt(node.from).text);
+        }
+      }
+      const next = listSuggestion(lines);
+      if (next) return {from: pos, options:[{label: next.text, type:'nextDay', detail:next.pattern?'Rhythmus · Tab':'Folgetag · Tab'}]};
     }
     return ctx.explicit && linkPicker() ? choices(selection.from,selection.to,'') : null;
   };

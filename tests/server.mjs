@@ -5,7 +5,7 @@ import { execFileSync, spawn } from 'node:child_process';
 
 const path = mkdtempSync(join(tmpdir(), 'diary-test-'));
 const env = { ...process.env, DIARY_DATA_DIR: path };
-for (const name of ['desktop','mobile','alice','bob','notes','private','bench','restore','offline','race','session','idle','exporter','firstimport','editor','fullvault','debounce','resume','links','pictures','album','nested','calendarplan','datephone','extract','profile','otherprofile']) {
+for (const name of ['desktop','mobile','alice','bob','notes','private','bench','restore','offline','race','session','idle','exporter','firstimport','editor','fullvault','debounce','resume','links','pictures','album','nested','calendarplan','datephone','extract','profile','otherprofile','datecopy']) {
   execFileSync('php', ['bin/user.php','add',name,'--stdin'], { env, input: 'local-test-password\n'.repeat(2) });
 }
 const child = spawn('php',['-d','post_max_size=32M','-d','memory_limit=256M','-S','127.0.0.1:18746','-t','public','public/router.php'],{ env, stdio: 'ignore' });

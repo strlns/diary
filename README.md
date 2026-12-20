@@ -95,14 +95,27 @@ Auf dem Handy klappt das Register nach der Notizauswahl ein. Über
 - Tippe `@heute`, `@morgen`, `@übermorgen` oder `@gestern` und bestätige mit
   Enter. Auch `@d+3` (in drei Tagen), `@d-2`, `@montag` (nächster Montag),
   `@24.12.` (laufendes Jahr) und `@24.12.2026` ergänzen das Datum samt
-  Wochentag. Wochentage meinen immer den nächsten Termin. Freitags liegt
+  Wochentag. Mit `@` zählt immer der nächste Termin ab morgen. Freitags liegt
   `@montag` drei Tage in der Zukunft, montags sieben. Die früheren Kurzformen
   `@+3` und `@-2` bleiben als normaler Text stehen.
-- Bei `Mo, 21.` schlägt der Editor das nächstgelegene passende Datum vor.
+- Schon bei `Montag` oder `Mo,` erscheint der nächste passende Wochentag
+  nach dem vorherigen Datum, ohne Bezug ab morgen. Bei `Montag, 21.`
+  oder `Mo, 21.` zählt das nächstgelegene passende Datum.
   In Listen und Tabellen dient das vorherige Datum auf derselben Ebene bzw.
   in derselben Spalte als Bezugspunkt. Nach dem 20. genügt dort auch `21.`.
   Tippen oder Strg/⌘ + Enter ergänzt den fehlenden Teil. Esc verwirft den
   Vorschlag. Enter und Tab behalten ihre normale Funktion.
+- Eine Liste mit MO, MI, FR schlägt wieder MO vor. Auch wiederholte
+  Wochenmuster werden auf derselben Listenebene erkannt. Tab übernimmt den
+  Vorschlag. Enter lässt ihn aus.
+- Markiere 2 bis 366 Zeilen mit aufsteigenden Daten für „Zeitraum kopieren“.
+  Die Kopie enthält die vollständigen Zeilen. „Gleiche Wochentage“ setzt
+  um ganze Wochen fort, „Täglich fortsetzen“ ab dem nächsten Tag ohne Lücken.
+  Ein eigenes Startdatum erhält die Abstände. Nach normalem Einfügen passt
+  „Eingefügte Daten anpassen“ nur den eingefügten Block an. Prüfe die Vorschau,
+  besonders bei fehlendem Jahr. Die Erkennung beschränkt sich auf deutsche
+  Daten mit Punkten oder ISO-Daten am Zeilen- bzw. Listeneintragsanfang
+  oder in einer einzelnen Tabellenspalte, bis 64.000 Zeichen.
 - Kalendersymbol → „Zeitraum“ legt eine Tabelle mit Datum und Notiz an.
   Anfang und Ende zählen mit, maximal 366 Tage. In einer leeren Tabellenzelle
   füllt „Spalte füllen“ die Spalte nach unten und hängt bei Bedarf Zeilen an.

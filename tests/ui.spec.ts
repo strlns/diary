@@ -924,6 +924,17 @@ test('quiet date hints, mobile register and calendar tables', async ({page},info
   await key.press('Enter');
   await expect(editor).toHaveText(/^[A-Z][a-z], \d\d\.\d\d\.\d{4}$/);
   await key.press('ControlOrMeta+a');
+  await key.type('- Montag, 21.12.2026: [Salatrezept](diary-note:example)');
+  await key.press('Enter');
+  await key.type('Dienstag');
+  await expect(hint).toHaveText('Dienstag, 22.12.2026');
+  await key.type(', ');
+  await expect(hint).toHaveText('Dienstag, 22.12.2026');
+  await key.type('22.');
+  await expect(hint).toHaveText('Dienstag, 22.12.2026');
+  await key.press('ControlOrMeta+Enter');
+  await expect(editor.locator('.cm-line').last()).toHaveText('- Dienstag, 22.12.2026');
+  await key.press('ControlOrMeta+a');
   await key.type('- So, 20.12.2026: Start');
   await key.press('Enter');
   await key.type('Mo, 21.');
@@ -1176,4 +1187,70 @@ test('profile artwork, automatic palette, contrast and account isolation',async 
   await expect(edit).toBeEnabled();
   await expect(page.locator('.art > .lake')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-theme','indigo');
+});
+
+test('copy weekly plan, continue daily, adjust pasted dates and undo',async ({page},info)=>{
+  await create(page,'datecopy');
+  await button(page,'Notizen').click();
+  await button(page,'Neue Notiz').click();
+  await page.getByLabel('Titel').fill('Wochenplan');
+  await button(page,'Speichern').click();
+  const editor=page.getByLabel('Markdown',{exact:true});
+  const key=page.keyboard;
+  const lines=editor.locator('.cm-line');
+  const original=['- MO, 21.12.2026: A','- MI, 23.12.2026: B','- FR, 25.12.2026: C'];
+  const paste=async (text:string)=>editor.evaluate((el,text)=>{
+    const data=new DataTransfer();
+    data.setData('text/plain',text);
+    el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
+  },text);
+  await editor.click();
+  await paste(original.join('\n'));
+  await button(page,'Beibehalten').click();
+  await key.press('Enter');
+  await expect(page.locator('.cm-completionLabel')).toHaveText('MO, 28.12.2026:');
+  await key.press('Escape');
+  await key.press('ControlOrMeta+z');
+  await expect(lines).toHaveText(original);
+  await key.press('ControlOrMeta+a');
+  await button(page,'Zeitraum kopieren').click();
+  await page.getByLabel('Erstes Datum').fill('2027-01-15');
+  await button(page,'Abbrechen').click();
+  await button(page,'Zeitraum kopieren').click();
+  await expect(page.getByLabel('Erstes Datum')).toHaveValue('2026-12-28');
+  await button(page,'Kopie einfügen').click();
+  await expect(lines).toHaveText([...original,'- MO, 28.12.2026: A','- MI, 30.12.2026: B','- FR, 01.01.2027: C']);
+  await key.press('ControlOrMeta+z');
+  await expect(lines).toHaveText(original);
+  await key.press('ControlOrMeta+a');
+  await button(page,'Zeitraum kopieren').click();
+  await button(page,'Täglich fortsetzen').click();
+  await button(page,'Kopie einfügen').click();
+  await expect(lines).toHaveText([...original,'- SA, 26.12.2026: A','- SO, 27.12.2026: B','- MO, 28.12.2026: C']);
+  await key.press('ControlOrMeta+a');
+  await paste('| Plan | Tag |\n| --- | --- |\n| A | 2024-02-28 |\n| B | 2024-02-29 |');
+  await button(page,'Eingefügte Daten anpassen').click();
+  await page.getByLabel('Erstes Datum').fill('2025-02-28');
+  await button(page,'Übernehmen').click();
+  await expect(editor).toContainText('2025-03-01');
+  await key.press('ControlOrMeta+z');
+  await expect(editor).toContainText('2024-02-29');
+  await key.press('ControlOrMeta+a');
+  await page.setViewportSize({width:360,height:800});
+  await button(page,'Zeitraum kopieren').click();
+  const dialog=page.getByRole('dialog',{name:'Zeitraum anpassen'});
+  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  await page.screenshot({path:info.outputPath('copy-mobile.png')});
+  await button(page,'Kopie einfügen').click();
+  await expect(lines).toHaveCount(6);
+  await expect(lines.last()).toContainText('2024-03-07');
+  for (const ambiguous of ['- 01.01.2026\n- 31.02.2026\n- 03.03.2026',
+    '| A | B |\n| --- | --- |\n| 01.02.2026 | 02.02.2026 |\n| 03.02.2026 | 04.02.2026 |']) {
+    await key.press('ControlOrMeta+a');
+    await paste(ambiguous);
+    await expect(button(page,'Eingefügte Daten anpassen')).toHaveCount(0);
+  }
+  await key.press('ControlOrMeta+a');
+  await paste('```\n2026-01-01\n2026-01-02\n```');
+  await expect(button(page,'Eingefügte Daten anpassen')).toHaveCount(0);
 });

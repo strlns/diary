@@ -1,15 +1,15 @@
 import { syntaxTree } from '@codemirror/language';
 import { StateEffect, StateField, type EditorState } from '@codemirror/state';
 import { EditorView, keymap, showTooltip, type Tooltip } from '@codemirror/view';
-import { completeDate, listPrefix } from './noteDates';
+import { completeDate, dateFragment, listPrefix } from './noteDates';
 import { tableCell } from './noteTable';
 
 function hint(state: EditorState) {
   const {head,empty} = state.selection.main;
   if (!empty) return;
   const line = state.doc.lineAt(head);
-  const prefix = state.sliceDoc(Math.max(line.from,head-25),head);
-  const match = /(?:^|[\s|(])((?:(?:So|Mo|Di|Mi|Do|Fr|Sa), *)?\d{1,2}\.[\d.]{0,6})$/i.exec(prefix);
+  const prefix = state.sliceDoc(Math.max(line.from,head-36),head);
+  const match = dateFragment.exec(prefix);
   if (!match || /[\p{L}\d.]/u.test(state.sliceDoc(head,head+1))) return;
   let previous = '';
   for (let node = syntaxTree(state).resolveInner(head,-1); node.parent; node = node.parent) {

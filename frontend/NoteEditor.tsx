@@ -14,6 +14,7 @@ import type { Book, Note } from './database';
 import { suggestions } from './noteCompletion';
 import { legacyWiki, type LinkDraft } from './noteLinks';
 import { EditorHelp } from './EditorHelp';
+import { DateCopy, datePlan } from './DateCopy';
 import { DateInsert } from './DateInsert';
 import { dateHint } from './dateHint';
 import { editTable, tableAt, insertTable, fillDates } from './noteTable';
@@ -101,6 +102,7 @@ type Props = {
   move: (from: number, to: number) => void;
 };
 export function NoteEditor({book,note,notes,preview,createLinked,move}: Props) {
+  const [plan,setPlan] = useState<ReturnType<typeof datePlan>>();
   const [movable, setMovable] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView>();
@@ -187,6 +189,14 @@ export function NoteEditor({book,note,notes,preview,createLinked,move}: Props) {
             insertion.current = update.changes.mapPos(insertion.current,1);
           }
           if (update.selectionSet || update.docChanged) {
+            const {main,ranges} = update.state.selection;
+            let plan:ReturnType<typeof datePlan>;
+            if (update.transactions.some(tr=>tr.isUserEvent('input.paste'))) {
+              update.changes.iterChangedRanges((_a,_b,from,to)=>{ plan=datePlan(update.state,from,to,true); });
+            } else if (ranges.length===1 && !main.empty) {
+              plan=datePlan(update.state,main.from,main.to,false);
+            }
+            setPlan(plan);
             setMovable(canMove(update.state));
             picker.current = false;
             inTable(!!tableAt(update.view));
@@ -194,6 +204,7 @@ export function NoteEditor({book,note,notes,preview,createLinked,move}: Props) {
         })
       ]
     });
+    setPlan(undefined);
     editor.current = view;
     inTable(!!tableAt(view));
     return () => { view.destroy(); editor.current = undefined; };
@@ -254,6 +265,7 @@ export function NoteEditor({book,note,notes,preview,createLinked,move}: Props) {
       </div>
       <EditorHelp/>
     </div>
+    {plan && !preview && editor.current?.state.doc===plan.doc && <DateCopy plan={plan} view={editor.current} clear={()=>setPlan(undefined)}/>}
     {calendar && <DateInsert table={table} close={()=>{ toggleCalendar(false); editor.current?.focus(); }}
       insert={(dates,range)=>{
         const view = editor.current!;
@@ -269,6 +281,6 @@ export function NoteEditor({book,note,notes,preview,createLinked,move}: Props) {
     {processing && <small aria-live="polite">Bild wird verschlüsselt …</small>}
     {error && <p role="alert">{error}</p>}
     <div class="editor" ref={host}/>
-    <small class="note-hints"><span><b>[[</b> Notiz</span><span><b>@montag</b> Datum</span><span><b>@d+3</b> in 3 Tagen</span><span><b>Esc → Tab</b> Editor verlassen</span></small>
+    <small class="note-hints"><span><b>[[</b> Notiz</span><span><b>Montag</b> Datum</span><span><b>@d+3</b> in 3 Tagen</span><span><b>Esc → Tab</b> Editor verlassen</span></small>
   </div>;
 }

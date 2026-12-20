@@ -47,3 +47,36 @@ test('Contextual dates respect weekdays, nearby years and leap days', async () =
   assert.throws(()=>dateRange('2024-02-29','2024-02-28'));
   assert.throws(()=>dateRange('2024-01-01','2025-01-01'));
 });
+
+test('Plain weekdays follow the plan and keep the typed prefix', async ()=>{
+  const {completeDate,dateFragment} = await import('../frontend/noteDates.ts');
+  const friday = new Date(2025,0,3,12);
+  const plan = 'Montag, 21.12.2026: [Salatrezept](diary-note:example)';
+  for (const prefix of ['Dienstag','Dienstag,','Dienstag, ','Dienstag, 2','Dienstag, 22','Dienstag, 22.','Dienstag, 22.12.20']) {
+    assert.equal(dateFragment.exec('- '+prefix)?.[1],prefix);
+    assert.equal(completeDate(prefix,plan,friday),'Dienstag, 22.12.2026');
+  }
+  assert.equal(completeDate('Di, ',plan,friday),'Di, 22.12.2026');
+  assert.equal(completeDate('Montag','',friday),'Montag, 06.01.2025');
+  assert.equal(completeDate('Montag','',new Date(2025,0,6)),'Montag, 13.01.2025');
+  assert.equal(completeDate('Freitag','Donnerstag, 31.12.2026',friday),'Freitag, 01.01.2027');
+  assert.equal(followingDay('- '+plan,friday),'Dienstag, 22.12.2026: ');
+  for (const text of ['so','@Montag','Ostermontag','Montags','Dienstag geht']) assert.equal(dateFragment.exec(text),null);
+});
+
+test('Weekly patterns, date formats and calendar offsets', async ()=>{
+  const {listSuggestion,readDate,offsetDays,daysBetween} = await import('../frontend/noteDates.ts');
+  const next = (...lines)=>listSuggestion(lines.reverse().map(v=>'- '+v))?.text;
+  assert.equal(next('MO','MI','FR'),'MO ');
+  assert.equal(next('MO','MI','FR','MO'),'MI ');
+  assert.equal(next('Di','Do','Di','Do'),'Di ');
+  assert.equal(next('MI','FR'),undefined);
+  assert.equal(next('Mo, 21.12.2026','Mi, 23.12.2026','Fr, 25.12.2026'),'Mo, 28.12.2026 ');
+  assert.equal(next('MI 30.12.2026: Plan'),'DO 31.12.2026: ');
+  assert.equal(next('2024-02-28'),'2024-02-29 ');
+  assert.equal(next('1.3.2025'),'2.3.2025 ');
+  assert.equal(next('2024-02-30'),undefined);
+  const a=readDate('Sonntag, 29.03.2026');
+  assert.equal(a.format(offsetDays(a.date,1)),'Montag, 30.03.2026');
+  assert.equal(daysBetween(a.date,offsetDays(a.date,7)),7);
+});
