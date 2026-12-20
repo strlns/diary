@@ -211,15 +211,21 @@ export class Book {
     const id = crypto.randomUUID();
     if (this.write('UPDATE notes SET link_id=? WHERE id=?', [id,note.id])) return id;
   }
-  createFromSelection(title: string, folder: string, source: Note, from: number, to: number, action: 'link'|'move') {
+  createFromSelection(title: string, folder: string, source: Note, from: number, to: number, action: 'link'|'move'|'moveLinked') {
     const stored = this.read<{body: string}>('SELECT body FROM notes WHERE id=?',[source.id])[0];
     if (stored?.body !== source.body || from < 0 || from > to || to > source.body.length) {
       this.rejected('Die Ausgangsnotiz wurde geändert. Bitte wähle den Text erneut aus.');
       return;
     }
     const id = crypto.randomUUID();
-    const selected = action === 'move' ? source.body.slice(from,to) : '';
-    const replacement = action === 'link' ? noteLink(id,title) : '';
+    const selected = action === 'link' ? '' : source.body.slice(from,to);
+    let replacement = action === 'move' ? '' : noteLink(id,title);
+    if (action === 'moveLinked') {
+      // Line selections often include the newline before the following paragraph.
+      const leading = selected.slice(0,selected.length-selected.trimStart().length);
+      const trailing = selected.slice(selected.trimEnd().length);
+      replacement = leading + replacement + trailing;
+    }
     const remaining = source.body.slice(0,from) + replacement + source.body.slice(to);
     let row = 0;
     const ok = this.transaction(() => {

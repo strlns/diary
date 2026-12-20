@@ -167,7 +167,8 @@ export function Notes({ book, focus, csrf }: { book: Book; focus: number; csrf: 
       let saved: number | undefined;
       if (edit.selection) {
         const {source,from,to,action} = edit.selection;
-        saved = book.createFromSelection(title,destination,source,from,to,action);
+        const mode = action === 'move' && form.has('leaveLink') ? 'moveLinked' : action;
+        saved = book.createFromSelection(title,destination,source,from,to,mode);
       } else if (original) {
         saved = book.renameNote(original,title,destination);
       } else if (!edit.id) {
@@ -188,6 +189,9 @@ export function Notes({ book, focus, csrf }: { book: Book; focus: number; csrf: 
         <option value="new">Neuer Ordner …</option>
       </select></label>
       {folderChoice === 'new' && <label>Ordnername<input name="newFolder" required maxLength={80}/></label>}
+      {moving && <label class="row leave-link">
+        <input type="checkbox" name="leaveLink"/>Link zur neuen Notiz hinterlassen
+      </label>}
       <div class="row"><button class="primary">Speichern</button>
         <button type="button" onClick={() => {setEdit(undefined); fail('');}}>Abbrechen</button></div>
     </form>}

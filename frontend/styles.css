@@ -384,3 +384,6 @@ main:has(> .notes) header { margin-bottom: 18px }
 @media (max-width: 780px), (pointer: coarse) {
   .move-note { min-height: 44px }
 }
+
+.leave-link { cursor: pointer; min-height: 44px }
+.leave-link input { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: var(--indigo); cursor: pointer }

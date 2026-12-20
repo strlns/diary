@@ -67,6 +67,8 @@ Auf dem Handy klappt das Register nach der Notizauswahl ein. Über
 
 - Markiere mindestens drei Markdown-Zeilen und wähle „In neue Notiz“.
   Der Dialog zeigt den Textanfang und übernimmt den bisherigen Ordner.
+  „Link zur neuen Notiz hinterlassen“ ist standardmäßig aus. Aktivierst du
+  die Option, ersetzt ein stabiler Notizlink die Auswahl in der Ausgangsnotiz.
   Erst beim Speichern verschiebt die App die genaue Auswahl. Der Vorgang
   nutzt keine Zwischenablage. Abbrechen erhält die Markierung im Editor.
 - Öffne die Linkauswahl über das Linksymbol oder tippe `[[` und einen Teil des

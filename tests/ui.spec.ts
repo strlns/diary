@@ -1034,6 +1034,8 @@ test('move three Markdown lines only on confirmation and preserve the source on 
     name:'Quelle.md',mimeType:'text/markdown',buffer:Buffer.from(lines.join('\r\n'))
   });
   const folder = page.getByRole('combobox',{name:'Ordner',exact:true});
+  const leaveLink = page.getByRole('checkbox',{name:'Link zur neuen Notiz hinterlassen'});
+  await expect(leaveLink).toHaveCount(0);
   await folder.selectOption({label:'Neuer Ordner …'});
   await page.getByLabel('Ordnername').fill('Reise');
   await button(page,'Speichern').click();
@@ -1052,12 +1054,15 @@ test('move three Markdown lines only on confirmation and preserve the source on 
   await expect(page.getByLabel('Titel')).toBeFocused();
   await expect(folder.locator('option:checked')).toHaveText('Reise');
   await expect(page.locator('.selection-preview p')).toHaveText('Inhalt zu Beginn: ## Abschnitt - Käse 🧀 - Brot');
+  await expect(leaveLink).not.toBeChecked();
+  await leaveLink.check();
   await button(page,'Abbrechen').click();
   await expect(editor).toBeFocused();
   await expect(editor.locator('.cm-line')).toHaveText(lines);
   await expect(move).toBeVisible();
   await page.setViewportSize({width:360,height:800});
   await move.click();
+  await expect(leaveLink).not.toBeChecked();
   await page.getByLabel('Titel').fill('Quelle');
   await button(page,'Speichern').click();
   await expect(page.getByRole('alert')).toContainText('schon');
@@ -1073,4 +1078,25 @@ test('move three Markdown lines only on confirmation and preserve the source on 
   await button(page,'Notizen').click();
   await page.locator('.note-list button').filter({hasText:'Quelle'}).click();
   await expect(editor.locator('.cm-line')).toHaveText(['Davor','Danach']);
+
+  await page.setViewportSize({width:1200,height:900});
+  await editor.fill(lines.join('\n'));
+  await key.press('ControlOrMeta+a');
+  await key.press('ArrowLeft');
+  await key.press('ArrowDown');
+  for (let i=0;i<3;i++) await key.press('Shift+ArrowDown');
+  await move.click();
+  await leaveLink.check();
+  await page.getByLabel('Titel').fill('Packliste');
+  await button(page,'Speichern').click();
+  await expect(editor.locator('.cm-line')).toHaveText([...lines.slice(1,4),'']);
+  await synced(page);
+  await page.reload();
+  await unlock(page);
+  await button(page,'Notizen').click();
+  await page.locator('.note-list button').filter({hasText:'Quelle'}).click();
+  await expect(editor.locator('.cm-line')).toHaveText(['Davor',/^\[Packliste\]\(diary-note:[a-f0-9-]{36}\)$/,'Danach']);
+  await button(page,'Vorschau').click();
+  await page.locator('article').getByRole('button',{name:'Packliste'}).click();
+  await expect(editor.locator('.cm-line')).toHaveText([...lines.slice(1,4),'']);
 });
