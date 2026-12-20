@@ -176,8 +176,6 @@ details p { margin-top: 8px }
 .field { border-top: 1px solid var(--edge); padding-top: 16px; gap: 5px }
 .field small,.list small { display: block; margin-top: 4px }
 .field button { border: 0; color: var(--soft) }
-.notes { grid-template-columns: minmax(256px,.55fr) minmax(0,1.45fr) }
-.notes .panel:first-child { padding: 17px; gap: 14px }
 .list button { text-align: left; width: 100% }
 .file { position: relative; overflow: hidden }
 .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer }
@@ -252,13 +250,11 @@ footer { margin-top: 24px; font-size: .8rem }
 .gate form > label { min-width: 0; grid-template-columns: minmax(0,1fr) }
 
 /* Notizen */
-.note-sheet { gap: 14px }
 .note-list button { border-radius: 10px; padding: 10px 12px; overflow-wrap: anywhere }
-.note-list button[aria-pressed=true] { box-shadow: inset 3px 0 var(--indigo) }
 .note-list small { font-size: .79rem; color: var(--soft) }
 .composer { border: 1px solid var(--line); background: var(--well); border-radius: 14px; min-width: 0 }
 .composer:focus-within { border-color: var(--indigo); box-shadow: 0 0 0 3px #9095ff18 }
-.tools,.date-insert,.note-hints { display: flex; align-items: center; flex-wrap: wrap; padding: 7px; gap: 4px }
+.tools,.note-hints { display: flex; align-items: center; flex-wrap: wrap; padding: 7px; gap: 4px }
 .tools,.date-insert { border-bottom: 1px solid var(--edge); background: #9095ff0a }
 .tools button { border: none; min-height: 36px; color: var(--soft) }
 .tools .icon { width: 36px }
@@ -288,10 +284,6 @@ article tbody tr:nth-child(even) { background: var(--well) }
   .tools .icon { width: 44px; min-height: 44px }
   .tools { flex-wrap: nowrap; overflow-x: auto; gap: 6px }
   .tools button { flex-shrink: 0 }
-  .note-sheet { padding: 14px }
-  .note-heading h2 { font-size: 1.5rem; min-width: 7em }
-  .note-heading { gap: 7px }
-  .notes .panel:first-child { padding: 12px; gap: 10px }
   .note-hints span:last-child { display: none }
   .editor { font-size: 16px }
   .editor .cm-content { padding: 12px 7px }
@@ -302,3 +294,81 @@ article tbody tr:nth-child(even) { background: var(--well) }
 .editor .cm-focused .cm-activeLine { background: #9095ff0e }
 .editor .cm-focused .cm-content:focus-visible { outline: none }
 article img { max-width: 100%; height: auto; vertical-align: middle; border-radius: 8px }
+
+/* Notizregister und Schreibfläche */
+.workspace main:has(> .notes) { width: min(100%,1600px); padding: 22px clamp(14px,2.2vw,36px) }
+main:has(> .notes) header { margin-bottom: 18px }
+.notes { grid-template-columns: clamp(278px,23vw,340px) minmax(0,1fr); gap: 16px }
+.notes .note-index { padding: 15px; background: #161a2e; gap: 12px }
+.index-heading { justify-content: space-between; gap: 4px }
+.index-heading h3 { display: flex; align-items: center; gap: 7px; letter-spacing: -.01em }
+.index-heading h3 svg { color: var(--accent) }
+.index-heading h3 small { font: 500 .81rem system-ui; font-variant-numeric: tabular-nums }
+.index-heading button { padding: 7px 10px; gap: 5px }
+.index-heading .plain { display: none }
+#note-register { gap: 10px }
+.note-list { display: grid; gap: 3px; overflow-y: auto; max-height: 57dvh; padding: 3px }
+.note-list button { border-radius: 6px 12px 12px 6px; border-left: 3px solid var(--line); background: #20253c; min-height: 48px }
+.note-list button[aria-pressed=true] { border-color: var(--indigo); box-shadow: none }
+.note-list small { margin-top: 1px }
+.notes .note-sheet { padding: 18px; gap: 0; border-top: 3px solid #8389ee }
+.note-heading { margin-bottom: 13px; gap: 4px }
+.note-heading h2 { font-size: clamp(1.35rem,2vw,1.9rem) }
+.note-heading .icon { color: var(--soft); border: none }
+.note-tabs.options { background: none; padding: 0; border: 0; gap: 3px; margin: 0 0 -1px 12px; z-index: 1 }
+.note-tabs.options button { border: 1px solid var(--edge); border-radius: 10px 10px 0 0; padding: 7px 15px; background: #14182b }
+.note-tabs.options button[aria-pressed=true] { background: var(--well); border-color: var(--line); border-bottom-color: var(--well); box-shadow: inset 0 2px var(--indigo); color: var(--ink) }
+.note-sheet article { background: var(--well); padding: 18px; border: 1px solid var(--line); border-radius: 14px }
+.note-sheet > .row:last-child { margin-top: 14px }
+.editor .cm-editor,.note-sheet article { min-height: max(47vh,calc(100dvh - 360px)) }
+.editor .cm-scroller { max-height: max(54vh,calc(100dvh - 360px)) }
+.editor button.cm-tooltip.date-hint {
+  color: var(--accent); background: #252a48; border: 1px solid #555c91; min-height: 32px;
+  padding: 4px 10px; border-radius: 8px; font: 550 .88rem system-ui; box-shadow: 0 3px 10px #0003
+}
+.editor button.date-hint::after { content: '⌘/Ctrl ↵'; font-size: .73rem; color: var(--soft) }
+.cm-editor:not(.cm-focused) .date-hint { display: none }
+.composer .date-insert { display: grid; grid-template-columns: minmax(0,1fr); padding: 12px; gap: 9px }
+.date-insert .row { align-items: end }
+.date-insert label { gap: 3px; min-width: 0; font-size: .8rem; color: var(--soft) }
+.date-insert input { color: var(--ink); padding: 7px }
+@media (max-width: 780px) {
+  .workspace main:has(> .notes) { padding: 14px 10px }
+  .notes { grid-template-columns: minmax(0,1fr); gap: 12px }
+  .notes .note-index { padding: 7px 10px }
+  .index-heading h3,.note-index.folded #note-register { display: none }
+  .index-heading .plain { display: inline-flex; padding-inline: 3px }
+  .index-heading [aria-expanded=true] svg:last-child { transform: rotate(180deg) }
+  .note-list { max-height: 27dvh }
+  .notes .note-sheet { padding: 10px }
+  .note-heading { margin-bottom: 8px }
+  .note-heading h2 { min-width: 6em; font-size: 1.4rem }
+  .note-tabs.options { margin-left: 8px }
+  .note-sheet article { padding: 12px }
+}
+@media (max-width: 780px), (pointer: coarse) {
+  .editor button.cm-tooltip.date-hint { min-height: 44px }
+  .editor button.date-hint::after { content: none }
+}
+
+.editor-bar { display: flex; align-items: center; border-bottom: 1px solid var(--edge); background: #9095ff0a }
+.editor-bar .tools { min-width: 0; flex: 1; background: transparent; border: 0 }
+.help-trigger { border: 0; margin-right: 5px; color: var(--soft); min-height: 44px; width: 44px }
+.editor-help { width: min(94vw,480px); max-height: 82dvh; padding: 0; background: var(--surface);
+  color: var(--ink); border: 1px solid var(--line); border-radius: 17px; box-shadow: 0 16px 70px #0007; overscroll-behavior: contain }
+.editor-help::backdrop { background: #080a16b8 }
+.editor-help > div { padding: 0 18px 8px }
+.editor-help .row { position: sticky; top: 0; padding-block: 12px; background: var(--surface) }
+.editor-help h2 { font-size: 1.5rem }
+.editor-help details { padding: 0; font-size: .94rem }
+.editor-help summary { list-style: none; display: flex; align-items: center; gap: 10px; min-height: 52px; color: var(--ink); font-weight: 550 }
+.editor-help summary::-webkit-details-marker { display: none }
+.editor-help summary svg,.editor-help code,.editor-help dt,.editor-help kbd { color: var(--accent) }
+.editor-help summary::after { content: '+'; margin-left: auto; font-size: 1.25rem; color: var(--soft) }
+.editor-help details[open] summary::after { content: '−' }
+.editor-help details > div { padding: 0 2px 14px }
+.editor-help p:first-child { margin-top: 0 }
+.editor-help dl { display: grid; grid-template-columns: max-content 1fr; gap: 10px 14px;
+  padding: 12px; margin: 12px 0 0; border-radius: 9px; background: var(--well) }
+.editor-help dt { font-family: ui-monospace,monospace }
+.editor-help dd { margin: 0; color: var(--soft) }

@@ -43,7 +43,7 @@ export function Workspace({ vault, user, csrf, leave, replace, updateAvailable }
       void sync.flush();
     }
     function key(e: KeyboardEvent) {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !document.querySelector('.workspace[inert]')) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !document.querySelector('.workspace[inert], dialog[open]')) {
         e.preventDefault(); navigate('Notizen'); search(i => i+1);
       }
     }

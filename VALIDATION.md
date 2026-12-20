@@ -42,6 +42,10 @@ eines Mobilgeräts sind damit nicht getestet.
 
 Die Editor-Tests prüfen außerdem Datumsvorschläge beim Wechsel zwischen
 Listenebenen, das Ausrücken leerer Unterpunkte und die Ordnerfilter.
+Die Datumsprüfung umfasst Wochentage, Schaltjahre, Jahreswechsel und
+Zeitumstellung. Im Browser werden die Schreibhilfe, das mobile Register,
+ein Tipp auf einen Vorschlag in der zweiten Tabellenspalte, das Füllen
+eines Zeitraums, das Ablehnen belegter Zellen und Undo geprüft.
 
 ## Upload-Zeitpunkt und Größenlimits
 

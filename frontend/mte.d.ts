@@ -22,6 +22,7 @@ declare module '@susisu/mte-kernel' {
     format(config: object): void;
     nextCell(config: object): void;
     previousCell(config: object): void;
+    nextRow(config: object): void;
     insertRow(config: object): void;
     insertColumn(config: object): void;
   }

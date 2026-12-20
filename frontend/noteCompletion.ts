@@ -65,7 +65,7 @@ export function suggestions(
       const closing = /^[^\[\]\n]{0,160}\]\]/.exec(rest)?.[0];
       return choices(wiki.from,pos+(closing?.length ?? 0),term);
     }
-    const when = selection.empty && ctx.matchBefore(/@(?:[a-zäöüÄÖÜA-Z]*|[+-]\d{0,3}|[\d.]{1,10})/);
+    const when = selection.empty && ctx.matchBefore(/@(?:[a-zäöüÄÖÜA-Z]*|[dD][+-]\d{0,3}|[\d.]{1,10})/);
     if (when && (when.from === 0 || !/[\p{L}\d_.]/u.test(state.sliceDoc(when.from-1, when.from)))) {
       return { from: when.from, filter: false, options: dateChoices(when.text.slice(1))
         .map(d => ({ label: '@'+d.name, detail: d.date, apply: d.date })) };

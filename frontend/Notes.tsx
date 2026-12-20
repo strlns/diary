@@ -1,6 +1,6 @@
 import { decodeImage, loadImage } from './images';
 import { useEffect, useState, useRef, useLayoutEffect, useMemo } from 'preact/hooks';
-import { Download, FileText, Pencil, Plus, Search, Trash2, Upload } from 'lucide-preact';
+import { BookMarked, ChevronDown, Download, FileText, Pencil, Plus, Search, Trash2, Upload } from 'lucide-preact';
 import type { Book, Note } from './database';
 import { NoteEditor } from './NoteEditor';
 import { markdown } from './markdown';
@@ -64,6 +64,7 @@ export function Notes({ book, focus, csrf }: { book: Book; focus: number; csrf: 
   const [id, choose] = useState<number>();
   const [query, search] = useState('');
   const [folder, filter] = useState<string>();
+  const [folded, fold] = useState(false);
   const [preview, show] = useState(false);
   const [edit, setEdit] = useState<NoteForm>();
   const [folderChoice, setFolderChoice] = useState('');
@@ -82,14 +83,17 @@ export function Notes({ book, focus, csrf }: { book: Book; focus: number; csrf: 
     fail(''); setEdit(note);
   }
   function select(id: number, destination?: string) {
-    choose(id); show(false); setEdit(undefined); fail('');
+    fold(true); choose(id); show(false); setEdit(undefined); fail('');
     if (destination !== undefined || !matches.some(n => n.id === id)) {
       search('');
       if ((destination ?? notes.find(n=>n.id===id)?.folder) !== folder) filter(undefined);
     }
   }
   useEffect(() => {
-    if (focus) document.querySelector<HTMLInputElement>('#search')?.focus();
+    if (!focus) return;
+    fold(false);
+    const frame = requestAnimationFrame(()=>document.querySelector<HTMLInputElement>('#search')?.focus());
+    return ()=>cancelAnimationFrame(frame);
   }, [focus]);
 
   function open(link: NoteTarget) {
@@ -108,23 +112,30 @@ export function Notes({ book, focus, csrf }: { book: Book; focus: number; csrf: 
   }
 
   return <div class="notes">
-    <section class="panel stack">
-      <span class="control"><Search/><input autoComplete="off" type="search" id="search" aria-label="Notizen durchsuchen"
-        placeholder="Suchen …" value={query} onInput={e => search(e.currentTarget.value)}/></span>
-      {folders.length > 0 && <select aria-label="Ordner filtern" value={folder === undefined ? '' : 'f'+folder}
-        onChange={e => filter(e.currentTarget.value ? e.currentTarget.value.slice(1) : undefined)}>
-        <option value="">Alle Ordner</option>
-        {notes.some(n => !n.folder) && <option value="f">Ohne Ordner</option>}
-        {folders.map(f => <option key={f} value={'f'+f}>{f}</option>)}</select>}
-      <div class="row"><button class="primary grow" onClick={() => beginEdit({folder})}><Plus/>Neue Notiz</button>
-        <label class="file icon" title="Markdown importieren"><Upload/><input aria-label="Markdown importieren" type="file" accept=".md,text/markdown"
-          onChange={e => { void load(e.currentTarget.files?.[0]); e.currentTarget.value=''; }}/></label>
+    <section class={'panel stack note-index'+(folded ? ' folded' : '')}>
+      <div class="row index-heading">
+        <h3><BookMarked/>Register <small>{matches.length}</small></h3>
+        <button class="plain" aria-expanded={!folded} aria-controls="note-register"
+          onClick={()=>fold(!folded)}><BookMarked/>Register ({matches.length})<ChevronDown/></button>
+        <button class="primary" onClick={() => beginEdit({folder})}><Plus/>Neue Notiz</button>
+      </div>
+      <div id="note-register" class="stack">
+        <div class="row"><span class="control grow"><Search/><input autoComplete="off" type="search" id="search" aria-label="Notizen durchsuchen"
+          placeholder="Suchen …" value={query} onInput={e => search(e.currentTarget.value)}/></span>
+          <label class="file icon" title="Markdown importieren"><Upload/><input aria-label="Markdown importieren" type="file" accept=".md,text/markdown"
+            onChange={e => { void load(e.currentTarget.files?.[0]); e.currentTarget.value=''; }}/></label>
+        </div>
+        {folders.length > 0 && <select aria-label="Ordner filtern" value={folder === undefined ? '' : 'f'+folder}
+          onChange={e => filter(e.currentTarget.value ? e.currentTarget.value.slice(1) : undefined)}>
+          <option value="">Alle Ordner</option>
+          {notes.some(n => !n.folder) && <option value="f">Ohne Ordner</option>}
+          {folders.map(f => <option key={f} value={'f'+f}>{f}</option>)}</select>}
+        <div class="list note-list">{matches.map(n => <button key={n.id} aria-pressed={current?.id===n.id && !edit} onClick={() => select(n.id)}>
+          {current?.id===n.id && !edit ? <BookMarked/> : <FileText/>}<span>{n.title}{n.folder && <small>{n.folder}</small>}</span>
+        </button>)}
+        {!matches.length && <small>{notes.length ? 'Keine Treffer' : 'Noch keine Notizen'}</small>}</div>
       </div>
       {error && <p role="alert">{error}</p>}
-      <div class="list note-list">{matches.map(n => <button key={n.id} aria-pressed={current?.id===n.id && !edit} onClick={() => select(n.id)}>
-        <FileText/><span>{n.title}{n.folder && <small>{n.folder}</small>}</span>
-      </button>)}
-      {!matches.length && <small>{notes.length ? 'Keine Treffer' : 'Noch keine Notizen'}</small>}</div>
     </section>
     {edit ? <form autoComplete="off" class="panel stack" key={edit.title} onSubmit={e => {
       e.preventDefault();
@@ -167,7 +178,7 @@ export function Notes({ book, focus, csrf }: { book: Book; focus: number; csrf: 
           if (confirm('„'+current.title+'“ wirklich löschen?')) book.deleteNote(current);
         }}><Trash2/></button>
       </div>
-      <div class="options">
+      <div class="options note-tabs">
         <button aria-pressed={!preview} onClick={() => show(false)}>Schreiben</button>
         <button aria-pressed={preview} onClick={() => show(true)}>Vorschau</button>
       </div>

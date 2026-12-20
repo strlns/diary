@@ -13,9 +13,10 @@ import { GFM } from '@lezer/markdown';
 import type { Book, Note } from './database';
 import { suggestions } from './noteCompletion';
 import { legacyWiki, type LinkDraft } from './noteLinks';
-import { iso } from './Journal';
-import { writtenDate } from './noteDates';
-import { editTable, tableAt } from './noteTable';
+import { EditorHelp } from './EditorHelp';
+import { DateInsert } from './DateInsert';
+import { dateHint } from './dateHint';
+import { editTable, tableAt, insertTable, fillDates } from './noteTable';
 
 const imageInsert = Annotation.define<Awaited<ReturnType<typeof prepareImage>>>();
 
@@ -84,15 +85,6 @@ function tab(view: EditorView, backwards = false) {
   if (!backwards && acceptCompletion(view)) return true;
   if (editTable(view,backwards ? 'previousCell' : 'nextCell')) return true;
   return indentItem(view,backwards);
-}
-
-function insertTable(view: EditorView) {
-  const pos = view.state.selection.main.head;
-  const line = view.state.doc.lineAt(pos);
-  const start = line.text ? '\n\n' : '';
-  const insert = start + '| Datum | Notiz |\n| --- | --- |\n|  |  |\n';
-  view.dispatch({changes:{from:line.to,insert},selection:{anchor:line.to+insert.lastIndexOf('|  |  |')+2},scrollIntoView:true});
-  return true;
 }
 
 type Props = { book: Book; note: Note; notes: Note[]; preview: boolean; createLinked: (draft: LinkDraft) => void };
@@ -166,6 +158,7 @@ export function NoteEditor({book,note,notes,preview,createLinked}: Props) {
         EditorView.lineWrapping, highlightActiveLine(), history(), placeholder('Schreib deine Gedanken auf …'),
         markdown({extensions:[GFM,legacyWiki],addKeymap:false,completeHTMLTags:false,pasteURLAsLink:false}),
         autocompletion({override:[suggestions(() => latest.current.notes, n => book.ensureLinkId(n), d => latest.current.createLinked(d), () => picker.current)],defaultKeymap:false,icons:false,activateOnTypingDelay:60,interactionDelay:0}),
+        Prec.high(dateHint),
         Prec.high(keymap.of([
           {key:'Mod-b',run:wrap('**')}, {key:'Mod-i',run:wrap('*')},
           {key:'Tab',run:v=>tab(v),shift:v=>tab(v,true),preventDefault:true},
@@ -215,37 +208,38 @@ export function NoteEditor({book,note,notes,preview,createLinked}: Props) {
     return <button type="button" class="icon" title={label} aria-label={label} onClick={() => run(command)}><Icon/></button>;
   }
   return <div class="composer">
-    <div class="tools" role="group" aria-label="Markdown-Werkzeuge">
-      {tool('Wikilink', Link2, openPicker)}
-      <button class="icon" title="Datum einfügen" aria-label="Datum einfügen" aria-expanded={calendar}
-        onClick={() => toggleCalendar(!calendar)}><CalendarDays/></button>
-      <button class="icon" title="Bild einfügen" aria-label="Bild einfügen" disabled={processing}
-        onClick={() => input.current?.click()}><ImagePlus/></button>
-      <input hidden ref={input} type="file" accept="image/*" aria-label="Bild auswählen" onChange={e => {
-        if (e.currentTarget.files) void insertImage(e.currentTarget.files,editor.current!.state.selection.main.head);
-        e.currentTarget.value = '';
-      }}/>
-      {tool('Fett',Bold,wrap('**'))}
-      {tool('Kursiv',Italic,wrap('*'))}
-      {tool('Überschrift',Heading2,prefix('## '))}
-      {tool('Liste',List,prefix('- '))}
-      {tool('Nummerierte Liste',ListOrdered,prefix('1. '))}
-      {tool('Aufgabenliste',ListChecks,prefix('- [ ] '))}
-      {tool('Einrücken',IndentIncrease,v=>indentItem(v))}
-      {tool('Ausrücken',IndentDecrease,v=>indentItem(v,true))}
-      {tool('Tabelle einfügen',Table2,insertTable)}
-      {tool('Rückgängig',Undo2,undo)}
-      {tool('Wiederholen',Redo2,redo)}
+    <div class="editor-bar">
+      <div class="tools" role="group" aria-label="Markdown-Werkzeuge">
+        {tool('Wikilink', Link2, openPicker)}
+        <button class="icon" title="Datum einfügen" aria-label="Datum einfügen" aria-expanded={calendar}
+          onClick={() => toggleCalendar(!calendar)}><CalendarDays/></button>
+        <button class="icon" title="Bild einfügen" aria-label="Bild einfügen" disabled={processing}
+          onClick={() => input.current?.click()}><ImagePlus/></button>
+        <input hidden ref={input} type="file" accept="image/*" aria-label="Bild auswählen" onChange={e => {
+          if (e.currentTarget.files) void insertImage(e.currentTarget.files,editor.current!.state.selection.main.head);
+          e.currentTarget.value = '';
+        }}/>
+        {tool('Fett',Bold,wrap('**'))}
+        {tool('Kursiv',Italic,wrap('*'))}
+        {tool('Überschrift',Heading2,prefix('## '))}
+        {tool('Liste',List,prefix('- '))}
+        {tool('Nummerierte Liste',ListOrdered,prefix('1. '))}
+        {tool('Aufgabenliste',ListChecks,prefix('- [ ] '))}
+        {tool('Einrücken',IndentIncrease,v=>indentItem(v))}
+        {tool('Ausrücken',IndentDecrease,v=>indentItem(v,true))}
+        {tool('Tabelle einfügen',Table2,insertTable)}
+        {tool('Rückgängig',Undo2,undo)}
+        {tool('Wiederholen',Redo2,redo)}
+      </div>
+      <EditorHelp/>
     </div>
-    {calendar && <form class="row wrap date-insert" onSubmit={e => {
-      e.preventDefault();
-      const date = new Date(new FormData(e.currentTarget).get('date')+'T12:00:00');
-      toggleCalendar(false);
-      run(view => { view.dispatch(view.state.replaceSelection(writtenDate(date))); return true; });
-    }}>
-      <input class="grow" type="date" name="date" defaultValue={iso()} min="1000-01-01" max="9999-12-31" required aria-label="Datum für die Notiz"/>
-      <button class="primary">Einfügen</button>
-    </form>}
+    {calendar && <DateInsert table={table} close={()=>{ toggleCalendar(false); editor.current?.focus(); }}
+      insert={(dates,range)=>{
+        const view = editor.current!;
+        if (!range) view.dispatch(view.state.replaceSelection(dates[0]));
+        else if (table) fillDates(view,dates);
+        else insertTable(view,dates);
+      }}/>}
     {table && <div class="tools">
       <button onClick={() => run(v=>editTable(v,'format'))}>Ausrichten</button>
       <button onClick={() => run(v=>editTable(v,'insertRow'))}>+ Zeile</button>
@@ -254,6 +248,6 @@ export function NoteEditor({book,note,notes,preview,createLinked}: Props) {
     {processing && <small aria-live="polite">Bild wird verschlüsselt …</small>}
     {error && <p role="alert">{error}</p>}
     <div class="editor" ref={host}/>
-    <small class="note-hints"><span><b>[[</b> Notiz</span><span><b>@mo</b> Wochentag</span><span><b>@+3</b> in 3 Tagen</span><span><b>Esc → Tab</b> Editor verlassen</span></small>
+    <small class="note-hints"><span><b>[[</b> Notiz</span><span><b>@montag</b> Datum</span><span><b>@d+3</b> in 3 Tagen</span><span><b>Esc → Tab</b> Editor verlassen</span></small>
   </div>;
 }

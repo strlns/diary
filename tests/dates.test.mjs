@@ -19,12 +19,31 @@ test('Date choices use local days, next weekdays and valid German dates', async 
   const {dateChoices} = await import('../frontend/noteDates.ts');
   const today = new Date(2024,11,30,23);
   const date = term => dateChoices(term,today)[0]?.date;
+  assert.equal(dateChoices('montag',new Date(2025,0,3,12))[0].date,'Mo, 06.01.2025');
   assert.equal(date('montag'),'Mo, 06.01.2025');
   assert.equal(date('Di'),'Di, 31.12.2024');
-  assert.equal(date('+2'),'Mi, 01.01.2025');
-  assert.equal(date('-1'),'So, 29.12.2024');
+  assert.equal(date('d+2'),'Mi, 01.01.2025');
+  assert.equal(date('d-1'),'So, 29.12.2024');
+  assert.equal(date('+3'),undefined);
+  assert.equal(date('-2'),undefined);
   assert.equal(date('29.2.'),'Do, 29.02.2024');
   assert.equal(date('29.2.2025'),undefined);
   assert.equal(date('24.12.2026'),'Do, 24.12.2026');
   assert.equal(date('24.122026'),undefined);
+});
+
+test('Contextual dates respect weekdays, nearby years and leap days', async () => {
+  const {completeDate,dateRange} = await import('../frontend/noteDates.ts');
+  const today = new Date(2026,11,15,12);
+  assert.equal(completeDate('Mo, 21.', '',today),'Mo, 21.12.2026');
+  assert.equal(completeDate('Mo, 21.12.20', '',today),'Mo, 21.12.2026');
+  assert.equal(completeDate('21.', '',today),undefined);
+  assert.equal(completeDate('01.', '31.12.2031',today),'01.01.2032');
+  assert.equal(completeDate('29.', '28.02.2024',today),'29.02.2024');
+  assert.equal(completeDate('29.', '28.02.2025',today),undefined);
+  assert.equal(completeDate('Mo, 31.04.', '',today),undefined);
+  assert.deepEqual(dateRange('2024-03-30','2024-04-01'),['Sa, 30.03.2024','So, 31.03.2024','Mo, 01.04.2024']);
+  assert.throws(()=>dateRange('2024-02-30','2024-03-01'));
+  assert.throws(()=>dateRange('2024-02-29','2024-02-28'));
+  assert.throws(()=>dateRange('2024-01-01','2025-01-01'));
 });

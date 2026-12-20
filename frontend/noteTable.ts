@@ -37,12 +37,83 @@ export function editTable(view: EditorView, action: 'format'|'nextCell'|'previou
     replaceLines(start,end,replacement) { lines.splice(start,end-start,...replacement); },
     transact(fn) { fn(); }
   });
-  editor[action](options({}));
+  // The kernel inserts above the focus. For a plan the new row belongs below it.
+  if (action === 'insertRow' && current.number === last.number) {
+    editor.nextRow(options({}));
+  } else {
+    if (action === 'insertRow' && head.row >= 2) head = new Point(head.row+1,0);
+    editor[action](options({}));
+  }
   const offset = (p: Point) => first.from + lines.slice(0,p.row).reduce((n,s) => n+s.length+1,0) + p.column;
   const insert = lines.join('\n');
   view.dispatch({
     changes: insert === doc.sliceString(first.from,last.to) ? [] : {from:first.from,to:last.to,insert},
     selection: {anchor:offset(anchor),head:offset(head)}, scrollIntoView:true
   });
+  return true;
+}
+
+type Node = ReturnType<typeof syntaxTree>['topNode'];
+
+// Lezer excludes escaped pipes and reports delimiters even around empty cells.
+function cells(row: Node) {
+  const bars = row.getChildren('TableDelimiter');
+  const start = bars[0]?.from === row.from ? bars.shift()!.to : row.from;
+  const ends = bars.map(b=>b.from);
+  if (bars.at(-1)?.to !== row.to) ends.push(row.to);
+  return ends.map((to,i)=>({from:i ? ends[i-1]+1 : start,to}));
+}
+
+export function tableCell(state: EditorView['state']) {
+  const pos = state.selection.main.head;
+  const row = syntaxTree(state).resolveInner(pos,-1);
+  let current = row;
+  while (current.parent && current.name !== 'TableRow') current = current.parent;
+  if (current.name !== 'TableRow') return;
+  const ranges = cells(current);
+  const column = ranges.findIndex(c=>c.from <= pos && c.to >= pos);
+  if (column < 0) return;
+  const prior = current.prevSibling;
+  const cell = prior?.name === 'TableRow' && cells(prior)[column];
+  const previous = cell ? state.sliceDoc(cell.from,cell.to).trim() : '';
+  return {row:current,column,previous,...ranges[column]};
+}
+
+export function fillDates(view: EditorView, dates: string[]) {
+  const {state} = view;
+  const start = tableCell(state);
+  if (!start || !state.selection.main.empty) throw Error('Setze den Cursor in eine leere Tabellenzelle.');
+  const table = start.row.parent!;
+  const width = cells(table.getChild('TableHeader')!).length;
+  const changes = [];
+  let row: Node | null = start.row;
+  let extra = '';
+  for (const date of dates) {
+    if (row) {
+      const fields = cells(row);
+      const field = fields[start.column];
+      if (!field || fields.length !== width) throw Error('Die Tabelle hat unterschiedlich viele Spalten.');
+      if (state.sliceDoc(field.from,field.to).trim()) throw Error('Der Zeitraum würde eine belegte Zelle überschreiben.');
+      changes.push({...field,insert:' '+date+' '});
+      row = row.nextSibling;
+    } else {
+      const values = Array<string>(width).fill('');
+      values[start.column] = date;
+      extra += '\n| '+values.join(' | ')+' |';
+    }
+  }
+  if (extra) changes.push({from:table.to,insert:extra});
+  view.dispatch({changes,selection:{anchor:start.from+1+dates[0].length},scrollIntoView:true});
+  return true;
+}
+
+export function insertTable(view: EditorView, dates = ['']) {
+  const {doc,selection} = view.state;
+  const line = doc.lineAt(selection.main.head);
+  const start = line.text ? '\n\n' : '';
+  const header = start+'| Datum | Notiz |\n| --- | --- |\n';
+  const insert = header+dates.map(date=>'| '+date+' |  |\n').join('');
+  const anchor = line.to+header.length+(dates[0] ? dates[0].length+5 : 2);
+  view.dispatch({changes:{from:line.to,insert},selection:{anchor},scrollIntoView:true});
   return true;
 }

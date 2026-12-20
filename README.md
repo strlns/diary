@@ -61,15 +61,30 @@ entsperrtes Fenster auf einem anderen Gerät kann weiterhin Klartext zeigen.
 
 ### Schreiben in Notizen
 
+Das Fragezeichen rechts an der Werkzeugleiste öffnet die Schreibhilfe.
+Auf dem Handy klappt das Register nach der Notizauswahl ein. Über
+„Register“ oder Strg/⌘ + K kommst du zurück zur Notizsuche.
+
 - Öffne die Linkauswahl über das Linksymbol oder tippe `[[` und einen Teil des
   Titels. Wähle eine Notiz aus oder lege sie direkt aus der Auswahl an.
   Der Markdown-Link speichert den sichtbaren Titel und eine stabile Ziel-ID.
   Setze den Cursor in einen Link und öffne die Auswahl erneut, um den Titel zu
   aktualisieren oder das Ziel zu wechseln. Alte `[[Titel]]` bleiben lesbar.
 - Tippe `@heute`, `@morgen`, `@übermorgen` oder `@gestern` und bestätige mit
-  Enter. Auch `@+3` (in drei Tagen), `@-2`, `@montag` (nächster Montag),
+  Enter. Auch `@d+3` (in drei Tagen), `@d-2`, `@montag` (nächster Montag),
   `@24.12.` (laufendes Jahr) und `@24.12.2026` ergänzen das Datum samt
-  Wochentag. Das Kalendersymbol öffnet die Datumsauswahl mit dem heutigen Tag.
+  Wochentag. Wochentage meinen immer den nächsten Termin. Freitags liegt
+  `@montag` drei Tage in der Zukunft, montags sieben. Die früheren Kurzformen
+  `@+3` und `@-2` bleiben als normaler Text stehen.
+- Bei `Mo, 21.` schlägt der Editor das nächstgelegene passende Datum vor.
+  In Listen und Tabellen dient das vorherige Datum auf derselben Ebene bzw.
+  in derselben Spalte als Bezugspunkt. Nach dem 20. genügt dort auch `21.`.
+  Tippen oder Strg/⌘ + Enter ergänzt den fehlenden Teil. Esc verwirft den
+  Vorschlag. Enter und Tab behalten ihre normale Funktion.
+- Kalendersymbol → „Zeitraum“ legt eine Tabelle mit Datum und Notiz an.
+  Anfang und Ende zählen mit, maximal 366 Tage. In einer leeren Tabellenzelle
+  füllt „Spalte füllen“ die Spalte nach unten und hängt bei Bedarf Zeilen an.
+  Belegte Zellen führen zum Abbruch. Strg/⌘ + Z nimmt die gesamte Änderung zurück.
 - Nach `- Mi, 23.12.: Suppe` erzeugt Enter einen neuen Listenpunkt.
   Tab oder ein Tipp auf den Vorschlag ergänzt `Do, 24.12.: `. Schreib direkt
   weiter, um das Datum wegzulassen. Ohne Jahreszahl wird das nächstgelegene
