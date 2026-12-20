@@ -1,3 +1,4 @@
+import { ProfileButton, type AccountProfile } from './Profile';
 import { publish } from './images';
 import { useLayoutEffect, useState, useRef } from 'preact/hooks';
 import { BookOpen, CloudCheck, CloudUpload, Download, FileText, HardDrive, LockKeyhole, LogOut, SlidersHorizontal, Upload } from 'lucide-preact';
@@ -14,11 +15,11 @@ import { iso, Journal } from './Journal';
 import { backupFile, Brand, message, Password, password, UpdateNotice } from './common';
 
 export type Vault = { book: Book; secret: Secret; revision: number; draft?: Draft; restored?: boolean; initial?: PageState };
-type Props = { vault: Vault; user: User; csrf: string; updateAvailable: boolean; leave: (logout: boolean, broadcast?: boolean) => void; replace: (v: Vault) => void };
+type Props = { account: AccountProfile; vault: Vault; user: User; csrf: string; updateAvailable: boolean; leave: (logout: boolean, broadcast?: boolean) => void; replace: (v: Vault) => void };
 const pages = { Tagebuch: BookOpen, Notizen: FileText, Felder: SlidersHorizontal, Sicherung: HardDrive };
 type Page = keyof typeof pages;
 
-export function Workspace({ vault, user, csrf, leave, replace, updateAvailable }: Props) {
+export function Workspace({ account, vault, user, csrf, leave, replace, updateAvailable }: Props) {
   const [shield, cover] = useState(false);
   const locking = useRef(false);
   const [rescue, setRescue] = useState<Awaited<ReturnType<Sync['backup']>>>();
@@ -179,7 +180,8 @@ export function Workspace({ vault, user, csrf, leave, replace, updateAvailable }
         return <button aria-current={page === name ? 'page' : undefined} onClick={() => navigate(name)}><Icon/>{name}</button>;
       })}</nav>
       <div class="account">
-        <span class="avatar">{user.username[0].toUpperCase()}</span><span class="grow">{user.username}</span>
+        <ProfileButton account={account}/>
+        <span class="grow" title={user.username}>{user.username}</span>
         <button class="icon" aria-label="Abmelden" title="Abmelden" onClick={() => exit(true)}><LogOut/></button>
       </div>
     </aside>

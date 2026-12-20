@@ -20,6 +20,9 @@ final class Storage
         ); CREATE TABLE IF NOT EXISTS vaults (
             user_id INTEGER PRIMARY KEY REFERENCES users(id), revision INTEGER NOT NULL,
             data BLOB NOT NULL, updated_at TEXT NOT NULL
+        ); CREATE TABLE IF NOT EXISTS profiles (
+            user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+            revision INTEGER NOT NULL, settings TEXT NOT NULL
         ); CREATE TABLE IF NOT EXISTS login_attempts (
             bucket TEXT PRIMARY KEY, attempts INTEGER NOT NULL, window_start INTEGER NOT NULL
         );');

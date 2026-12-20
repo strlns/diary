@@ -7,18 +7,26 @@
 
 :root {
   color-scheme: dark;
-  --bg: #10121e;
-  --surface: #1a1e31;
-  --edge: #343953;
-  --line: #44496a;
-  --soft: #b8bed8;
-  --indigo: #9095ff;
-  --accent: #b1b5ff;
   --ink: #f2f3ff;
-  --well: #111529;
   font: 15px/1.5 system-ui, sans-serif;
   color: var(--ink);
   background: var(--bg);
+}
+:root,[data-theme=indigo] { --primary:#989fff; --accent:#bec2ff; --contrast:#ffce90 }
+[data-theme=mint] { --primary:#67d6b3; --accent:#97efd4; --contrast:#ffb6cb }
+[data-theme=amber] { --primary:#ffba70; --accent:#ffd397; --contrast:#90d9ff }
+[data-theme=berry] { --primary:#ef93c4; --accent:#ffc0e4; --contrast:#86f0ce }
+[data-theme=ocean] { --primary:#70c8ff; --accent:#a9deff; --contrast:#ffbf91 }
+:root,[data-theme] {
+  --on-primary:#101220;
+  --bg:color-mix(in srgb,var(--primary) 6%,#080b11);
+  --well:color-mix(in srgb,var(--primary) 9%,#070a12);
+  --side:color-mix(in srgb,var(--primary) 11%,#090c13);
+  --surface:color-mix(in srgb,var(--primary) 14%,#080c16);
+  --selected:color-mix(in srgb,var(--primary) 30%,#060914);
+  --edge:color-mix(in srgb,var(--primary) 25%,#151925);
+  --line:color-mix(in srgb,var(--primary) 52%,#202532);
+  --soft:color-mix(in srgb,var(--primary) 22%,#c9ced6);
 }
 * { box-sizing: border-box }
 body,h1,h2,h3,p { margin: 0 }
@@ -44,16 +52,16 @@ button,.file {
 }
 button:hover:not(:disabled),.file:hover,summary:hover { color: var(--ink); background: #ffffff10 }
 button:disabled { opacity: .43; cursor: default }
-button.primary { background: var(--indigo); border-color: transparent; color: #10112e; font-weight: 650 }
-button.primary:hover:not(:disabled) { background: #b2b6ff; color: #10112e }
+button.primary { background: var(--primary); border-color: transparent; color: var(--on-primary); font-weight: 650 }
+button.primary:hover:not(:disabled) { background: var(--accent); color: var(--on-primary) }
 .icon { width: 42px; flex: none; padding: 0 }
 .plain { border: none; color: var(--accent); padding-inline: 5px }
 input,select,textarea { padding: 10px 12px; width: 100%; display: block }
 textarea { resize: vertical; line-height: 1.55; min-height: 70px }
 input[hidden] { display: none }
-input::placeholder,textarea::placeholder { color: #939cbd }
-:focus-visible,.file:focus-within { outline: 2px solid var(--accent); outline-offset: 3px }
-input:focus,textarea:focus,select:focus,.control:focus-within { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px #9095ff33 }
+input::placeholder,textarea::placeholder { color: var(--soft) }
+:focus-visible,.file:focus-within { outline: 2px solid var(--contrast); outline-offset: 3px }
+input:focus,textarea:focus,select:focus,.control:focus-within { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb,var(--primary) 20%,transparent) }
 label,.question { display: grid; gap: 8px; font-size: .94rem; font-weight: 550 }
 label input,label textarea,label select { font-weight: 400; font-size: .97rem }
 .row,.control,.brand,.entry label span,.question span,.status,.account { display: flex; align-items: center; gap: 10px }
@@ -75,23 +83,21 @@ label input,label textarea,label select { font-weight: 400; font-size: .97rem }
 .brand svg:not(.landscape) { color: var(--accent); width: 30px; height: 30px }
 .landscape { display: block; position: absolute; width: 100%; height: 100%; inset: 0; pointer-events: none }
 .auth { min-height: 100dvh; display: grid; place-items: center; padding: 40px 24px;
-  background: radial-gradient(ellipse at 42% 42%, #292d60, #0d0f1d 74%) }
+  background: radial-gradient(ellipse at 42% 42%, var(--selected), var(--bg) 74%) }
 .welcome { display: grid; grid-template-columns: 54% 46%; width: min(100%, 1100px); min-height: 520px;
   background: var(--surface); border: 1px solid var(--edge); border-radius: 24px; overflow: hidden;
   box-shadow: 0 30px 90px #0004 }
 .art,.banner { position: relative; overflow: hidden }
-.art { display: grid; align-items: center; min-width: 0; container-type: inline-size; background: linear-gradient(#202439, #12152a) }
-.station { position: relative; min-width: 0 }
-.station img { display: block; width: 100%; height: auto }
+.art { display: grid; align-items: center; min-width: 0; container-type: inline-size; background: var(--well) }
 .art .brand { position: absolute; top: 0; margin: 3cqw 4.5cqw; font-size: clamp(1.45rem, 6cqw, 2.15rem); text-shadow: 0 2px 6px black }
 .art .brand svg { width: .94em; height: .94em }
 @media (prefers-reduced-motion: no-preference) {
   /* The expanding mask stays anchored to the moon at every viewport size. */
-  .station::after {
+  .art > .lake::after {
     content: ""; position: absolute; inset: 0; pointer-events: none;
     backdrop-filter: grayscale(.95) brightness(.54);
-    mask-image: radial-gradient(circle at 50% 21%, transparent 7%, black 38%);
-    mask-position: 50% 21%; mask-repeat: no-repeat;
+    mask-image: radial-gradient(circle at 61% 37%, transparent 7%, black 38%);
+    mask-position: 61% 37%; mask-repeat: no-repeat;
     animation: moonlight 4.8s ease-out forwards;
   }
 }
@@ -102,7 +108,7 @@ label input,label textarea,label select { font-weight: 400; font-size: .97rem }
 .info { position: relative; align-self: center }
 .info button { color: var(--soft); border: none }
 .info [role=tooltip] { position: absolute; left: 50%; bottom: 105%; transform: translateX(-50%); width: min(280px, 75vw);
-  background: #0d1022; border: 1px solid var(--line); padding: 14px; border-radius: 12px; font-size: .9rem; box-shadow: 0 8px 26px #0005 }
+  background: var(--well); border: 1px solid var(--line); padding: 14px; border-radius: 12px; font-size: .9rem; box-shadow: 0 8px 26px #0005 }
 .gate { padding: 40px clamp(32px, 4vw, 60px); align-self: center; min-width: 0 }
 .gate h1 { font-size: clamp(2rem, 3vw, 2.6rem) }
 .gate form > div:first-child p { margin: 10px 0 }
@@ -122,14 +128,13 @@ label input,label textarea,label select { font-weight: 400; font-size: .97rem }
 .drafts .row,.drafts p { margin: 10px 0 }
 .workspace { display: grid; grid-template-columns: 206px minmax(0,1fr); min-height: 100dvh }
 aside { height: 100dvh; position: sticky; top: 0; display: flex; flex-direction: column;
-  padding: 32px 16px 20px; background: #15182a; border-right: 1px solid var(--edge) }
+  padding: 32px 16px 20px; background: var(--side); border-right: 1px solid var(--edge) }
 aside .brand { padding: 0 12px; margin-bottom: 46px }
 nav { display: grid; gap: 6px }
 nav button,.list button { justify-content: flex-start; color: var(--soft); border: 0; min-height: 46px; gap: 12px; font-size: 1rem }
-nav button[aria-current],button[aria-pressed=true]:not(.day) { color: var(--accent); background: #30356e }
-.account { border-top: 1px solid var(--edge); padding: 18px 0 0 6px; margin-top: auto; font-size: .93rem }
-.avatar { display: grid; place-items: center; background: #343a74; color: var(--accent); width: 32px; height: 32px; border-radius: 50% }
-.account button { border: 0; color: var(--soft) }
+nav button[aria-current],button[aria-pressed=true]:not(.day) { color: var(--accent); background: var(--selected) }
+.account { gap: 5px; border-top: 1px solid var(--edge); padding: 18px 0 0 6px; margin-top: auto; font-size: .93rem }
+.account > button { border: 0; color: var(--soft) }
 .workspace main { width: min(100%, 1280px); margin-inline: auto; padding: 32px clamp(20px,3.8vw,60px); min-width: 0 }
 header { margin-bottom: 28px }
 .status { color: var(--soft); font-size: .87rem; margin-right: 12px; gap: 7px }
@@ -152,10 +157,10 @@ main > .panel { max-width: 780px }
 .day { display: grid; grid-template-rows: 1fr 15px; padding: 5px 0 1px; min-height: clamp(45px,4.2vw,61px);
   border: 1px solid transparent; font-size: 1rem; font-weight: 460; gap: 0; font-variant-numeric: tabular-nums }
 .day small { font-size: .78rem; color: var(--accent); line-height: 1 }
-.day.outside { color: #949bb9 }
-.day[aria-current] { border-color: var(--accent); color: var(--accent) }
+.day.outside { color: var(--soft) }
+.day[aria-current] { border-color: var(--contrast); color: var(--contrast) }
 .day[aria-pressed=true],.day[aria-pressed=true] small,.day[aria-pressed=true]:hover:not(:disabled) {
-  background: var(--indigo); color: #10112e; font-weight: 700 }
+  background: var(--primary); color: var(--on-primary); font-weight: 700 }
 .day[aria-current][aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--surface) }
 .dates,details { border-top: 1px solid var(--edge); padding: 14px 20px }
 .dates input { flex: 1; width: 0; background: transparent; padding-left: 0; border: 0; max-width: 168px }
@@ -170,7 +175,7 @@ details p { margin-top: 8px }
 .question { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between }
 .options { display: inline-flex; width: fit-content; border: 1px solid var(--line); padding: 3px; background: var(--well); border-radius: 10px }
 .options button { min-height: 35px; border: 0; padding: 5px 12px; color: var(--soft); border-radius: 6px }
-.options button[aria-pressed=true] { box-shadow: inset 0 0 0 1px #9095ff }
+.options button[aria-pressed=true] { box-shadow: inset 0 0 0 1px var(--primary) }
 .archived p { white-space: pre-wrap }
 .entry .plain { justify-self: start }
 .field { border-top: 1px solid var(--edge); padding-top: 16px; gap: 5px }
@@ -201,7 +206,7 @@ footer { margin-top: 24px; font-size: .8rem }
   nav { display: flex }
   nav button { font-size: .9rem; padding: 8px }
   .account { margin: 0; padding: 0; border: 0 }
-  .account span { display: none }
+  .account > span { display: none }
 }
 @media (min-width: 781px) and (max-width: 990px) {
   .welcome { grid-template-columns: 52% 48%; min-height: 0 }
@@ -253,9 +258,9 @@ footer { margin-top: 24px; font-size: .8rem }
 .note-list button { border-radius: 10px; padding: 10px 12px; overflow-wrap: anywhere }
 .note-list small { font-size: .79rem; color: var(--soft) }
 .composer { border: 1px solid var(--line); background: var(--well); border-radius: 14px; min-width: 0 }
-.composer:focus-within { border-color: var(--indigo); box-shadow: 0 0 0 3px #9095ff18 }
+.composer:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb,var(--primary) 9%,transparent) }
 .tools,.note-hints { display: flex; align-items: center; flex-wrap: wrap; padding: 7px; gap: 4px }
-.tools,.date-insert { border-bottom: 1px solid var(--edge); background: #9095ff0a }
+.tools,.date-insert { border-bottom: 1px solid var(--edge); background: color-mix(in srgb,var(--primary) 4%,transparent) }
 .tools button { border: none; min-height: 36px; color: var(--soft) }
 .tools .icon { width: 36px }
 .tools button:nth-child(-n+2),.note-hints b { color: var(--accent) }
@@ -266,19 +271,19 @@ footer { margin-top: 24px; font-size: .8rem }
 .editor .cm-editor.cm-focused { outline: none }
 .editor .cm-scroller { font: inherit; max-height: 62vh }
 .editor .cm-content { padding: 14px 12px; caret-color: var(--accent) }
-.editor .cm-placeholder { color: #939cbd }
+.editor .cm-placeholder { color: var(--soft) }
 .editor .cm-tooltip.cm-tooltip-autocomplete {
   color: var(--ink); background: var(--surface); border-radius: 10px;
   border: 1px solid var(--line); box-shadow: 0 10px 28px #08091780; overflow: hidden;
 }
 .editor .cm-tooltip-autocomplete > ul { font: .94rem/1.5 system-ui,sans-serif; max-width: min(72vw,32rem) }
 .editor .cm-tooltip-autocomplete > ul > li { padding: 10px 14px; text-overflow: ellipsis; overflow: hidden }
-.editor .cm-tooltip-autocomplete > ul > li[aria-selected] { background: #393e83; color: white }
-.editor .cm-completionDetail { color: #d3d5ff; margin-left: 12px; font-style: normal }
+.editor .cm-tooltip-autocomplete > ul > li[aria-selected] { background: var(--selected); color: white }
+.editor .cm-completionDetail { color: var(--soft); margin-left: 12px; font-style: normal }
 article { overflow-wrap: anywhere }
 article table { display: block; overflow-x: auto; border-collapse: collapse }
 article td,article th { padding: 9px 14px; border: 1px solid var(--line); min-width: 8em }
-article th { color: var(--accent); background: #9095ff12 }
+article th { color: var(--accent); background: color-mix(in srgb,var(--primary) 7%,transparent) }
 article tbody tr:nth-child(even) { background: var(--well) }
 @media (max-width: 760px), (pointer: coarse) {
   .tools .icon { width: 44px; min-height: 44px }
@@ -291,7 +296,7 @@ article tbody tr:nth-child(even) { background: var(--well) }
 }
 
 .editor .cm-activeLine { background: transparent }
-.editor .cm-focused .cm-activeLine { background: #9095ff0e }
+.editor .cm-focused .cm-activeLine { background: color-mix(in srgb,var(--primary) 5%,transparent) }
 .editor .cm-focused .cm-content:focus-visible { outline: none }
 article img { max-width: 100%; height: auto; vertical-align: middle; border-radius: 8px }
 
@@ -299,7 +304,7 @@ article img { max-width: 100%; height: auto; vertical-align: middle; border-radi
 .workspace main:has(> .notes) { width: min(100%,1600px); padding: 22px clamp(14px,2.2vw,36px) }
 main:has(> .notes) header { margin-bottom: 18px }
 .notes { grid-template-columns: clamp(278px,23vw,340px) minmax(0,1fr); gap: 16px }
-.notes .note-index { padding: 15px; background: #161a2e; gap: 12px }
+.notes .note-index { padding: 15px; background: var(--side); gap: 12px }
 .index-heading { justify-content: space-between; gap: 4px }
 .index-heading h3 { display: flex; align-items: center; gap: 7px; letter-spacing: -.01em }
 .index-heading h3 svg { color: var(--accent) }
@@ -308,22 +313,22 @@ main:has(> .notes) header { margin-bottom: 18px }
 .index-heading .plain { display: none }
 #note-register { gap: 10px }
 .note-list { display: grid; gap: 3px; overflow-y: auto; max-height: 57dvh; padding: 3px }
-.note-list button { border-radius: 6px 12px 12px 6px; border-left: 3px solid var(--line); background: #20253c; min-height: 48px }
-.note-list button[aria-pressed=true] { border-color: var(--indigo); box-shadow: none }
+.note-list button { border-radius: 6px 12px 12px 6px; border-left: 3px solid var(--line); background: var(--surface); min-height: 48px }
+.note-list button[aria-pressed=true] { border-color: var(--primary); box-shadow: none }
 .note-list small { margin-top: 1px }
-.notes .note-sheet { padding: 18px; gap: 0; border-top: 3px solid #8389ee }
+.notes .note-sheet { padding: 18px; gap: 0; border-top: 3px solid var(--primary) }
 .note-heading { margin-bottom: 13px; gap: 4px }
 .note-heading h2 { font-size: clamp(1.35rem,2vw,1.9rem) }
 .note-heading .icon { color: var(--soft); border: none }
 .note-tabs.options { background: none; padding: 0; border: 0; gap: 3px; margin: 0 0 -1px 12px; z-index: 1 }
-.note-tabs.options button { border: 1px solid var(--edge); border-radius: 10px 10px 0 0; padding: 7px 15px; background: #14182b }
-.note-tabs.options button[aria-pressed=true] { background: var(--well); border-color: var(--line); border-bottom-color: var(--well); box-shadow: inset 0 2px var(--indigo); color: var(--ink) }
+.note-tabs.options button { border: 1px solid var(--edge); border-radius: 10px 10px 0 0; padding: 7px 15px; background: var(--side) }
+.note-tabs.options button[aria-pressed=true] { background: var(--well); border-color: var(--line); border-bottom-color: var(--well); box-shadow: inset 0 2px var(--primary); color: var(--ink) }
 .note-sheet article { background: var(--well); padding: 18px; border: 1px solid var(--line); border-radius: 14px }
 .note-sheet > .row:last-child { margin-top: 14px }
 .editor .cm-editor,.note-sheet article { min-height: max(47vh,calc(100dvh - 360px)) }
 .editor .cm-scroller { max-height: max(54vh,calc(100dvh - 360px)) }
 .editor button.cm-tooltip.date-hint {
-  color: var(--accent); background: #252a48; border: 1px solid #555c91; min-height: 32px;
+  color: var(--accent); background: var(--selected); border: 1px solid var(--line); min-height: 32px;
   padding: 4px 10px; border-radius: 8px; font: 550 .88rem system-ui; box-shadow: 0 3px 10px #0003
 }
 .editor button.date-hint::after { content: '⌘/Ctrl ↵'; font-size: .73rem; color: var(--soft) }
@@ -351,7 +356,7 @@ main:has(> .notes) header { margin-bottom: 18px }
   .editor button.date-hint::after { content: none }
 }
 
-.editor-bar { display: flex; align-items: center; border-bottom: 1px solid var(--edge); background: #9095ff0a }
+.editor-bar { display: flex; align-items: center; border-bottom: 1px solid var(--edge); background: color-mix(in srgb,var(--primary) 4%,transparent) }
 .editor-bar .tools { min-width: 0; flex: 1; background: transparent; border: 0 }
 .help-trigger { border: 0; margin-right: 5px; color: var(--soft); min-height: 44px; width: 44px }
 .editor-help { width: min(94vw,480px); max-height: 82dvh; padding: 0; background: var(--surface);
@@ -376,14 +381,66 @@ main:has(> .notes) header { margin-bottom: 18px }
 .note-sheet[hidden] { display: none }
 .editor-bar.has-selection .tools { flex-wrap: nowrap; overflow-x: auto }
 .move-note { margin-left: 6px; padding: 6px 10px; min-height: 36px; border: 0;
-  background: #30356e; color: var(--ink); flex: none }
+  background: var(--selected); color: var(--ink); flex: none }
 .move-note svg { color: var(--accent) }
 .selection-preview { min-width: 0; padding: 10px 14px; background: var(--well);
-  border-left: 3px solid var(--indigo); border-radius: 4px 10px 10px 4px }
+  border-left: 3px solid var(--primary); border-radius: 4px 10px 10px 4px }
 .selection-preview p { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; color: var(--ink) }
 @media (max-width: 780px), (pointer: coarse) {
   .move-note { min-height: 44px }
 }
 
 .leave-link { cursor: pointer; min-height: 44px }
-.leave-link input { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: var(--indigo); cursor: pointer }
+.leave-link input { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: var(--primary); cursor: pointer }
+
+/* Account appearance */
+.scene { position:relative; overflow:hidden; width:100%; height:100% }
+.art > .scene { position:absolute; inset:0 }
+.scene img { display:block; width:100%; height:100%; object-fit:cover }
+.dawn {
+  background:radial-gradient(circle at 65% 58%,#fff5cd 0 7%,transparent 7.3%),
+    radial-gradient(ellipse at 29% 111%,#34263e 0 32%,transparent 32.3%),
+    radial-gradient(ellipse at 95% 115%,#84425a 0 38%,transparent 38.3%),
+    linear-gradient(#382952,#bf6172 44%,#ffbe78 68%,#5a3452)
+}
+.aurora {
+  background:radial-gradient(circle at 31% 29%,#edfff8 0 4%,transparent 4.3%),
+    radial-gradient(ellipse at 80% 130%,#0b2132 0 43%,transparent 43.3%),
+    radial-gradient(ellipse at 4% 132%,#144053 0 48%,transparent 48.3%),
+    linear-gradient(147deg,#111b43 10%,#166076 39%,#67e5c4 48%,#377082 55%,#20234c 76%)
+}
+.art > .scene::before { content:""; position:absolute; inset:0; background:linear-gradient(#050815ab,transparent 28%); z-index:1 }
+.art .brand,.edit-art { z-index:2 }
+.art .edit-art,.art .edit-art:hover:not(:disabled) {
+  position:absolute; right:14px; top:14px; background:#0b0e1ad9; color:white; border:1px solid #ffffff50; border-radius:50%
+}
+@media (min-width:781px) and (hover:hover) and (pointer:fine) {
+  .art:not(:hover) .edit-art:not(:focus-visible) { opacity:0 }
+}
+.preferences { width:min(94vw,480px); max-height:90dvh; padding:clamp(14px,4vw,24px); border:1px solid var(--edge);
+  border-radius:20px; background:var(--surface); color:var(--ink); overscroll-behavior:contain }
+.preferences::backdrop { background:#040712c9 }
+.preferences h2 { font-size:1.55rem }
+.preferences fieldset { display:grid; border:0; min-width:0; margin:18px 0; padding:0; gap:9px }
+.preferences legend { font-weight:650; padding:0 0 9px }
+.preferences small { line-height:1.4 }
+.preferences button[aria-pressed=true] { border-color:var(--primary); color:var(--ink) }
+.preferences [role=alert] { margin-bottom:12px }
+.scenes,.swatches { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px }
+.scenes button,.swatches button,.photo-choice { position:relative; flex-direction:column; padding:4px; gap:3px; font-size:.8rem }
+.scenes .scene { height:clamp(58px,13dvh,108px); border-radius:6px }
+.scenes button > svg,.photo-choice > svg { position:absolute; right:7px; top:7px; border-radius:50%;
+  padding:2px; background:var(--primary); color:var(--on-primary) }
+.photo-choice .scene { width:68px; height:56px; border-radius:6px }
+.swatches { grid-template-columns:repeat(5,minmax(0,1fr)) }
+.preferences button { transition:none }
+.account > .grow { overflow:hidden; text-overflow:ellipsis }
+@media (max-width:420px) {
+  .swatches { gap:3px }
+  .swatches button { font-size:.75rem; padding-inline:0; letter-spacing:-.02em }
+}
+@media (max-width:360px) {
+  .swatches { grid-template-columns:repeat(3,minmax(0,1fr)) }
+}
+.swatches span { display:grid; place-items:center; width:34px; height:34px; border-radius:50%;
+  color:var(--on-primary); background:linear-gradient(130deg,var(--primary) 68%,var(--contrast) 69%) }

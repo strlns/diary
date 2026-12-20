@@ -44,7 +44,7 @@ for (const user of ['desktop','mobile']) test(user,async ({page},info) => {
   await page.goto('/');
   await button(page,'Anmelden').waitFor();
   await expect(page.locator('.art, .brand')).toHaveCount(0);
-  expect(await page.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.includes('twilight-')))).toBe(false);
+  expect(await page.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.includes('/api/profile')))).toBe(false);
   await shot('login');
   if (user === 'desktop') {
     const devtools = await page.context().newCDPSession(page);
@@ -62,18 +62,16 @@ for (const user of ['desktop','mobile']) test(user,async ({page},info) => {
   await infoButton.press('Escape');
   await expect(page.getByRole('tooltip')).toBeHidden();
   await login(page,user);
-  const picture = page.locator('.art img');
-  await expect(picture).toHaveAttribute('src', /\/assets\/twilight-[\w-]+\.webp$/);
-  await picture.evaluate((img: HTMLImageElement) => img.decode());
-  await expect(picture).toBeInViewport();
-  const station = page.locator('.station');
+  await expect(page.locator('.art .landscape')).toBeInViewport();
+  const lake = page.locator('.art > .lake');
+  if (user === 'mobile') await expect(button(page,'Willkommensbild ändern')).toHaveCSS('opacity','1');
   if (user === 'desktop') {
     await page.emulateMedia({reducedMotion:'no-preference'});
-    await expect(station).toHaveCSS('animation-name','moonlight',{pseudo:'after'});
-    await expect(station).toHaveCSS('visibility','hidden',{pseudo:'after',timeout:7000});
+    await expect(lake).toHaveCSS('animation-name','moonlight',{pseudo:'after'});
+    await expect(lake).toHaveCSS('visibility','hidden',{pseudo:'after',timeout:7000});
   } else {
     await page.emulateMedia({reducedMotion:'reduce'});
-    await expect(station).toHaveCSS('animation-name','none',{pseudo:'after'});
+    await expect(lake).toHaveCSS('animation-name','none',{pseudo:'after'});
   }
   await shot('vault');
   await setupVault(page);
@@ -1099,4 +1097,83 @@ test('move three Markdown lines only on confirmation and preserve the source on 
   await button(page,'Vorschau').click();
   await page.locator('article').getByRole('button',{name:'Packliste'}).click();
   await expect(editor.locator('.cm-line')).toHaveText([...lines.slice(1,4),'']);
+});
+
+test('profile artwork, automatic palette, contrast and account isolation',async ({page},info)=>{
+  await login(page,'profile');
+  const edit = button(page,'Willkommensbild ändern');
+  await page.locator('.art').hover();
+  await edit.click();
+  const dialog = page.getByRole('dialog',{name:'Profil und Farben'});
+  await button(page,'Nordlicht').click();
+  await expect(dialog).toHaveAttribute('data-theme','mint');
+  await page.screenshot({path:info.outputPath('profile.png')});
+  await button(page,'Abbrechen').click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('.art > .lake')).toBeVisible();
+  await page.setViewportSize({width:375,height:760});
+  await edit.click();
+  const file = dialog.locator('input[type=file]');
+  await file.setInputFiles({name:'invalid.png',mimeType:'image/png',buffer:Buffer.from('<svg/>')});
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  const green = await page.evaluate(()=>{
+    const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d')!;
+    ctx.fillStyle='#22cc66'; ctx.fillRect(0,0,300,150);
+    return canvas.toDataURL().split(',')[1];
+  });
+  await file.setInputFiles({name:'green.png',mimeType:'image/png',buffer:Buffer.from(green,'base64')});
+  await expect(dialog).toHaveAttribute('data-theme','mint');
+  await expect(dialog.locator('img')).toBeVisible();
+  await page.screenshot({path:info.outputPath('phone.png')});
+  expect(await dialog.evaluate(el=>el.scrollWidth <= el.clientWidth)).toBe(true);
+  await button(page,'Speichern').click();
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('.art > .scene img')).toHaveAttribute('src',/^blob:/);
+  await expect(page.locator('html')).toHaveAttribute('data-theme','mint');
+  await setupVault(page);
+  const selected = page.locator('.day[aria-pressed=true]');
+  const day = await selected.getAttribute('aria-label');
+  await button(page,'Profil und Farben').click();
+  await dialog.press('ArrowLeft');
+  await expect(selected).toHaveAttribute('aria-label',day!);
+  for (const [name,theme] of Object.entries({Indigo:'indigo',Beere:'berry',Bernstein:'amber',Minze:'mint',Ozean:'ocean'})) {
+    await button(page,name).click();
+    await expect(dialog).toHaveAttribute('data-theme',theme);
+    const ratios = await dialog.evaluate(el=>{
+      const ctx=document.createElement('canvas').getContext('2d')!;
+      const luminance=(color:string)=>{
+        ctx.fillStyle=color; ctx.fillRect(0,0,1,1);
+        const [r,g,b]=Array.from(ctx.getImageData(0,0,1,1).data,x=>x/255)
+          .map(c=>c<=0.04045 ? c/12.92 : ((c+.055)/1.055)**2.4);
+        return .2126*r+.7152*g+.0722*b+.05;
+      };
+      const styles=getComputedStyle(el);
+      const lum=(key:string)=>luminance(styles.getPropertyValue('--'+key).trim());
+      return [lum('primary')/lum('on-primary'),lum('soft')/lum('surface'),
+        lum('accent')/lum('selected'),lum('contrast')/lum('surface')];
+    });
+    expect(Math.min(...ratios)).toBeGreaterThanOrEqual(4.5);
+  }
+  await button(page,'Speichern').click();
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme','ocean');
+  await expect(page.locator('.art > .scene img')).toBeVisible();
+  const csrf=(await (await page.request.get('/api/session')).json()).csrf;
+  expect((await page.request.get('/api/profile')).status()).toBe(403);
+  const put=(data:object)=>page.request.put('/api/profile',{headers:{'X-CSRF-Token':csrf},data});
+  expect((await put({art:'lake',scheme:'auto',revision:0})).status()).toBe(409);
+  expect((await put({art:'photo',photo:'abc',scheme:'auto',revision:2})).status()).toBe(400);
+  await edit.click();
+  await button(page,'Abendrot').click();
+  await button(page,'Aus Bild wählen · Bernstein').click();
+  await button(page,'Speichern').click();
+  await expect(page.locator('.art > .dawn')).toBeVisible();
+  await button(page,'Abmelden').click();
+  await button(page,'Anmelden').waitFor();
+  await login(page,'otherprofile');
+  await expect(edit).toBeEnabled();
+  await expect(page.locator('.art > .lake')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme','indigo');
 });

@@ -11,7 +11,7 @@ import { openDatabase } from './database';
 import { Workspace, type Vault } from './Workspace';
 import { useUpdateAvailable } from './release';
 import { backupFile, Brand, message, password, Password, UpdateNotice } from './common';
-import station from './twilight.webp';
+import { Artwork, ProfileButton, useProfile } from './Profile';
 import './styles.css';
 
 function LockInfo() {
@@ -38,6 +38,7 @@ function App() {
   const [cacheWarning, warn] = useState(false);
   const [busy, block] = useState(false);
   const user = session?.user;
+  const account = useProfile(user ? session?.csrf : undefined);
   const create = user && exists === false && !draft;
 
   const importing = create && importMode;
@@ -138,17 +139,16 @@ function App() {
     }
     setDrafts([]); choose(undefined);
   }
-  if (vault && user) return <Workspace key={key} user={user} csrf={session!.csrf} vault={vault} leave={leave} updateAvailable={updateAvailable}
+  if (vault && user) return <Workspace account={account} key={key} user={user} csrf={session!.csrf} vault={vault} leave={leave} updateAvailable={updateAvailable}
     replace={v => { open(v); remount(k => k+1); }}/>;
   const ready = session && (!user || exists !== undefined);
   const action = !user ? 'Anmelden' : importing ? 'Backup prüfen' : create ? 'Tresor anlegen' : draft ? 'Lokalen Stand öffnen' : 'Entsperren';
   return <main class={user ? 'auth' : 'auth login'}>
     <div class="welcome">
       {user && <div class="art">
-        <div class="station">
-          <img src={station} width="1254" height="1254" alt="Abendhimmel"/>
-        </div>
+        <Artwork art={account.value.art} url={account.url}/>
         <Brand/>
+        <ProfileButton account={account} edit/>
       </div>}
       <div class="gate" inert={busy} aria-busy={busy}>
         {updateAvailable && <UpdateNotice reload={() => location.reload()}/>}

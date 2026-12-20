@@ -54,22 +54,23 @@ function raster(bytes: Bytes, output = false) {
   throw Error(unsupported);
 }
 
-async function resize(file: File) {
+export async function resize(file: File, profile = false) {
   if (file.size > 16 * MiB) throw Error('Bild größer als 16 MiB.');
   const bytes = new Uint8Array(await file.arrayBuffer());
   const type = raster(bytes);
   const bitmap = await createImageBitmap(new Blob([bytes],{type})).catch(() => { throw Error(unsupported); });
   const canvas = document.createElement('canvas');
   try {
-    for (const edge of [2048, 1536, 1024, 800]) {
+    for (const edge of profile ? [1200, 900, 720] : [2048, 1536, 1024, 800]) {
       const scale = Math.min(1, edge / Math.max(bitmap.width,bitmap.height));
       canvas.width = Math.max(1, Math.round(bitmap.width*scale));
       canvas.height = Math.max(1, Math.round(bitmap.height*scale));
       const ctx = canvas.getContext('2d');
       if (!ctx) break;
+      if (profile) { ctx.fillStyle = "#10121e"; ctx.fillRect(0,0,canvas.width,canvas.height); }
       ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
-      const blob = await new Promise<Blob|null>(resolve => canvas.toBlob(resolve,type,0.86));
-      if (blob && blob.size+36 <= maxImage) return new Uint8Array(await blob.arrayBuffer());
+      const blob = await new Promise<Blob|null>(resolve => canvas.toBlob(resolve,profile ? "image/jpeg" : type,0.86));
+      if (blob && blob.size+36 <= (profile ? MiB : maxImage)) return new Uint8Array(await blob.arrayBuffer());
     }
     throw Error('Bild konnte nicht verkleinert werden.');
   } finally { bitmap.close(); canvas.width = canvas.height = 0; }

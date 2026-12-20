@@ -62,7 +62,7 @@ export function assemble(target = output) {
   if (!current.has('app.js') || !current.has('app.css')) throw Error('Vite-Build fehlt.');
   // Retire only old generated, content-hashed assets.
   for (const name of readdirSync(assets)) {
-    if (!current.has(name) && /^(twilight|space-grotesk|sql-wasm-browser)-[\w-]{8}\.(webp|wasm|woff2)$/.test(name)
+    if (!current.has(name) && /^[\w-]+-[\w-]{8}\.(webp|wasm|woff2)$/.test(name)
         && lstatSync(join(assets,name)).isFile()) unlinkSync(join(assets,name));
   }
   return filesBuilt;

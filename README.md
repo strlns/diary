@@ -35,6 +35,22 @@ aufbewahren. **Bei Verlust sind die verschlüsselten Inhalte unzugänglich.**
 bestehende Sitzungen bei der nächsten API-Anfrage ungültig. Ein bereits
 entsperrtes Fenster auf einem anderen Gerät kann weiterhin Klartext zeigen.
 
+## Profil und Farben
+
+Nach dem Login über den Stift am Willkommensbild oder in der App über die
+Palette beim Benutzernamen öffnen. Auf Touchscreens ist der Stift immer
+sichtbar. Drei Motive stehen bereit. Bei „Aus Bild wählen“ bestimmt der
+Browser eine passende der fünf Farbpaletten. Eine manuelle Auswahl bleibt
+bei einem Bildwechsel erhalten. Erst „Speichern“ übernimmt die Änderungen.
+
+**Das Willkommensbild ist außerhalb des Tresors sichtbar.** Wähle dafür
+ein unempfindliches Bild. Der Browser verkleinert ein JPEG oder PNG (bis
+16 MiB, 32 Megapixel) auf höchstens 1200 Pixel Kantenlänge und kodiert es
+als JPEG neu. Der Server speichert diese Kopie unverschlüsselt im Konto.
+Ein Standardmotiv auswählen und speichern entfernt das eigene Bild aus
+dem aktiven Profil. Das .diary-Backup enthält ausschließlich den Tresor
+und dessen Anhänge. Das Serverbackup umfasst auch die Profile.
+
 ## Bedienung
 
 - Monat rechts oder links wechseln, dann einen Tag wählen. Die Pfeile am
@@ -186,7 +202,7 @@ alle Einträge, Felder und Notizen.
   CSRF-Token. Kein öffentliches Registrieren, keine PHP-Pakete erforderlich.
   Maximal 15 Fehlversuche je Konto und Quell-IP im 15-Minuten-Fenster.
   Proxys können dadurch mehrere Nutzer gemeinsam betreffen. Die Sitzung läuft
-  nach 30 Minuten ohne authentifizierte Tresor-Anfrage oder spätestens acht Stunden nach dem Login ab, ggf. früher
+  nach 30 Minuten ohne authentifizierte Tresor-, Anhang- oder Profilanfrage oder spätestens acht Stunden nach dem Login ab, ggf. früher
   durch serverseitige Bereinigung. Cookies sind HttpOnly und SameSite=Strict.
 - `GET /api/session` liefert Login-Status und Token. `POST /api/login` wechselt
   Sitzungs-ID und Token. `POST /api/logout` beendet die Sitzung. Alle Anfragen
@@ -195,6 +211,8 @@ alle Einträge, Felder und Notizen.
   `X-Vault-Revision`. `PUT` ersetzt den Stand, `PATCH` aktualisiert verschlüsselte
   Seiten. Beide erfordern `If-Match` mit der numerischen Revision (anfangs 0).
   Prüfung und Speicherung laufen unter `BEGIN IMMEDIATE`. Bei Abweichung HTTP 409.
+- `GET /api/profile` und `PUT /api/profile` arbeiten nur für das angemeldete
+  Konto mit CSRF-Token. Eine veraltete Profilrevision ergibt HTTP 409.
 - Bei einer vorgelagerten HTTP-413-Antwort versucht der Browser mit einem
   leeren `POST /api/upload-limit` einen festen Hinweis im App-Log zu hinterlegen.
   Die Anfrage erfordert eine gültige Sitzung und den CSRF-Token.
@@ -202,7 +220,7 @@ alle Einträge, Felder und Notizen.
   Version 1 legt entries, fields, answers und notes an. Version 2 ergänzt den
   Notizordner, Version 3 das optionale Zeichen für offene Fragen und Version 4
   stabile Notiz-IDs. Ältere Sicherungen werden beim Öffnen migriert. Die Datenbank lebt in sql.js/WASM, die persistente Datei
-  `server.sqlite` enthält nur Konten, Login-Limits, Metadaten und verschlüsselte
+  `server.sqlite` enthält Konten, unverschlüsselte Profile, Login-Limits, Metadaten und verschlüsselte
   Tresore. IndexedDB enthält verschlüsselte Dateien, Zuordnungs- und
   Versionsdaten sowie IDs, Größen und Prüfsummen der verschlüsselten Bilder. Die App persistiert keine Entschlüsselungsschlüssel.
   JavaScript kann eine vollständige RAM-Löschung nicht garantieren.

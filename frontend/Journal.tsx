@@ -41,7 +41,7 @@ export function Journal({ book, day, select, notes, fields }: Props) {
   // Keep the keyboard handler in sync with the displayed date before the next keydown.
   useLayoutEffect(() => {
     function key(e: KeyboardEvent) {
-      if (document.querySelector('.workspace[inert]') || (e.target as HTMLElement).closest('input,textarea,select,[contenteditable]') || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (document.querySelector('.workspace[inert], dialog[open]') || (e.target as HTMLElement).closest('input,textarea,select,[contenteditable]') || e.ctrlKey || e.metaKey || e.altKey) return;
       if (!e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
         e.preventDefault();
         jump(offset(day,e.key === 'ArrowUp' ? -7 : 7));

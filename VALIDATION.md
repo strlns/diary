@@ -109,3 +109,11 @@ Stand in IndexedDB. PHP ersetzt das gesamte BLOB in einer Transaktion. Beim
 Entsperren lädt der Browser den gesamten Tresor. Die Tests messen weder
 schwache Mobilgeräte noch eine reale Internetverbindung.
 
+
+## Profil und Farben
+
+Der Playwright-Test „profile artwork“ prüft die Motivauswahl, Abbruch,
+Foto-Upload, automatische und manuelle Farbwahl, Neuladen und Kontowechsel.
+Er prüft die wichtigsten Textkontraste für alle fünf Paletten, blockierte
+Kalendertasten im Dialog, CSRF, veraltete Revisionen und ungültige Bilder.
+Die Desktop- und Mobilansicht werden in Chrome mit Testkonten geprüft.

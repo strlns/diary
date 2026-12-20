@@ -26,6 +26,10 @@ final class Api
         $this->csrf();
         if ($path === '/api/login' && $method === 'POST') $this->login();
         if (!isset($_SESSION['user'])) $this->json(['error' => 'Bitte erneut anmelden.'], 401);
+        if ($path === '/api/profile' && in_array($method, ['GET','PUT'], true)) {
+            $_SESSION['last_seen'] = time();
+            $this->profile($method);
+        }
         if ($path === '/api/upload-limit' && $method === 'POST') {
             // Fixed, unverified client signal. No request values go into the log.
             if (time() - ($_SESSION['limit_report'] ?? 0) >= 300) {
@@ -53,6 +57,48 @@ final class Api
         if ($path === '/api/vault' && in_array($method, ['HEAD', 'GET'], true)) $this->download($method === 'HEAD');
         if ($path === '/api/vault' && in_array($method, ['PUT','PATCH'], true)) $this->upload($method === 'PATCH');
         $this->json(['error' => 'Endpunkt nicht gefunden.'], 404);
+    }
+
+    // Account preferences must be readable before the vault is unlocked.
+    private function profile(string $method): never
+    {
+        $user = $_SESSION['user']['id'];
+        $row = $this->storage->query('SELECT revision, settings FROM profiles WHERE user_id = ?', [$user])->fetch();
+        $revision = (int)($row['revision'] ?? 0);
+        $current = $row ? json_decode($row['settings'], true, 8, JSON_THROW_ON_ERROR) : [
+            'art' => 'lake', 'scheme' => 'auto', 'photo' => null
+        ];
+        if ($method === 'GET') $this->json(['revision' => $revision] + $current);
+
+        $raw = file_get_contents('php://input', false, null, 0, 1400001);
+        if ($raw === false || strlen($raw) > 1400000) $this->json(['error' => 'Profilbild zu groß.'], 413);
+        $input = json_decode($raw, true, 8);
+        $art = $input['art'] ?? null;
+        $scheme = $input['scheme'] ?? null;
+        if (!in_array($art, ['lake','dawn','aurora','photo'], true) ||
+            !in_array($scheme, ['auto','indigo','berry','amber','mint','ocean'], true)) {
+            $this->json(['error' => 'Ungültige Profilauswahl.'], 400);
+        }
+        $conflict = ['error' => 'Profil wurde inzwischen geändert. Bitte neu laden.'];
+        if (($input['revision'] ?? null) !== $revision) $this->json($conflict, 409);
+        $photo = null;
+        if ($art === 'photo') {
+            $photo = $input['photo'] ?? $current['photo'];
+            $jpeg = is_string($photo) ? base64_decode($photo, true) : false;
+            $size = $jpeg ? @getimagesizefromstring($jpeg) : false;
+            if (!$size || $size[2] !== IMAGETYPE_JPEG || max($size[0], $size[1]) > 1200 ||
+                strlen($jpeg) > 1048576 || !str_ends_with($jpeg, "\xff\xd9")) {
+                $this->json(['error' => 'Ungültiges Profilbild.'], 400);
+            }
+            $photo = base64_encode($jpeg);
+        }
+        $settings = json_encode(compact('art','scheme','photo'), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        $saved = $revision === 0
+            ? $this->storage->query('INSERT INTO profiles VALUES (?,1,?) ON CONFLICT(user_id) DO NOTHING', [$user,$settings])
+            : $this->storage->query('UPDATE profiles SET settings = ?, revision = revision + 1 WHERE user_id = ? AND revision = ?',
+                [$settings,$user,$revision]);
+        if (!$saved->rowCount()) $this->json($conflict, 409);
+        $this->json(['revision' => $revision + 1]);
     }
 
     private function attachment(string $id, string $method): never

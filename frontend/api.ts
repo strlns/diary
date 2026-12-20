@@ -78,3 +78,19 @@ export async function attachment(csrf: string, id: string, body?: Bytes) {
   if (Number(response.headers.get('Content-Length')) > 4194304) throw Error('Bild zu groß.');
   return new Uint8Array(await response.arrayBuffer());
 }
+
+export type Scheme = 'indigo' | 'mint' | 'berry' | 'amber' | 'ocean';
+export type Profile = {
+  revision: number; art: 'lake' | 'dawn' | 'aurora' | 'photo';
+  scheme: Scheme | 'auto'; photo: string | null;
+};
+export async function profile(csrf: string): Promise<Profile> {
+  return (await request('profile', csrf)).json();
+}
+export async function saveProfile(csrf: string, value: Profile, previous: Profile): Promise<Profile> {
+  const response = await request('profile', csrf, {
+    method:'PUT', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({...value, photo:value.photo === previous.photo ? undefined : value.photo})
+  });
+  return {...value, revision:(await response.json()).revision};
+}
