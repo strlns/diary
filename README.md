@@ -48,7 +48,9 @@ entsperrtes Fenster auf einem anderen Gerät kann weiterhin Klartext zeigen.
 - „Notizen“ durchsucht Titel und Inhalte lokal. Beim Anlegen und Umbenennen
   lässt sich ein bestehender oder ein neuer Ordner auswählen. Notizlinks
   behalten ihr Ziel bei einer Umbenennung. Rückverweise erscheinen unter der
-  Notiz. Rohes HTML erscheint als Text, externe Bilder als Beschreibung.
+  Notiz. Die Ordnerauswahl kann auch gezielt Notizen ohne Ordner anzeigen.
+  Die Auswahl eines Treffers behält die Filter bei. Rohes HTML erscheint als
+  Text, externe Bilder als Beschreibung.
   Externe HTTP(S)-Links werden erst beim Anklicken geöffnet.
 - Import je UTF-8-Markdown-Datei bis 4 MiB. Der Markdown-Download der aktuellen
   Notiz enthält **Klartext**. Für den kompletten Tresor „Sicherung“ verwenden.
@@ -180,8 +182,8 @@ alle Einträge, Felder und Notizen.
   Notizordner, Version 3 das optionale Zeichen für offene Fragen und Version 4
   stabile Notiz-IDs. Ältere Sicherungen werden beim Öffnen migriert. Die Datenbank lebt in sql.js/WASM, die persistente Datei
   `server.sqlite` enthält nur Konten, Login-Limits, Metadaten und verschlüsselte
-  Tresore. IndexedDB enthält verschlüsselte Dateien und minimale Zuordnungs-
-  und Versionsdaten. Die App persistiert keine Entschlüsselungsschlüssel.
+  Tresore. IndexedDB enthält verschlüsselte Dateien, Zuordnungs- und
+  Versionsdaten sowie IDs, Größen und Prüfsummen der verschlüsselten Bilder. Die App persistiert keine Entschlüsselungsschlüssel.
   JavaScript kann eine vollständige RAM-Löschung nicht garantieren.
 - DIARY001 und DIARY002 verwenden PBKDF2-HMAC-SHA-256 mit festen 600.000
   Iterationen, zufälligem Salz (16 Bytes), UTF-8-Passwort und einem nicht
@@ -245,4 +247,4 @@ aus `.nvmrc` beim Verzeichniswechsel nicht automatisch aktiviert.
 PHP-Seite neu laden. `npm test` und `npm run bench` verwenden den zuletzt
 gebauten Stand. Details und Messwerte in [VALIDATION.md](VALIDATION.md).
 
-Für Apache gilt die [Deployment-Anleitung](DEPLOYMENT.md). Das Skript prüft die Apache-Sperren, SSH-PHP und das Datenbankziel. Die Beispiele für eigene [Apache](examples/apache.conf)- oder [Nginx](examples/nginx.conf)-vHosts mit [PHP-FPM](examples/fpm.conf) verwenden dagegen die Quellstruktur mit public/ als Webroot. Sie sind unabhängig vom Apache-Build.
+Für Apache gilt die [Deployment-Anleitung](DEPLOYMENT.md). Das Skript prüft die Apache-Sperren und das Datenbankziel. Die Beispiele für eigene [Apache](examples/apache.conf)- oder [Nginx](examples/nginx.conf)-vHosts mit [PHP-FPM](examples/fpm.conf) verwenden dagegen die Quellstruktur mit public/ als Webroot. Sie sind unabhängig vom Apache-Build.

@@ -26,6 +26,23 @@ entstehen bei 1400 und 390 Pixeln Breite. Das ersetzt keinen Test der
 Bildschirmtastatur auf iOS. Die Datumstests lassen sich zusätzlich mit
 `TZ=Europe/Berlin node --test tests/dates.test.mjs` ausführen.
 
+## Bilder und verschachtelte Listen
+
+Die Playwright-Tests verwenden erzeugte JPEG-Daten und das lokale PNG-Icon.
+Sie prüfen Dateidialog, Ablehnung eines falsch benannten SVG, Drag & Drop,
+verschlüsselte Übertragung, Upload-Abbruch, Rettungsexport, erneutes Öffnen
+eines lokalen Stands und paralleles Schreiben bei verzögerter Bildbestätigung.
+Eine zweite Browsersitzung öffnet die Vorschau bei 390 Pixeln Breite.
+Der Importtest verwirft abgeschnittene und veränderte DIARY003-Dateien und
+prüft die Wiederherstellung auf einem leeren und auf einem bestehenden Konto.
+Die API-Tests prüfen die Sitzung, CSRF, Nutzertrennung, Größenlimit und
+wiederholte sowie widersprüchliche Uploads. Der Deployment-Test prüft die
+Begleitdateien des CLI-Backups. Reale Kameradialoge und die Speichergrenze
+eines Mobilgeräts sind damit nicht getestet.
+
+Die Editor-Tests prüfen außerdem Datumsvorschläge beim Wechsel zwischen
+Listenebenen, das Ausrücken leerer Unterpunkte und die Ordnerfilter.
+
 ## Upload-Zeitpunkt und Größenlimits
 
 Playwright prüft zwei Sekunden Schreibpause, die Frist von zehn Sekunden,

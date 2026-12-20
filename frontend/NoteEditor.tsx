@@ -110,6 +110,7 @@ export function NoteEditor({book,note,notes,preview,createLinked}: Props) {
     const view = editor.current;
     if (!view || insertion.current !== undefined || !files.length) return;
     if (files.length !== 1) return fail('Bitte jeweils ein Bild einfügen.');
+    const initial = view.state;
     insertion.current = pos;
     processImage(true);
     fail('');
@@ -117,11 +118,11 @@ export function NoteEditor({book,note,notes,preview,createLinked}: Props) {
       const prepared = await prepareImage(files[0]);
       if (editor.current !== view) return;
       const from = insertion.current;
-      const moved = view.state.selection.main.head !== pos;
+      const moved = view.state.doc !== initial.doc || !view.state.selection.eq(initial.selection);
       const insert = '![Bild](diary-image:'+prepared.meta.id+')';
       view.dispatch({changes:{from,insert}, selection:moved ? undefined : {anchor:from+2, head:from+6},
         annotations:imageInsert.of(prepared), scrollIntoView:true});
-      view.focus();
+      if (!moved && view.dom.isConnected && !view.dom.closest('[hidden]')) view.focus();
     } catch (e) { fail(message(e)); }
     finally { insertion.current = undefined; processImage(false); }
   }
@@ -220,7 +221,7 @@ export function NoteEditor({book,note,notes,preview,createLinked}: Props) {
         onClick={() => toggleCalendar(!calendar)}><CalendarDays/></button>
       <button class="icon" title="Bild einfügen" aria-label="Bild einfügen" disabled={processing}
         onClick={() => input.current?.click()}><ImagePlus/></button>
-      <input hidden ref={input} type="file" accept="image/jpeg,image/png" aria-label="Bild auswählen" onChange={e => {
+      <input hidden ref={input} type="file" accept="image/*" aria-label="Bild auswählen" onChange={e => {
         if (e.currentTarget.files) void insertImage(e.currentTarget.files,editor.current!.state.selection.main.head);
         e.currentTarget.value = '';
       }}/>

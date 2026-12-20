@@ -50,6 +50,7 @@ button.primary:hover:not(:disabled) { background: #b2b6ff; color: #10112e }
 .plain { border: none; color: var(--accent); padding-inline: 5px }
 input,select,textarea { padding: 10px 12px; width: 100%; display: block }
 textarea { resize: vertical; line-height: 1.55; min-height: 70px }
+input[hidden] { display: none }
 input::placeholder,textarea::placeholder { color: #939cbd }
 :focus-visible,.file:focus-within { outline: 2px solid var(--accent); outline-offset: 3px }
 input:focus,textarea:focus,select:focus,.control:focus-within { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px #9095ff33 }

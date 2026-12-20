@@ -8,7 +8,7 @@ const encoder = new TextEncoder();
 const magic = encoder.encode('DIMG0001');
 const MiB = 1024 * 1024;
 export const quota = 128 * MiB;
-export const maxImage = 4 * MiB;
+const maxImage = 4 * MiB;
 const invalid = 'Bild fehlt oder ist beschädigt.';
 const unsupported = 'Bitte ein einzelnes JPEG oder PNG ohne Animation auswählen.';
 

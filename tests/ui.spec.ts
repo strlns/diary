@@ -774,6 +774,7 @@ test('encrypted pictures survive retry, reload, another device and full restore'
     c.fillStyle='#5755ca'; c.fillRect(0,0,2500,500);
     return canvas.toDataURL('image/jpeg').split(',')[1];
   });
+  await expect(page.getByLabel('Bild auswählen')).toBeHidden();
   const picker = page.waitForEvent('filechooser');
   await button(page,'Bild einfügen').click();
   await (await picker).setFiles({name:'invalid.jpg',mimeType:'image/jpeg',buffer:Buffer.from('<svg/>')});
@@ -792,6 +793,9 @@ test('encrypted pictures survive retry, reload, another device and full restore'
   await button(page,'Backup exportieren').click();
   expect((await readFile(await (await rescue).path())).subarray(0,8).toString()).toBe('DIARY003');
   await page.reload();
+  const locked = page.waitForEvent('download');
+  await button(page,'Export').click();
+  expect((await readFile(await (await locked).path())).includes(puts[0])).toBe(true);
   await page.locator('.drafts .row button').first().click();
   await page.locator('#password').fill(pass);
   await button(page,'Lokalen Stand öffnen').click();
@@ -799,6 +803,12 @@ test('encrypted pictures survive retry, reload, another device and full restore'
   expect(puts[1].equals(puts[0])).toBe(true);
   await button(page,'Zu den Notizen').click();
   const png = await readFile('templates/icon-192.png');
+  let release!: () => void;
+  const pause = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/attachments/*', async route => {
+    await pause;
+    await route.continue();
+  },{times:1});
   const transfer = await page.evaluateHandle(data => {
     const transfer = new DataTransfer();
     transfer.items.add(new File([new Uint8Array(data)],'icon.png',{type:'image/png'}));
@@ -807,11 +817,20 @@ test('encrypted pictures survive retry, reload, another device and full restore'
   const box = (await editor.boundingBox())!;
   await editor.dispatchEvent('drop',{dataTransfer:transfer,clientX:box.x+2,clientY:box.y+13});
   await expect(editor).toHaveText(/^!\[Bild\].*Start !\[Indigo\]/);
+  await expect.poll(()=>puts.length).toBe(3);
+  await editor.press('ControlOrMeta+a');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.type(' Text');
+  await expect(editor).toHaveText(/\) Text$/);
+  await expect(page.getByRole('status')).toHaveText('Lokal verschlüsselt');
+  release();
   await synced(page);
+  expect(puts).toHaveLength(3);
   async function preview(target: Page) {
     await button(target,'Zu den Notizen').click();
     await button(target,'Vorschau').click();
     await expect(target.locator('article img')).toHaveCount(2);
+    await expect(target.locator('article')).toContainText('Text');
     await expect(target.getByAltText('Indigo')).toHaveJSProperty('naturalWidth',2048);
   }
   const other = await browser.newPage({viewport:{width:390,height:844}});

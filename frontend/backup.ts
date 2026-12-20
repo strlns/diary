@@ -16,7 +16,7 @@ export async function bundle(csrf: string, bytes: Bytes, images: ImageRef[] = []
   for (const ref of images) {
     const data = await loadImage(csrf,ref.id,pending);
     await checkCipher(ref,data);
-    parts.push(data);
+    parts.push(new Blob([data]));
   }
   return new Blob(parts);
 }

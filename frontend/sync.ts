@@ -153,7 +153,9 @@ export class Sync {
   }
 
   private async send({ draft, generation }: Saved) {
-    const pending = draft.pending ?? [];
+    // A more recent checkpoint may include the same image as an in-flight
+    // generation. Keep its durable copy for recovery, skip confirmed uploads.
+    const pending = (draft.pending ?? []).filter(image => this.book.pending.includes(image));
     if (pending.length) await publish(this.csrf,this.book.images(),pending);
     try {
       this.revision = await upload(this.csrf, { bytes: draft.bytes, revision: this.revision }, this.server);
