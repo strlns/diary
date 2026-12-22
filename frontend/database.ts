@@ -179,6 +179,54 @@ export class Book {
     else this.write('INSERT OR REPLACE INTO answers(day,field,value) VALUES (?,?,?)', [day, field.id, value]);
   }
   pending: Pending[] = [];
+  copies: Pending[] = [];
+
+  // No writes until a full scan finishes. Never retain a SQLite cursor across a yield.
+  async pruneImages(signal:AbortSignal, progress:(done:number,total:number)=>void) {
+    const unused = new Set(this.images().map(i=>i.id));
+    if (!unused.size || signal.aborted) return false;
+    const sources = [['notes','body,title,folder'],['entries','body'],['answers','value'],['fields','name']];
+    const total = sources.reduce((n,[table])=>n+Number(scalar(this.db,'SELECT count(*) FROM '+table)),0);
+    let done = 0, start = performance.now();
+    for (const [table,fields] of sources) {
+      // Detect embedded NULs in SQLite before the JS bridge can truncate a string.
+      const columns = fields.split(',').map(name=>
+        'CASE WHEN instr('+name+',char(0)) THEN NULL ELSE '+name+' END AS '+name).join(',');
+      let cursor = '';
+      while (true) {
+        const rows = this.read<Record<string,string>>(
+          'SELECT CAST(rowid AS TEXT) AS cursor,'+columns+' FROM '+table+
+          (cursor ? ' WHERE rowid > CAST(? AS INTEGER)' : '')+' ORDER BY rowid LIMIT 64',cursor ? [cursor] : []);
+        if (!rows.length) break;
+        for (const {cursor:next,...values} of rows) {
+          cursor = next;
+          for (const value of Object.values(values)) {
+            if (typeof value !== 'string') return false;
+            const text = value.replaceAll('\\-','-');
+            for (let offset=0; offset<=text.length; offset+=65536) {
+              // Overlap chunks so even a bare UUID crossing the boundary is retained.
+              const part = text.slice(offset,offset+65536+35);
+              for (const match of part.matchAll(/(?=([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}))/gi)) {
+                unused.delete(match[1].toLowerCase());
+              }
+              if (!unused.size) return false;
+              if (performance.now()-start>10) {
+                progress(done,total);
+                await new Promise(resolve=>setTimeout(resolve,0));
+                if (signal.aborted) return false;
+                start = performance.now();
+              }
+            }
+          }
+          done++;
+        }
+      }
+    }
+    if (signal.aborted || done!==total) return false;
+    return unused.size>0 && this.transaction(()=>{
+      for (const id of unused) this.db.run('DELETE FROM images WHERE id=?',[id]);
+    });
+  }
   images() {
     return Number(scalar(this.db,'PRAGMA user_version')) >= 5
       ? this.read<ImageMeta>('SELECT * FROM images ORDER BY id LIMIT 1025') : [];
@@ -193,7 +241,7 @@ export class Book {
       this.db.run('UPDATE notes SET body=? WHERE id=?',[body,note.id]);
       if (this.db.getRowsModified() !== 1) throw Error();
     });
-    if (ok) this.pending.push({id,data});
+    if (ok) { this.pending.push({id,data}); this.copies.push({id,data}); }
     return ok;
   }
   notes() { return this.read<Note>('SELECT * FROM notes ORDER BY title COLLATE NOCASE'); }

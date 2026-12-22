@@ -1,7 +1,7 @@
 import type { ImageRef, Pending } from './images';
 import type { Snapshot, User } from './api';
 
-export type Draft = Snapshot & { owner: string; id: string; time: number; token: string; images?: ImageRef[]; pending?: Pending[] };
+export type Draft = Snapshot & { owner: string; id: string; time: number; token: string; images?: ImageRef[]; baseImages?: ImageRef[]; pending?: Pending[]; copies?: Pending[] };
 export function owner(user: User) { return user.id + '/' + user.username; }
 
 async function transaction<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T>) {

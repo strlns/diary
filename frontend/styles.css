@@ -448,3 +448,35 @@ main:has(> .notes) header { margin-bottom: 18px }
 .date-copy .preferences p { margin:12px 0; font-size:.91rem }
 .date-samples { background:var(--well); border-radius:10px; padding:10px; font-size:.9rem; font-variant-numeric:tabular-nums }
 .date-samples div { padding:3px }
+
+.help-more { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:44px }
+.editor-help .format-guide { display:block; font-size:.8rem; margin:4px 0 12px; padding:8px 12px }
+.format-guide div { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:3px 0; overflow-wrap:anywhere }
+.format-guide div + div { border-top:1px solid var(--edge) }
+.help-page { margin:24px auto; max-height:none; width:min(94vw,740px); padding:clamp(16px,4vw,36px) }
+.help-page h2 { margin:24px 0 10px }
+.help-page p { margin:12px 0 }
+.help-page pre { overflow:auto; background:var(--well); border-radius:10px; padding:14px }
+.help-page .format-guide { font-size:.94rem }
+.help-page summary::after { display:none }
+
+.notifications {
+  position:fixed; z-index:20; right:1rem; bottom:calc(1rem + env(safe-area-inset-bottom));
+  width:min(23rem,100% - 2rem); max-height:50dvh; overflow:auto;
+  display:grid; gap:.45rem; pointer-events:none;
+}
+.notifications > * { pointer-events:auto; box-shadow:0 .4rem 1.5rem #0005 }
+.notice-toggle { justify-self:end; background:var(--side) }
+.notice {
+  display:grid; gap:.6rem; padding:.7rem 1rem 1rem; background:var(--surface);
+  border:1px solid var(--primary); border-radius:1rem;
+}
+.notice .row > svg { color:var(--accent) }
+.notice:is(.warning,.error) .row > svg { color:var(--contrast) }
+.notice progress { width:100%; accent-color:var(--primary) }
+.notice > button { justify-self:end }
+
+.license-links { margin-top:1.15rem; text-align:center; font-size:.8rem }
+.license-links small { font-size:inherit }
+.license-links > div { display:flex; flex-wrap:wrap; justify-content:center; gap:0 1rem }
+.license-links a { display:inline-flex; align-items:center; min-height:36px; text-underline-offset:3px }

@@ -2,6 +2,17 @@ import { useState } from 'preact/hooks';
 import { BookOpen, Eye, EyeOff, KeyRound, RefreshCw } from 'lucide-preact';
 import type { Bytes } from './crypto';
 
+export function LicenseLinks() {
+  return <div class="license-links">
+    <small>© 2026 diary contributors · Ohne Gewähr</small>
+    <div>
+      <a href="./source.zip" download>Quellcode (ZIP)</a>
+      <a href="./license" target="_blank" rel="noopener noreferrer">AGPL-3.0</a>
+      <a href="./notices" target="_blank" rel="noopener noreferrer">Drittanbieter</a>
+    </div>
+  </div>;
+}
+
 export function Brand() {
   return <div class="brand"><BookOpen size={29} strokeWidth={1.7}/>diary</div>;
 }

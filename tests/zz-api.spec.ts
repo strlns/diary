@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { test, expect, type APIRequestContext } from '@playwright/test';
 
 async function start(client: APIRequestContext, username: string) {
@@ -17,7 +18,7 @@ async function start(client: APIRequestContext, username: string) {
   return { 'X-CSRF-Token':csrf };
 }
 test('session, CSRF, size, revision, isolation, logout and rate limit', async ({ request, playwright, baseURL }) => {
-  for (const path of ['/var/server.sqlite','/.htaccess','/src/Api.php','/bin/user.php']) {
+  for (const path of ['/var/server.sqlite','/.htaccess','/src/Api.php','/bin/user.php','/bin/cleanup-images.php']) {
     expect((await request.get(path)).status()).toBe(404);
   }
   const headers = await start(request,'alice');
@@ -26,8 +27,11 @@ test('session, CSRF, size, revision, isolation, logout and rate limit', async ({
   expect((await request.get('/api/vault',{headers})).status()).toBe(204);
   const data = Buffer.alloc(4148);
   data.write('DIARY001');
-  const put = (body: Buffer, revision='0') => request.put('/api/vault',{data:body,headers:{...headers,'If-Match':revision}});
-  expect((await request.put('/api/vault',{headers,data})).status()).toBe(428);
+  const put = (body: Buffer, revision='0') => request.put('/api/vault',{data:body,headers:{...headers,'If-Match':revision,'X-Diary-Images':'unchanged'}});
+  expect((await request.put('/api/vault',{headers:{...headers,'X-Diary-Images':'unchanged'},data})).status()).toBe(428);
+  expect((await request.put('/api/vault',{headers:{...headers,'If-Match':'0'},data})).status()).toBe(428);
+  expect((await request.post('/api/image-changes',{data:[]})).status()).toBe(403);
+  expect((await request.post('/api/image-changes',{headers,data:[['../other','0'.repeat(64)]]})).status()).toBe(400);
   expect((await put(data.subarray(0,4147))).status()).toBe(400);
   expect((await put(Buffer.alloc(4148))).status()).toBe(400);
   expect((await put(Buffer.alloc(32*1024*1024+1))).status()).toBe(413);
@@ -40,7 +44,7 @@ test('session, CSRF, size, revision, isolation, logout and rate limit', async ({
   full.write('DIARY002');
   expect((await put(full,'1')).status()).toBe(200);
   const patch = (body:Buffer, rev='2') => request.patch('/api/vault',{
-    data:body,headers:{...headers,'If-Match':rev}
+    data:body,headers:{...headers,'If-Match':rev,'X-Diary-Images':'unchanged'}
   });
   const delta = Buffer.alloc(56+4128);
   full.copy(delta,0,0,52);
@@ -77,11 +81,25 @@ test('session, CSRF, size, revision, isolation, logout and rate limit', async ({
   expect((await request.put(path,{data:cipher})).status()).toBe(403);
   expect((await request.put(path,{headers,data:Buffer.alloc(100)})).status()).toBe(400);
   expect((await request.put(path,{headers,data:Buffer.alloc(4194305)})).status()).toBe(413);
-  for (let i=0;i<2;i++) expect((await request.put(path,{headers,data:cipher})).status()).toBe(204);
-  expect((await request.put(path,{headers,data:cipher.subarray(0,99)})).status()).toBe(409);
+  expect((await request.put(path,{headers,data:cipher})).status()).toBe(428);
+  const imageHeaders={...headers,'X-Diary-Images':'v2'};
+  for (let i=0;i<2;i++) expect((await request.put(path,{headers:imageHeaders,data:cipher})).status()).toBe(204);
+  expect((await request.put(path,{headers:imageHeaders,data:cipher.subarray(0,99)})).status()).toBe(409);
   expect((await request.get(path)).status()).toBe(403);
   expect((await second.get(path,{headers:bob})).status()).toBe(404);
   expect((await (await request.get(path,{headers})).body()).equals(cipher)).toBe(true);
+  const refs=[['add',path.split('/').at(-1)!,createHash('sha256').update(cipher).digest('hex')]];
+  const stage=async (list:string[][])=>(await (await request.post('/api/image-changes',{headers,data:list})).json()).digest;
+  const commit=(digest:string,rev='5')=>request.put('/api/vault',{data,headers:{...headers,'If-Match':rev,'X-Diary-Images':digest}});
+  const digest=await stage(refs);
+  expect(digest).toBe(createHash('sha256').update(JSON.stringify(refs)).digest('hex'));
+  expect((await commit(digest,'4')).status()).toBe(409);
+  const wrong=await stage([['add',refs[0][1],'0'.repeat(64)]]);
+  expect((await commit(digest)).status()).toBe(422);
+  expect((await commit(wrong)).status()).toBe(422);
+  expect((await second.put('/api/vault',{data,headers:{...bob,'If-Match':'0','X-Diary-Images':digest}})).status()).toBe(422);
+  expect((await commit(await stage(refs))).status()).toBe(200);
+  expect((await request.get('/api/vault',{headers})).headers()['x-diary-images']).toBeUndefined();
   await second.dispose();
   expect((await request.post('/api/logout',{headers})).status()).toBe(200);
   expect((await request.get('/api/vault',{headers})).status()).toBe(403);

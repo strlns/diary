@@ -2,6 +2,7 @@
     "name": "diary/diary",
     "description": "Self-hosted PHP diary and encrypted notes",
     "type": "project",
+    "license": "AGPL-3.0-only",
     "require": {
         "php": "^8.2",
         "ext-pdo_sqlite": "*",

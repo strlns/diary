@@ -14,7 +14,7 @@ final class Release
     public static function id(): string
     {
         $root = dirname(__DIR__);
-        $web = is_dir($root . '/public') ? $root . '/public' : dirname($root) . '/diary';
+        $web = \diary_entry_root($root);
         $files = [];
         foreach ([
             $root => ['src/*.php','templates/*'],

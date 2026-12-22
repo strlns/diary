@@ -13,6 +13,7 @@ if (!$target || !$public || str_starts_with($target . '/', $public . '/') ||
 }
 $file = $target . '/diary-' . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(6)) . '.sqlite';
 $db = new PDO('sqlite:' . $source, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$backupLock = Diary\ImageCleanup::backupLock(true);
 $db->exec('VACUUM INTO ' . $db->quote($file));
 $copy = new PDO('sqlite:' . $file);
 if ($copy->query('PRAGMA integrity_check')->fetchColumn() !== 'ok') {

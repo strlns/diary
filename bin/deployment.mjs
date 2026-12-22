@@ -9,7 +9,7 @@ function settings() {
 }
 
 export function deployment(preview = false, get = settings()) {
-  const url = get('DEPLOYMENT_URL') ?? (preview ? 'https://diary.example.org' : '');
+  const url = get('DEPLOYMENT_URL') || (preview ? 'https://diary.example.org' : '');
   if (!/^https:\/\/[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?:\/diary)?\/?$/i.test(url) ||
       url.includes('..') || /\s/.test(url)) {
     throw Error('DEPLOYMENT_URL als HTTPS-Adresse ohne Zugangsdaten angeben.');
@@ -24,4 +24,12 @@ export function deployment(preview = false, get = settings()) {
       /^[a-zA-Z0-9._-]+$/.test(part) && part!=='.' && part!=='..')) throw Error('Ungültiger absoluter Zielpfad.');
   if (/[:\x00-\x1f\x7f]/.test(basicUser)) throw Error('Nur den Basic-Auth-Namen angeben.');
   return {origin,host,base,basicUser};
+}
+
+export function layout(get = settings()) {
+  const name = get('DEPLOYMENT_LAYOUT') ?? 'outside';
+  if (!['outside','protected'].includes(name)) throw Error('DEPLOYMENT_LAYOUT muss outside oder protected sein.');
+  const inside = name === 'protected';
+  const inner = 'httpdocs/diary-app-data', outer = 'diary-app-data';
+  return {name,inside,root:inside ? inner : outer,other:inside ? outer : inner};
 }

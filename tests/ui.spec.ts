@@ -46,6 +46,13 @@ for (const user of ['desktop','mobile']) test(user,async ({page},info) => {
   await expect(page.locator('.art, .brand')).toHaveCount(0);
   expect(await page.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.includes('/api/profile')))).toBe(false);
   await shot('login');
+  const source = page.getByRole('link',{name:'Quellcode (ZIP)'});
+  await expect(source).toBeInViewport();
+  const archive = page.waitForEvent('download');
+  await source.click();
+  const file = await archive;
+  expect(file.suggestedFilename()).toBe('diary-source.zip');
+  expect((await readFile(await file.path())).equals(await readFile('dist/diary-source.zip'))).toBe(true);
   if (user === 'desktop') {
     const devtools = await page.context().newCDPSession(page);
     await devtools.send('DOM.enable');
@@ -1253,4 +1260,163 @@ test('copy weekly plan, continue daily, adjust pasted dates and undo',async ({pa
   await key.press('ControlOrMeta+a');
   await paste('```\n2026-01-01\n2026-01-02\n```');
   await expect(button(page,'Eingefügte Daten anpassen')).toHaveCount(0);
+});
+
+test('Markdown image dimensions, safe suffix handling and standalone help',async ({page,context},info)=>{
+  const issues:string[]=[];
+  page.on('pageerror',err=>issues.push(err.message));
+  page.on('request',req=>{ if (req.url().startsWith('https://')) issues.push('remote request'); });
+  await create(page,'sizes');
+  await button(page,'Notizen').click();
+  await button(page,'Neue Notiz').click();
+  await page.getByLabel('Titel').fill('Bildgrößen');
+  await button(page,'Speichern').click();
+  const editor=page.getByLabel('Markdown',{exact:true});
+  await editor.click();
+  const png = await page.evaluate(()=>{
+    const canvas=document.createElement('canvas');
+    canvas.width=800; canvas.height=400;
+    return canvas.toDataURL().split(',')[1];
+  });
+  await page.getByLabel('Bild auswählen').setInputFiles({name:'bild.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+  await expect(editor).toContainText('diary-image:');
+  const raw=await editor.innerText();
+  const ref = raw.trim();
+  const lines=[
+    ref+'{width=320}',ref+'{height=60}',ref+'{width=320 height=100}',ref+'{height=180 width=90}',
+    ref+'{width=0}',ref+'{width=4097}',ref+'{width=33 width=22}',ref+'{width=10 onload=alert(1)}',
+    '`'+ref+'{width=100}`','![Extern](https://example.org/pixel.png){width=33}'
+  ];
+  await editor.fill(lines.join('\n\n'));
+  await button(page,'Vorschau').click();
+  const images=page.locator('article img');
+  await expect(images).toHaveCount(8);
+  for (const [i,width] of [320,120,200,90].entries()) {
+    await expect(images.nth(i)).toHaveJSProperty('width',width);
+    await expect(images.nth(i)).toHaveJSProperty('height',width/2);
+  }
+  for (const suffix of ['{width=0}','{width=4097}','{width=33 width=22}','{width=10 onload=alert(1)}']) {
+    await expect(page.locator('article')).toContainText(suffix);
+  }
+  await expect(page.locator('article code')).toContainText(ref+'{width=100}');
+  await expect(page.locator('article [onload],article [style]')).toHaveCount(0);
+  await page.setViewportSize({width:360,height:800});
+  await expect.poll(()=>images.first().evaluate(img=>img.getBoundingClientRect().width)).toBeLessThan(320);
+  await button(page,'Schreiben').click();
+  await button(page,'Hilfe zum Editor').click();
+  const help=page.getByRole('dialog',{name:'Schreibhilfe'});
+  await expect(help.locator('.format-guide')).toContainText('{width=320}');
+  await page.screenshot({path:info.outputPath('compact.png')});
+  const opened=context.waitForEvent('page');
+  await help.getByRole('link',{name:/Ausführliche Anleitung/}).click();
+  const guide=await opened;
+  await expect(guide.getByRole('heading',{name:'Schreibhilfe'})).toBeVisible();
+  await expect(guide.locator('main')).toContainText('{height=180}');
+  expect(await guide.evaluate(()=>window.opener===null && !performance.getEntriesByType('resource').some(r=>r.name.includes('/api/')))).toBe(true);
+  await guide.close();
+  expect(issues).toEqual([]);
+});
+
+test('image retention respects Undo and an older offline draft survives pruning on another device',async ({page,browser})=>{
+  test.setTimeout(80000);
+  await create(page,'retention');
+  await button(page,'Zu den Notizen').click();
+  await button(page,'Neue Notiz').click();
+  await page.getByLabel('Titel').fill('Reise');
+  await button(page,'Speichern').click();
+  const editor=page.getByLabel('Markdown',{exact:true});
+  await editor.click();
+  let ciphertext:Buffer|undefined;
+  const lists:string[]=[];
+  page.on('request',req=>{
+    if (req.url().includes('/api/attachments/') && req.method()==='PUT') ciphertext=req.postDataBuffer()!;
+    if (req.url().endsWith('/api/vault') && ['PUT','PATCH'].includes(req.method())) lists.push(req.headers()['x-diary-images']);
+  });
+  await page.getByLabel('Bild auswählen').setInputFiles('templates/icon-192.png');
+  await expect(editor).toContainText('diary-image:');
+  await synced(page);
+  expect(ciphertext).toBeTruthy();
+  const original=await editor.innerText();
+  await editor.press('ControlOrMeta+a');
+  await editor.press('Backspace');
+  await synced(page);
+  expect(lists.at(-1)).toBe('unchanged');
+  await editor.press('ControlOrMeta+z');
+  await expect(editor).toHaveText(original);
+  await synced(page);
+  const old=await browser.newPage();
+  try {
+    await login(old,'retention');
+    let requests=0;
+    await old.route('**/api/attachments/*',route=>{ requests++; return route.fulfill({status:404}); });
+    await unlock(old);
+    expect(requests).toBe(0);
+    await old.route('**/api/vault',r=>['PUT','PATCH'].includes(r.request().method())?r.abort():r.continue());
+    await old.getByLabel('Tagesrückblick').fill('Offline-Änderung');
+    await expect(old.getByRole('status')).toHaveText('Lokal verschlüsselt');
+    await editor.press('ControlOrMeta+a');
+    await editor.press('Backspace');
+    await synced(page);
+    await page.reload();
+    await button(page,'Entsperren').waitFor();
+    await page.setViewportSize({width:375,height:740});
+    // Simulate a slow device and delay the scan's cooperative yield.
+    await page.evaluate(()=>{
+      const now=performance.now.bind(performance);
+      let extra=0;
+      performance.now=()=>now()+(extra+=12);
+      const schedule=window.setTimeout.bind(window);
+      window.setTimeout=((fn:TimerHandler,ms?:number,...args:unknown[])=>schedule(fn,ms===0 && typeof fn==='function' && fn.name==='' ? 1500 : ms,...args)) as typeof window.setTimeout;
+    });
+    const writes=lists.length;
+    await unlock(page);
+    await expect(page.getByRole('progressbar',{name:'Bildverweise prüfen'})).toBeVisible();
+    await button(page,'Einklappen').click();
+    await button(page,'Meldungen (1)').click();
+    await button(page,'Abbrechen').click();
+    await expect(page.getByRole('progressbar')).toHaveCount(0);
+    await page.waitForTimeout(1700);
+    expect(lists.length).toBe(writes);
+    await page.reload();
+    await unlock(page);
+    await expect.poll(()=>lists.at(-1)).toMatch(/^[a-f0-9]{64}$/);
+    await old.reload();
+    await button(old,'Export').click();
+    await expect(old.getByRole('alert')).toContainText('Backup unvollständig');
+    await old.unroute('**/api/vault');
+    await old.locator('.drafts .row button').first().click();
+    await old.locator('#password').fill(pass);
+    await button(old,'Lokalen Stand öffnen').click();
+    await expect(old.getByRole('alert')).toContainText('anderen Gerät');
+    await button(old,'Zu den Notizen').click();
+    await button(old,'Vorschau').click();
+    await expect(old.locator('article')).toContainText('nicht verfügbar');
+    await old.unroute('**/api/attachments/*');
+    await button(old,'Schreiben').click();
+    await button(old,'Vorschau').click();
+    await expect(old.locator('article img')).toHaveJSProperty('naturalWidth',192);
+  } finally { await old.close(); }
+});
+
+test('session expiry in profile returns to login and open vault preserves a draft',async ({page,context})=>{
+  await create(page,'expiry');
+  await button(page,'Sperren').click();
+  await page.locator('.art').hover();
+  await button(page,'Willkommensbild ändern').click();
+  await button(page,'Nordlicht').click();
+  await context.clearCookies();
+  await button(page,'Speichern').click();
+  await expect(button(page,'Anmelden')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await login(page,'expiry');
+  await unlock(page);
+  await context.clearCookies();
+  await page.getByLabel('Tagesrückblick').fill('Entwurf nach Ablauf');
+  await expect(button(page,'Anmelden')).toBeVisible();
+  await login(page,'expiry');
+  await page.locator('.drafts .row button').first().click();
+  await page.locator('#password').fill(pass);
+  await button(page,'Lokalen Stand öffnen').click();
+  await synced(page);
+  await expect(page.getByLabel('Tagesrückblick')).toHaveValue('Entwurf nach Ablauf');
 });

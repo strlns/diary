@@ -6,16 +6,60 @@ Privates Tagebuch und verknüpfte Markdown-Notizen. PHP verwaltet Konten,
 Sitzungen und pro Konto einen verschlüsselten Tresor. Preact und sql.js
 öffnen die zweite SQLite-Datenbank im Arbeitsspeicher des Browsers.
 
+## Lizenz
+
+Copyright © 2026 diary contributors. Der eigene Anwendungscode steht unter der
+[GNU Affero General Public License, Version 3](LICENSE) (`AGPL-3.0-only`).
+Du darfst ihn unter den Lizenzbedingungen verwenden, ändern und weitergeben.
+Die Software wird im gesetzlich zulässigen Umfang ohne Gewähr bereitgestellt.
+Für Bibliotheken, Schrift und Unicode-Daten gelten die jeweiligen
+[Drittanbieterlizenzen](THIRD_PARTY_NOTICES.md).
+
+Wer eine geänderte Version als Webdienst betreibt, muss den Nutzern gemäß
+Abschnitt 13 den zugehörigen Quellcode kostenlos zum Download anbieten.
+Dafür gibt es auf dem Anmeldebildschirm und unter „Sicherung“ den Link
+„Quellcode (ZIP)“. Der Build erstellt das Archiv lokal mit Info-ZIP
+(`zip`). Es enthält die in `bin/source-files.txt` genannten Dateien und eine
+Bauanleitung. Bei Änderungen neue Quelldateien in die Liste aufnehmen.
+Private Einstellungen gehören ausschließlich in lokale Konfigurationsdateien.
+
+## Deployment und Verzeichniswahl
+
+Für eine neue Installation `.env.example` nach `.env` kopieren, die eigene
+`DEPLOYMENT_URL` eintragen und die [Installationsanleitung](DEPLOYMENT.md)
+lesen. Die lokale `.env` bleibt aus Git und dem Upload ausgeschlossen.
+Umgebungsvariablen haben Vorrang. Mit `composer deploy -- --dry-run` lassen
+sich Ziel und Paket ohne Serververbindung prüfen.
+
+Der öffentliche Einstieg liegt immer in `httpdocs/diary/`. Der private
+App-Ordner `diary-app-data/` enthält PHP-Code, Composer-Abhängigkeiten und
+unter `var/` die Datenbank, Sitzungen und verschlüsselten Bilder.
+
+| `DEPLOYMENT_LAYOUT` | Privater App-Ordner | Anforderungen an Web-PHP |
+| --- | --- | --- |
+| `outside` (Standard) | Neben `httpdocs/`, außerhalb des Webroots | Bei aktivem `open_basedir` beide Verzeichnisse freigeben. |
+| `protected` | `httpdocs/diary-app-data/` | Eine Beschränkung auf den Document Root genügt. Apache muss die beiden Zugriffssperren durchsetzen. |
+
+Warum überhaupt die zweite Variante? Manche Shared-Hosting-Tarife erlauben
+für PHP nur den Document Root oder den gesamten Webspace. Wenn sich mehrere
+Domains einen Webspace teilen, würde die zweite Freigabe den Zugriff weit
+über die App hinaus erweitern. Mit `protected` kann PHP auf die eigene
+Domain beschränkt bleiben. Die Vertraulichkeit der privaten Dateien hängt
+dann zusätzlich von Apache ab. Auch statische Dateien müssen durch Apache
+laufen. Wo möglich, den privaten Ordner außerhalb des Webroots belassen.
+
+Beide Varianten brauchen Leserechte auf den Code und Schreibrechte in
+`var/`. Bestehende Installationen unter `httpdocs/diary-app-data/` benötigen
+`DEPLOYMENT_LAYOUT=protected`. Ein Wechsel verschiebt keine Daten.
+
 ## Lokal starten
 
 Die gebauten Dateien liegen in `public/assets/`. Benötigt werden PHP ab 8.2
 mit PDO SQLite und Sessions sowie ein aktueller Browser mit Web Crypto,
 WebAssembly und möglichst IndexedDB. Die Pfade sind für macOS und Linux
-ausgelegt. Auf diesem Mac liegt PHP unter `/opt/homebrew/opt/php/bin/`.
+ausgelegt. Im Projektordner ausführen.
 
 ```sh
-cd ./diary
-export PATH="/opt/homebrew/opt/php/bin:$PATH"
 chmod 700 var
 npm ci
 composer build
@@ -150,15 +194,46 @@ verkleinert es auf höchstens 2048 Pixel Kantenlänge. Die Originaldatei selbst
 wird nicht gesichert. In `![Bild](diary-image:UUID)` lässt sich „Bild“ durch
 eine Beschreibung ersetzen. Der Markdown-Export enthält nur den Verweis.
 
-Die Vorschau lädt ausschließlich eigene, verschlüsselte Anhänge. Bilddateien
-werden vor der zugehörigen Notiz hochgeladen. Die App behält unbestätigte
-Bilder verschlüsselt in der lokalen Sicherung. Bereits synchronisierte Bilder
-brauchen für Vorschau und vollständiges Backup eine Serververbindung.
-Fehlt eine Datei, bricht der Export ab. Pro Konto gelten 128 MiB und 1024
-Dateien, pro verschlüsseltem Bild 4 MiB. Das Entfernen eines Verweises oder
-einer Notiz löscht keine Bilddatei. Auch ungenutzte Bilder im Bildverzeichnis
-des Tresors bleiben im Backup und belegen Platz. Bei einer abgebrochenen
-Wiederherstellung können bereits übertragene Dateien auf dem Server bleiben.
+Mit `![Bild](diary-image:UUID){width=320}` bestimmst du die Anzeigebreite.
+Auch `{height=180}` und `{width=320 height=180}` sind möglich. Beide Maße
+zusammen geben den Rahmen vor. Das Seitenverhältnis bleibt erhalten, die
+verfügbare Breite begrenzt die Anzeige. Erlaubt sind ganze Pixelwerte von
+1 bis 4096. Diese Erweiterung ändert weder Bilddatei noch Anhangs-ID.
+Die Schreibhilfe am Fragezeichen enthält eine Kurzreferenz und einen Link
+zur ausführlichen Anleitung im neuen Tab.
+
+Beim Entsperren werden keine Bildanhänge abgerufen. Vorschau und Backup
+laden die benötigten Bilder bei Bedarf. Neu eingefügte Bilder sind bereits
+vor dem Upload lokal sichtbar und werden mit dem Entwurf verschlüsselt
+gesichert. Für ältere Bilder braucht die Vorschau eine Verbindung. Fehlt
+ein Bild, erscheint ein Platzhalter. Ein unvollständiges Backup lädt die App
+nicht herunter. Das gilt auch für die Sicherung vor einem Restore.
+Pro Konto gelten 128 MiB und 1024 Dateien, pro verschlüsseltem Bild 4 MiB.
+
+### Bilder entfernen
+
+Solange der Editor geöffnet ist, lässt sich ein gelöschter Bildverweis mit
+Undo wiederherstellen. Der nächste reguläre Start aus dem synchronisierten
+Tresor prüft die Bild-IDs in allen Notizen und weiteren Textfeldern. Auch
+eine kopierte ID genügt, damit das Bild erhalten bleibt. Beim Öffnen eines
+lokalen Entwurfs und beim Import findet diese Prüfung nicht statt.
+Bei längeren Prüfungen zeigt eine einklappbare Meldung den Fortschritt.
+„Abbrechen“ oder eine Änderung am Tresor beendet die laufende Prüfung ohne
+Teilergebnis. Beim nächsten regulären Entsperren beginnt sie von vorn.
+
+Nicht mehr verwendete Bilder entfernt die App aus dem Bildkatalog. **Danach
+sind sie auch in neuen .diary-Backups nicht mehr enthalten.** Bei Bedarf vor
+dem Sperren ein Backup exportieren. Die 30 Tage auf dem Server sind eine
+Sicherheitsfrist für verschlüsselte Dateien, kein Papierkorb mit Schlüsseln.
+Erst der bestätigte Katalogwechsel startet die Frist für entfernte Bilder.
+Bei Uploads ohne nachfolgende Bestätigung zählt der Uploadzeitpunkt.
+Ein Restore stellt die Bilder vor der neuen Tresorversion bereit.
+
+Nach erfolgreichem Speichern räumt PHP bis zu fünf fällige Dateien dieses
+Kontos auf. Ein optionaler CLI-Lauf prüft alle fälligen Bilder. Für ältere
+Offline-Entwürfe können Bilder fehlen, wenn sie auf einem anderen Gerät
+entfernt wurden und die Frist abgelaufen ist.
+Siehe [Betrieb und Umstellung](DEPLOYMENT.md#bildbereinigung).
 
 ## Speichern und Wiederherstellen
 
@@ -185,7 +260,9 @@ Gelöschte Daten geben Platz innerhalb von SQLite frei. Die Datei selbst kann gr
 Nach Neuladen und Anmeldung ist eine lokale Sicherung am Zeitstempel wählbar.
 Dazu denselben Browser, dasselbe Profil, dieselbe Origin (inklusive Port) und
 dasselbe Konto verwenden. Ein Serverkontakt ist zum Anmelden und Öffnen nötig.
-Bei verlorenem Login erst wieder anmelden. Ein anderer Tab kann noch aktiv sein.
+Erkennt die App beim nächsten Serverkontakt eine abgelaufene Sitzung,
+kehrt sie zur Anmeldung zurück. Bei offenem Tresor sichert sie zuerst
+ausstehende Änderungen. Schlägt das fehl, den Tab geöffnet lassen. Ein anderer Tab kann noch aktiv sein.
 
 Bei einem Versionskonflikt zuerst das lokale Backup herunterladen, dann
 „Serverstand laden“ wählen, bestätigen und den Serverstand entsperren. Es gibt
@@ -224,6 +301,12 @@ alle Einträge, Felder und Notizen.
   `X-Vault-Revision`. `PUT` ersetzt den Stand, `PATCH` aktualisiert verschlüsselte
   Seiten. Beide erfordern `If-Match` mit der numerischen Revision (anfangs 0).
   Prüfung und Speicherung laufen unter `BEGIN IMMEDIATE`. Bei Abweichung HTTP 409.
+  Der Header `X-Diary-Images` enthält `unchanged` oder die SHA-256-Prüfsumme
+  der zuvor mit `POST /api/image-changes` übermittelten Änderungen. Jeder
+  Eintrag enthält `add` oder `remove`, UUID und SHA-256 des verschlüsselten
+  Bilds. Die Sitzung hält höchstens einen vorbereiteten Änderungssatz.
+  Die Datenbank speichert nur Löschkandidaten. Der Server sieht die
+  Änderungen, kann die Verweise im verschlüsselten Inhalt aber nicht prüfen.
 - `GET /api/profile` und `PUT /api/profile` arbeiten nur für das angemeldete
   Konto mit CSRF-Token. Eine veraltete Profilrevision ergibt HTTP 409.
 - Bei einer vorgelagerten HTTP-413-Antwort versucht der Browser mit einem
@@ -291,10 +374,10 @@ npm-Archive samt transitiven Paketen liegen in `vendor/`. Das Lockfile verweist
 auf die Dateien und enthält die Integritätswerte. Bei Updates diese Verweise,
 die Archive und THIRD_PARTY_NOTICES.md gemeinsam aktualisieren.
 
-Lokal Composer, PHP ab 8.2 und Node ab 22.12 verwenden. Für die Tests empfehlen sich Node 24 und Chrome.
+Lokal Composer, Info-ZIP, PHP ab 8.2 und Node ab 22.12 verwenden. Für die Tests empfehlen sich Node 24 und Chrome.
 Mit nvm im Projektordner `nvm use` ausführen, falls die Shell die Version
 aus `.nvmrc` beim Verzeichniswechsel nicht automatisch aktiviert.
-`npm ci`, dann `composer build` für PHP-Autoloading, Typprüfung und Produktionsbuild. `composer deploy` verwendet denselben Build für das Apache-Deployment.
+Nach `npm ci` erzeugt `composer build` über `bin/build.mjs` den Produktionsbuild inklusive PHP-Autoloading und Typprüfung. Für das Deployment genügt `composer deploy`. Composer startet lokal `bin/deploy.mjs`, das den Build selbst ausführt. [Ablauf und lokale Vorschau](DEPLOYMENT.md#was-beim-deployment-passiert)
 `npm run dev` baut bei Änderungen neu. Parallel `npm run serve` starten und die
 PHP-Seite neu laden. `npm test` und `npm run bench` verwenden den zuletzt
 gebauten Stand. Details und Messwerte in [VALIDATION.md](VALIDATION.md).

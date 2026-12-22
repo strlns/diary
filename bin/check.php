@@ -3,7 +3,6 @@
 declare(strict_types=1);
 if (PHP_SAPI !== 'cli') exit(1);
 $home = dirname(__DIR__);
-$web = is_dir($home . '/public') ? $home . '/public' : dirname($home) . '/diary';
 $ok = true;
 function checkItem(string $label, bool $pass): void
 {
@@ -17,12 +16,12 @@ foreach (['pdo_sqlite','session'] as $extension) checkItem($extension, extension
 foreach (['bootstrap','Api','Storage','Vault','Release'] as $src) {
     checkItem("src/$src.php lesbar", is_readable("$home/src/$src.php"));
 }
-checkItem('Öffentlicher Einstieg lesbar', is_readable("$web/index.php"));
 checkItem('Composer-Autoloader lesbar', is_readable("$home/php-vendor/autoload.php"));
 echo 'open_basedir (CLI): ', ini_get('open_basedir') ?: 'nicht eingeschränkt', PHP_EOL;
 if ($ok) {
     try {
         require $home . '/src/bootstrap.php';
+        checkItem('Öffentlicher Einstieg lesbar', is_readable(diary_entry_root($home) . '/index.php'));
         diary_webroot();
         checkItem('PHP-Code und Verzeichnisschutz geladen', true);
         $var = diary_storage();

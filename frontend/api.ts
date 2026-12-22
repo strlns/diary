@@ -13,6 +13,14 @@ export class HttpError extends Error {
   }
 }
 
+// Only failures from our authenticated JSON API invalidate the matching login.
+const sessions = new EventTarget();
+export function onExpired(csrf:string, expire:()=>void) {
+  const listener = (event:Event) => { if ((event as CustomEvent).detail===csrf) expire(); };
+  sessions.addEventListener('expired',listener);
+  return ()=>sessions.removeEventListener('expired',listener);
+}
+
 async function request(path: string, csrf?: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
   if (csrf) headers.set('X-CSRF-Token', csrf);
@@ -33,6 +41,9 @@ async function request(path: string, csrf?: string, init: RequestInit = {}) {
   }
   if (!response.ok) {
     const data = await response.json().catch(() => null);
+    if (csrf && path!=='login' && typeof data?.error==='string' && [401,403].includes(response.status)) {
+      sessions.dispatchEvent(new CustomEvent('expired',{detail:csrf}));
+    }
     throw new HttpError(response.status, typeof data?.error === 'string' ? data.error : 'Serverfehler (' + response.status + ')');
   }
   return response;
@@ -58,11 +69,15 @@ export async function download(csrf: string, metadataOnly = false): Promise<Snap
   }
   return { revision: Number(rev), bytes: new Uint8Array(await response.arrayBuffer()) };
 }
-export async function upload(csrf: string, { revision, bytes }: Snapshot, base?: Bytes) {
+export async function stageImages(csrf:string, refs:string) {
+  const result = await request('image-changes',csrf,{method:'POST',body:refs,headers:{'Content-Type':'application/json'}});
+  return (await result.json()).digest;
+}
+export async function upload(csrf: string, { revision, bytes }: Snapshot, base: Bytes | undefined, changes: string) {
   const delta = patch(base, bytes);
   const response = await request('vault', csrf, {
     method: delta ? 'PATCH' : 'PUT', body: delta ?? bytes,
-    headers: { 'If-Match': String(revision), 'Content-Type': 'application/octet-stream' }
+    headers: { 'If-Match': String(revision), 'X-Diary-Images': changes, 'Content-Type': 'application/octet-stream' }
   });
   const result = await response.json();
   if (result.revision !== revision + 1) throw Error('Upload nicht bestätigt.');
@@ -72,7 +87,7 @@ export async function upload(csrf: string, { revision, bytes }: Snapshot, base?:
 export async function attachment(csrf: string, id: string, body?: Bytes) {
   if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id)) throw Error('Ungültige Bild-ID.');
   const response = await request('attachments/'+id, csrf, body ? {
-    method:'PUT', body, headers:{'Content-Type':'application/octet-stream'}
+    method:'PUT', body, headers:{'Content-Type':'application/octet-stream','X-Diary-Images':'v2'}
   } : {});
   if (body && response.status !== 204) throw Error('Bild-Upload nicht bestätigt.');
   if (Number(response.headers.get('Content-Length')) > 4194304) throw Error('Bild zu groß.');

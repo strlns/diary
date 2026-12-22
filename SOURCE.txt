@@ -1,0 +1,29 @@
+diary – Quellcode
+Copyright © 2026 diary contributors
+
+Der eigene Anwendungscode steht unter der GNU Affero General Public License
+Version 3, ausschließlich dieser Version (AGPL-3.0-only). Die Software wird
+ohne Gewährleistung bereitgestellt, soweit gesetzlich zulässig. Die Bedingungen
+für Nutzung, Änderung und Weitergabe stehen in LICENSE. Für die enthaltenen
+Drittkomponenten gelten die Hinweise in THIRD_PARTY_NOTICES.md.
+
+Lokaler Build unter Linux oder macOS mit Node 24, npm, Composer, Info-ZIP
+(zip), PHP ab 8.2 mit PDO SQLite und Sessions, jeweils im PATH.
+
+    npm ci
+    composer build
+    php bin/user.php add deinname
+    npm run serve
+
+Im Browser http://127.0.0.1:8080/ öffnen. Die Paketmanager benötigen Zugriff
+auf ihre Paketquellen oder einen lokalen Paketcache.
+
+Der Build erzeugt dist/web-toplevel/ für Apache mit httpdocs/ als Document
+Root und diary-app-data/ daneben. Für die Variante mit Apache-Sperren in
+httpdocs/diary-app-data/ stattdessen DEPLOYMENT_LAYOUT=protected setzen.
+Der Build passt dafür die Pfadtiefe in public/index.php an. Der private
+Ordner muss für PHP erreichbar sein. Bei protected müssen auch statische
+Dateien die mitgelieferten Apache-Sperren durchlaufen.
+
+Neue Quelldateien in bin/source-files.txt aufnehmen. Der Build macht den
+Inhalt dieser Liste zum Download verfügbar. Keine Zugangsdaten eintragen.

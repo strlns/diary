@@ -2,10 +2,10 @@ import { useRef } from 'preact/hooks';
 import { CalendarDays, CircleHelp, ImagePlus, Link2, ListChecks, Table2, X } from 'lucide-preact';
 import type { ComponentChildren } from 'preact';
 
-function Topic({title,icon:Icon,children}: {
-  title: string; icon: typeof CalendarDays; children: ComponentChildren
+function Topic({title,icon:Icon,children,expanded}: {
+  expanded:boolean; title: string; icon: typeof CalendarDays; children: ComponentChildren
 }) {
-  return <details>
+  return <details open={expanded}>
     <summary><Icon/>{title}</summary>
     <div>{children}</div>
   </details>;
@@ -22,7 +22,60 @@ export function EditorHelp() {
         <div class="row"><h2 id="editor-help-title" class="grow">Schreibhilfe</h2>
           <button type="button" class="icon" aria-label="Hilfe schließen" onClick={()=>dialog.current?.close()}><X/></button>
         </div>
-        <Topic icon={CalendarDays} title="Datum und Wochentage">
+        <a class="help-more" href="./#schreibhilfe" target="_blank" rel="noopener noreferrer">Ausführliche Anleitung ↗ <small>Neuer Tab</small></a>
+        <QuickGuide/>
+        <EditorTopics/>
+      </div>
+    </dialog>
+  </>;
+}
+
+const formats = [
+  ['# bis ######','Überschriften'],
+  ['**B**  *I*  ~~S~~','Fett, kursiv, gestrichen'],
+  ['`x`  oder  ```','Code oder Codeblock'],
+  ['- A · 1. A','Listen'],
+  ['- [ ] · - [x]','Aufgaben'],
+  ['> A · ---','Zitat oder Trennlinie'],
+  ['| A | B |','Tabelle'],
+  ['[A](URL) · [[','Weblink oder Notiz'],
+  ['![Bild](…)','Bild per Symbol'],
+  ['{width=320}','Breite nach )'],
+  ['{height=180}','Höhe nach )'],
+  ['Leerzeile  ·  2 Leerzeichen','Absatz oder Umbruch']
+];
+
+function QuickGuide() {
+  return <dl class="format-guide">{formats.map(([code,label])=><div>
+    <dt><code>{code}</code></dt><dd>{label}</dd>
+  </div>)}</dl>;
+}
+
+export function HelpPage() {
+  return <main class="editor-help help-page">
+    <h1>Schreibhilfe</h1>
+    <p>Schreibe in Markdown. In der Vorschau siehst du die Formatierung. Mit Strg/⌘ + Z kannst du auch nach einem Wechsel zur Vorschau Änderungen zurücknehmen.</p>
+    <QuickGuide/>
+    <h2>Absätze und Text</h2>
+    <p>Lass zwischen Absätzen eine Zeile frei. Zwei Leerzeichen oder ein Backslash vor dem Zeilenende erzwingen einen Umbruch. Ein Backslash vor einem Satzzeichen wie <code>\*</code> zeigt das Zeichen wörtlich.</p>
+    <p>Beginne eine Überschrift mit einem bis sechs Rauten und einem Leerzeichen. <code>_kursiv_</code> und <code>__fett__</code> funktionieren ebenfalls. Kombiniere beides mit <code>***wichtig***</code>.</p>
+    <p>Setze <code>&gt; </code> vor eine Zitatzeile. Eine Zeile mit <code>---</code> nach einer Leerzeile ergibt eine Trennlinie. Setze Code zwischen einzelne Backticks oder einen ganzen Block zwischen zwei Zeilen mit je drei Backticks. HTML wird als Text angezeigt.</p>
+    <h2>Listen und Tabellen</h2>
+    <p>Als Aufzählungszeichen funktionieren auch <code>*</code> und <code>+</code>. Rücke Unterpunkte mit Tab ein. Die zweite Tabellenzeile trennt die Überschrift vom Inhalt. Doppelpunkte bestimmen die Ausrichtung links, mittig oder rechts. Schreibe <code>\|</code> für einen senkrechten Strich in einer Zelle.</p>
+    <pre>{'| Tag | Plan | Dauer |\n| :--- | :---: | ---: |\n| Mo | Lesen | 30 min |'}</pre>
+    <h2>Links und Bilder</h2>
+    <p>Schreibe <code>[Beispiel](https://example.org)</code> für einen Weblink. Webadressen mit HTTP oder HTTPS sind anklickbar. Mit <code>[[</code> wählst du eine Notiz. Ihre ID bleibt beim Umbenennen gültig. Externe Bilder werden nicht geladen.</p>
+    <p>Wähle ein Bild über das Bildsymbol. Lass die erzeugte ID stehen und ergänze die Größe direkt hinter der runden Klammer. Die Werte sind Pixel von 1 bis 4096. Die Angaben ändern nur die Vorschau. Auf schmalen Bildschirmen passt sich die Breite an.</p>
+    <pre>{'![See](diary-image:…){width=320}\n![Wald](diary-image:…){height=180}\n![Fluss](diary-image:…){width=320 height=180}'}</pre>
+    <p>Bei zwei Angaben passt das Bild in den angegebenen Rahmen. Es bleibt vollständig sichtbar und behält sein Seitenverhältnis. Andere Markdown-Programme können die Größenangabe als Text anzeigen.</p>
+    <h2>Werkzeuge und Tastenkürzel</h2>
+    <EditorTopics expanded/>
+  </main>;
+}
+
+function EditorTopics({expanded=false}:{expanded?:boolean}) {
+  return <>
+        <Topic expanded={expanded} icon={CalendarDays} title="Datum und Wochentage">
           <p>Tippe <code>Montag</code>, <code>Mo,</code> oder <code>Montag, 21.</code> und wähle den Vorschlag oder drücke <kbd>Strg/⌘ + Enter</kbd>.
             Schreib weiter oder drücke Esc, um ihn zu ignorieren.</p>
           <p>In Listen und Tabellenspalten zählt der nächste passende Wochentag nach dem vorherigen Datum. Nach dem 20. genügt auch <code>21.</code></p>
@@ -36,32 +89,31 @@ export function EditorHelp() {
             <dt>@24.12.</dt><dd>Im laufenden Jahr. Für ein anderes Jahr etwa @24.12.2028 eingeben.</dd>
           </dl>
         </Topic>
-        <Topic icon={CalendarDays} title="Wochenpläne kopieren">
+        <Topic expanded={expanded} icon={CalendarDays} title="Wochenpläne kopieren">
           <p>Markiere Zeilen mit mindestens zwei aufsteigenden Datumsangaben und wähle „Zeitraum kopieren“. Die Kopie steht unter dem Original. Nach dem Einfügen aus der Zwischenablage gibt es „Eingefügte Daten anpassen“.</p>
           <p>„Gleiche Wochentage“ wiederholt Mo/Mi/Fr nächste Woche. „Täglich fortsetzen“ macht daraus Sa/So/Mo. Ein eigenes Startdatum erhält die Abstände.</p>
           <p>Setze das Datum an den Zeilenanfang, nach das Listenzeichen oder in dieselbe Tabellenspalte. Beispiele sind <code>MO 21.12.</code>, <code>Dienstag, 22.12.2026</code> und <code>2026-12-23</code>. Prüfe bei fehlender Jahreszahl das vorgeschlagene Jahr.</p>
         </Topic>
-        <Topic icon={Table2} title="Tabellen und Zeiträume">
+        <Topic expanded={expanded} icon={Table2} title="Tabellen und Zeiträume">
           <p>Öffne das Kalendersymbol und wähle „Zeitraum“. Die neue Tabelle enthält für jeden Tag eine Zeile, einschließlich Anfang und Ende. Maximal 366 Tage.</p>
           <p>Setze den Cursor in eine leere Zelle und wähle „Spalte füllen“, um eine bestehende Tabelle zu ergänzen. Belegte Zellen bleiben erhalten. Fehlende Zeilen werden angehängt.</p>
           <p>In Tabellen mit führenden <code>|</code> wechselst du mit Tab zur nächsten und mit Umschalt + Tab zur vorherigen Zelle.</p>
         </Topic>
-        <Topic icon={ListChecks} title="Listen und Einrückung">
+        <Topic expanded={expanded} icon={ListChecks} title="Listen und Einrückung">
           <p>Beginne mit <code>- </code>, <code>1. </code> oder <code>- [ ] </code> und einem Leerzeichen. Enter führt die Liste fort. Auf einem leeren Punkt geht es eine Ebene zurück.</p>
           <p>Tab rückt ein, Umschalt + Tab rückt aus. Nach Mo, Mi und Fr schlägt die Liste wieder Mo vor. Tab übernimmt einen offenen Vorschlag. Nutze dann „Einrücken“ für eine Unterliste.</p>
           <p>Esc und danach Tab verlässt den Editor.</p>
         </Topic>
-        <Topic icon={Link2} title="Notizlinks und Markdown">
+        <Topic expanded={expanded} icon={Link2} title="Notizlinks und Markdown">
           <p>Markiere mindestens drei Zeilen und wähle „In neue Notiz“. Mit „Link zur neuen Notiz hinterlassen“ ersetzt du die Auswahl durch einen Link. Erst beim Speichern wird der Text verschoben. Abbrechen erhält Text und Markierung.</p>
           <p>Tippe <code>[[</code> und einen Titel. Wähle eine Notiz oder lege eine an. Zum Aktualisieren eines Linktexts öffne das Linksymbol mit dem Cursor im Link.</p>
           <p><code>## Titel</code> erzeugt eine Überschrift. <code>**fett**</code> und <code>*kursiv*</code> funktionieren auch mit Strg/⌘ + B und Strg/⌘ + I.</p>
           <p>Strg/⌘ + Z macht Änderungen auch nach einem Wechsel zur Vorschau rückgängig.</p>
         </Topic>
-        <Topic icon={ImagePlus} title="Bilder und Export">
+        <Topic expanded={expanded} icon={ImagePlus} title="Bilder und Export">
           <p>Wähle ein JPEG oder PNG über das Bildsymbol oder ziehe es in den Editor. Ersetze „Bild“ in den eckigen Klammern durch deine Beschreibung.</p>
+          <p>Ergänze direkt hinter <code>)</code> zum Beispiel <code>{'{width=320}'}</code>, <code>{'{height=180}'}</code> oder <code>{'{width=320 height=180}'}</code>. Das Bild behält seine Proportionen.</p>
           <p>Ein Markdown-Export enthält Klartext und Bildverweise. Für Bilder und Notizen zusammen verwende das verschlüsselte Backup unter „Sicherung“.</p>
         </Topic>
-      </div>
-    </dialog>
   </>;
 }

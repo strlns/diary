@@ -1,5 +1,6 @@
+import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { withSession } from '../bin/ssh-session.mjs';
@@ -43,6 +44,42 @@ if (args.includes('check') && args.includes('broken')) process.exit(1);
   assert.throws(() => withSession('broken', () => assert.fail('Unexpected upload')), /nicht geteilt/);
   assert.ok(calls().at(-1).includes('exit'));
   console.log('SSH session setup, isolation and cleanup OK');
+
+  // A working control socket does not guarantee that the server runs commands.
+  writeFileSync(join(tmp,'ssh'),`#!/bin/sh
+for last do :; done
+case "$last" in
+  test-host) exit 0 ;;
+  'sh -s')
+    case "$SCENARIO" in
+      silent) exit 1 ;;
+      dropped) exit 0 ;;
+      normal) exec sh -s ;;
+    esac ;;
+  'echo diary-ssh-ok')
+    test "$SCENARIO" = dropped || exit 1
+    echo diary-ssh-ok ;;
+  *) exit 99 ;;
+esac
+`);
+  const target = mkdtempSync('/tmp/diary-target-');
+  try {
+    function check(scenario,expected,status=1) {
+      const result = spawnSync(process.execPath,['bin/deploy.mjs','--check-target'],{
+        encoding:'utf8',env:{...process.env,SCENARIO:scenario,DEPLOYMENT_SSH_HOST:'test-host',
+          DEPLOYMENT_URL:'https://diary.example.org',DEPLOYMENT_PATH:target,DEPLOYMENT_LAYOUT:'protected'}
+      });
+      assert.equal(result.status,status,result.stderr);
+      assert.match(result.stdout+result.stderr,expected);
+    }
+    check('silent',/Auch ein einfacher SSH-Befehl scheitert/);
+    check('dropped',/Ein einfacher SSH-Befehl funktioniert/);
+    check('normal',/httpdocs fehlt/);
+    mkdirSync(join(target,'httpdocs'));
+    check('normal',/Zielprüfung bestanden/,0);
+    assert.deepEqual(readdirSync(join(target,'httpdocs')),[]);
+    console.log('Read-only target check and missing SSH confirmations OK');
+  } finally { rmSync(target,{recursive:true,force:true}); }
 } finally {
   process.env.PATH = path;
   rmSync(tmp,{recursive:true,force:true});

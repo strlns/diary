@@ -1,6 +1,6 @@
 import { bundle } from './backup';
-import { publish } from './images';
-import { download, upload, HttpError } from './api';
+import { imageChanges, publicRefs, publish, type ImageRef } from './images';
+import { download, upload, stageImages, HttpError } from './api';
 import { forget, keep, type Draft } from './cache';
 import { sealPages, type PageState } from './pages';
 import { seal, type Secret, type Bytes } from './crypto';
@@ -36,9 +36,10 @@ export class Sync {
   private recovered?: Draft;
   private previous?: PageState;
   private server?: Bytes;
+  private baseImages: ImageRef[];
   notify = () => {};
 
-  constructor(book: Book, secret: Secret, owner: string, csrf: string, revision: number, recovered?: Draft, initial?: PageState) {
+  constructor(book: Book, secret: Secret, owner: string, csrf: string, revision: number, recovered?: Draft, initial?: PageState, previousImages?: ImageRef[]) {
     this.book = book;
     this.secret = secret;
     this.owner = owner;
@@ -46,6 +47,12 @@ export class Sync {
     this.revision = revision;
     this.recovered = recovered;
     if (recovered) book.pending = [...(recovered.pending ?? [])];
+    // A restore reactivates every imported file, including IDs shared with the old vault.
+    const current = publicRefs(book.images());
+    const imported = new Set(current.map(i=>i.id));
+    this.baseImages = previousImages ? previousImages.filter(i=>!imported.has(i.id))
+      : recovered ? recovered.baseImages ?? current.filter(i=>!book.pending.some(p=>p.id===i.id))
+      : initial ? current : [];
     this.previous = initial;
     this.server = initial?.bytes;
   }
@@ -81,10 +88,10 @@ export class Sync {
     return this.checkpoint();
   };
 
-  async backup() {
+  async backup(progress?:(done:number,total:number)=>void) {
     const images = this.book.images();
-    const pending = [...this.book.pending];
-    return bundle(this.csrf,await seal(this.secret,this.book.snapshot()),images,pending);
+    const pending = [...this.book.copies];
+    return bundle(this.csrf,await seal(this.secret,this.book.snapshot()),images,pending,progress);
   }
 
   private checkpoint = () => {
@@ -109,8 +116,12 @@ export class Sync {
   private async capture() {
     do {
       const generation = this.generation;
-      const images = this.book.images().map(({id,size,digest}) => ({id,size,digest}));
+      const images = publicRefs(this.book.images());
       const pending = [...this.book.pending];
+      // Keep local bytes for unconfirmed additions only. A large restore should
+      // not be copied back into IndexedDB with every later text edit.
+      const confirmed = new Set(this.baseImages.map(i=>i.id));
+      const copies = this.book.copies.filter(i=>!confirmed.has(i.id));
       const plain = this.book.snapshot();
       // Keep support for legacy backups within a few pages of the 32 MiB limit.
       const bytes = plain.length / 4096 > 8136
@@ -118,7 +129,7 @@ export class Sync {
         : await sealPages(this.secret,plain,this.previous);
       this.previous = { bytes,plain };
       const draft = { id: this.id, owner: this.owner, time: Date.now(), token: crypto.randomUUID(),
-        revision: this.revision, bytes, images, pending };
+        revision: this.revision, bytes, images, baseImages:this.baseImages, pending, copies };
       try {
         await keep(draft);
         this.cached = generation;
@@ -157,8 +168,13 @@ export class Sync {
     // generation. Keep its durable copy for recovery, skip confirmed uploads.
     const pending = (draft.pending ?? []).filter(image => this.book.pending.includes(image));
     if (pending.length) await publish(this.csrf,this.book.images(),pending);
+    const images = draft.images ?? [];
+    const changes = await imageChanges(this.baseImages,images);
+    if (changes && await stageImages(this.csrf,changes.body)!==changes.hash) {
+      throw Error('Bildänderungen nicht bestätigt.');
+    }
     try {
-      this.revision = await upload(this.csrf, { bytes: draft.bytes, revision: this.revision }, this.server);
+      this.revision = await upload(this.csrf, { bytes: draft.bytes, revision: this.revision }, this.server, changes?.hash ?? 'unchanged');
     } catch (e) {
       // A lost response can mean a committed upload. Only acknowledge identical bytes.
       if (e instanceof HttpError && e.status === 409) {
@@ -167,6 +183,7 @@ export class Sync {
         this.revision = server.revision;
       } else throw e;
     }
+    this.baseImages = images;
     this.server = draft.bytes;
     this.confirmed = generation;
     this.book.pending = this.book.pending.filter(image => !pending.includes(image));

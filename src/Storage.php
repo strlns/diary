@@ -20,6 +20,10 @@ final class Storage
         ); CREATE TABLE IF NOT EXISTS vaults (
             user_id INTEGER PRIMARY KEY REFERENCES users(id), revision INTEGER NOT NULL,
             data BLOB NOT NULL, updated_at TEXT NOT NULL
+        ); CREATE TABLE IF NOT EXISTS image_candidates (
+            user_id INTEGER NOT NULL REFERENCES users(id), image_id TEXT NOT NULL,
+            digest TEXT NOT NULL, unused_since INTEGER NOT NULL, revision INTEGER NOT NULL,
+            PRIMARY KEY(user_id,image_id)
         ); CREATE TABLE IF NOT EXISTS profiles (
             user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
             revision INTEGER NOT NULL, settings TEXT NOT NULL

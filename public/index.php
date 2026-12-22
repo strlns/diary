@@ -2,7 +2,9 @@
 declare(strict_types=1);
 ini_set('display_errors', '0');
 $shared = basename(__DIR__) === 'diary' && basename(dirname(__DIR__)) === 'httpdocs';
-$private = $shared ? dirname(__DIR__) . '/diary-app-data' : dirname(__DIR__);
+// The build fixes this path. Never fall back to another installation.
+const DIARY_PRIVATE_DEPTH = 2;
+$private = $shared ? dirname(__DIR__, DIARY_PRIVATE_DEPTH) . '/diary-app-data' : dirname(__DIR__);
 $prefix = $shared ? '/diary' : '';
 
 // Available even if loading the private PHP files fails. Only log fixed messages.
@@ -104,6 +106,24 @@ try {
         if (!session_start()) throw new RuntimeException();
         $_SESSION['csrf'] ??= bin2hex(random_bytes(32));
         (new Diary\Api(new Diary\Storage()))->handle($path, $_SERVER['REQUEST_METHOD']);
+    }
+    // Public, fixed build artifacts only. Never resolve a request path against the private directory.
+    $documents = [
+        '/license' => 'LICENSE',
+        '/notices' => 'THIRD_PARTY_NOTICES.md',
+        '/source.zip' => $shared ? 'diary-source.zip' : 'dist/diary-source.zip',
+    ];
+    if (isset($documents[$path])) {
+        $file = $private . '/' . $documents[$path];
+        if (!is_file($file) || realpath($file) !== $file) { http_response_code(404); exit; }
+        if ($path === '/source.zip') {
+            header('Content-Type: application/zip');
+            header('Content-Disposition: attachment; filename="diary-source.zip"');
+        } else {
+            header('Content-Type: text/plain; charset=utf-8');
+        }
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'HEAD') readfile($file);
+        exit;
     }
     $templates = $private . '/templates';
     $static = ['/manifest.webmanifest' => 'application/manifest+json', '/boot.js' => 'text/javascript',

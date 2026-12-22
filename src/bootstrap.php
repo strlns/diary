@@ -10,10 +10,19 @@ if (PHP_VERSION_ID < 80200 || PHP_VERSION_ID >= 90000 ||
 }
 require_once dirname(__DIR__) . '/php-vendor/autoload.php';
 
+function diary_entry_root(string $private): string
+{
+    if (is_dir($private . '/public')) return $private . '/public';
+    if (basename($private) !== 'diary-app-data') throw new DiaryStartupError('Unerwarteter App-Ordner.', 104);
+    $parent = dirname($private);
+    return (basename($parent) === 'httpdocs' ? $parent : $parent . '/httpdocs') . '/diary';
+}
+
 function diary_webroot(): string
 {
     $private = dirname(__DIR__);
-    $root = is_dir($private . '/public') ? $private . '/public' : dirname($private);
+    $root = diary_entry_root($private);
+    if ($root !== $private . '/public') $root = dirname($root);
     if (!is_dir($root) || is_link($root) || !realpath($root)) throw new DiaryStartupError('Webroot nicht auflösbar oder symbolischer Link.', 101);
     if ($root === dirname($private)) {
         $deny = $private . '/.htaccess';
@@ -38,7 +47,7 @@ function diary_check_root(string $entry): void
     if ($entry !== $root . ($shared ? '/diary' : '')) {
         throw new DiaryStartupError('Installationspfad stimmt nicht mit dem Webroot überein.', 103);
     }
-    if ($shared && dirname(__DIR__) !== $root . '/diary-app-data') {
+    if ($shared && dirname(__DIR__) !== dirname($entry, DIARY_PRIVATE_DEPTH) . '/diary-app-data') {
         throw new DiaryStartupError('Unerwarteter App-Ordner.', 104);
     }
 }

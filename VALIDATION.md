@@ -1,6 +1,6 @@
 # Prüfstand
 
-Mit Node 24, PHP ab 8.2 mit PDO SQLite, Composer, Python 3 und Chrome im Projektordner ausführen.
+Mit Node 24, PHP ab 8.2 mit PDO SQLite, Composer, Info-ZIP (`zip` und `unzip`), Python 3 und Chrome im Projektordner ausführen.
 
 ```sh
 npm ci
@@ -14,7 +14,9 @@ npm test
 
 Der Deployment-Test arbeitet mit temporären Daten. Er prüft DOCROOT, beide Sperren, Rechte, Protokollierung, Backups, den Composer-Autoloader und den Schutz vor Rückspielen eines Altstands. Der Terminaltest prüft verdeckte Eingabe und Abbruch ohne exec. Playwright nutzt einen lokalen PHP-Server und eigene Konten. Die UI-Tests prüfen die Wiederherstellung beider älteren SQLite-Schemata und den direkten Import bei der Ersteinrichtung. Dabei werden eine beschädigte Datei, ein falsches Passwort, Abbruch, ein konkurrierender Tab sowie erneutes Entsperren geprüft.
 
-Das Apache-Layout wurde lokal mit Apache, TLS, PHP-FPM und auf httpdocs begrenztem open_basedir durchgespielt. SSH und SCP wurden lokal simuliert. Die Testdateien lieferten 403. Nach der Migration funktionierten Login und Synchronisation. Der tatsächliche Hosting-Proxy und physische Mobilgeräte wurden nicht geprüft.
+`node tests/deployment.mjs` baut beide Layouts in temporären Ordnern auf und prüft PHP-Pfadfreigaben, Startfehler, Dateirechte, Datenbankerhalt und Backups. `node tests/ssh-session.mjs` nutzt einen lokalen SSH-Ersatz.
+
+Das Layout `protected` wurde lokal mit Apache, TLS, PHP-FPM und auf httpdocs begrenztem open_basedir durchgespielt. SSH und SCP wurden lokal simuliert. Die Testdateien lieferten 403. Nach der Migration funktionierten Login und Synchronisation. Der tatsächliche Hosting-Proxy und physische Mobilgeräte wurden nicht geprüft.
 
 ## Markdown-Editor
 
@@ -117,3 +119,22 @@ Foto-Upload, automatische und manuelle Farbwahl, Neuladen und Kontowechsel.
 Er prüft die wichtigsten Textkontraste für alle fünf Paletten, blockierte
 Kalendertasten im Dialog, CSRF, veraltete Revisionen und ungültige Bilder.
 Die Desktop- und Mobilansicht werden in Chrome mit Testkonten geprüft.
+
+## Bildbereinigung
+
+`node --test tests/image-cleanup.test.mjs` arbeitet mit temporärem
+DIARY_DATA_DIR. Es prüft Frist und erneuten Upload, Entfernung älterer Bilder,
+Probelauf, Kontogrenzen, falsche Argumente, unbekannte Dateien, Hardlinks,
+Symlinks, geänderte Bytes, Versionsabweichungen, Backup-Sperre und das
+Fünferlimit. Die Testdaten altern nur in der isolierten Testdatenbank.
+
+Der Browserfall „image retention respects Undo“ löscht einen Bildverweis,
+synchronisiert, nimmt die Änderung zurück und entfernt den Verweis erneut.
+Bei langsamer Prüfung testet er Einklappen und Abbruch auf Mobilgröße.
+Ein paralleler Browser öffnet den Tresor ohne Bildabrufe und erhält einen
+lokalen Entwurf. Nach dem Entfernen prüft der Test den Exportfehler bei
+fehlender Datei, den Revisionskonflikt und die Vorschau mit und ohne Bild.
+
+„session expiry“ entfernt die Cookies beim Ändern des Willkommensbilds
+und beim Schreiben. Er prüft die Rückkehr zur Anmeldung und das Öffnen
+des lokal gesicherten Entwurfs nach erneuter Anmeldung.

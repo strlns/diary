@@ -1,5 +1,6 @@
+import { Notifications, useNotifications } from './Notifications';
 import { ProfileButton, type AccountProfile } from './Profile';
-import { publish } from './images';
+import { publish, publicRefs, type ImageRef } from './images';
 import { useLayoutEffect, useState, useRef } from 'preact/hooks';
 import { BookOpen, CloudCheck, CloudUpload, Download, FileText, HardDrive, LockKeyhole, LogOut, SlidersHorizontal, Upload } from 'lucide-preact';
 import type { Book } from './database';
@@ -12,19 +13,21 @@ import { Sync } from './sync';
 import { Fields } from './Fields';
 import { Notes } from './Notes';
 import { iso, Journal } from './Journal';
-import { backupFile, Brand, message, Password, password, UpdateNotice } from './common';
+import { backupFile, Brand, LicenseLinks, message, Password, password, UpdateNotice } from './common';
 
-export type Vault = { book: Book; secret: Secret; revision: number; draft?: Draft; restored?: boolean; initial?: PageState };
-type Props = { account: AccountProfile; vault: Vault; user: User; csrf: string; updateAvailable: boolean; leave: (logout: boolean, broadcast?: boolean) => void; replace: (v: Vault) => void };
+export type Vault = { book: Book; secret: Secret; revision: number; draft?: Draft; restored?: boolean; scan?:boolean; previousImages?: ImageRef[]; initial?: PageState };
+type Props = { expired:boolean; account: AccountProfile; vault: Vault; user: User; csrf: string; updateAvailable: boolean; leave: (logout: boolean, broadcast?: boolean) => void; replace: (v: Vault) => void };
 const pages = { Tagebuch: BookOpen, Notizen: FileText, Felder: SlidersHorizontal, Sicherung: HardDrive };
 type Page = keyof typeof pages;
 
-export function Workspace({ account, vault, user, csrf, leave, replace, updateAvailable }: Props) {
+export function Workspace({ expired, account, vault, user, csrf, leave, replace, updateAvailable }: Props) {
+  const notices = useNotifications();
+  const [scan] = useState(()=>new AbortController());
   const [shield, cover] = useState(false);
   const locking = useRef(false);
   const [rescue, setRescue] = useState<Awaited<ReturnType<Sync['backup']>>>();
   const { book, secret } = vault;
-  const [sync] = useState(() => new Sync(book,secret,owner(user),csrf,vault.revision,vault.draft,vault.initial));
+  const [sync] = useState(() => new Sync(book,secret,owner(user),csrf,vault.revision,vault.draft,vault.initial,vault.previousImages));
   const [page, navigate] = useState<Page>('Tagebuch');
   const [focus, search] = useState(0);
   const [day, select] = useState(iso());
@@ -32,13 +35,22 @@ export function Workspace({ account, vault, user, csrf, leave, replace, updateAv
   const [busy, block] = useState(false);
   const [error, fail] = useState('');
   useLayoutEffect(() => {
-    book.changed = sync.change;
+    book.changed = () => { scan.abort(); sync.change(); };
     book.rejected = reason => {
       fail(reason);
       update(sync.status);
       window.scrollTo(0,0);
     };
     sync.notify = () => update(sync.status);
+    if (vault.scan && book.images().length) {
+      const task = notices.show({title:'Bildverweise prüfen',action:{label:'Abbrechen',run:()=>scan.abort()}},500);
+      void book.pruneImages(scan.signal,task.progress).then(changed=>{
+        if (changed) void sync.flush();
+      }).catch(()=>{
+        if (!scan.signal.aborted) notices.show({title:'Bildprüfung ausgesetzt',kind:'warning',
+          detail:'Beim nächsten Entsperren wird die Prüfung wiederholt.'});
+      }).finally(task.close);
+    }
     if (!vault.revision || vault.draft || vault.restored) {
       sync.change();
       void sync.flush();
@@ -62,9 +74,18 @@ export function Workspace({ account, vault, user, csrf, leave, replace, updateAv
       window.removeEventListener('beforeunload',warn);
       window.removeEventListener('online',retry);
       document.removeEventListener('visibilitychange',hide);
+      scan.abort();
       sync.close();
     };
   },[sync]);
+
+  function lock() {
+    scan.abort();
+    locking.current = true;
+    fail('');
+    cover(true);
+  }
+  useLayoutEffect(()=>{ if (expired) lock(); },[expired]);
 
   // Cover immediately, even when a write or network request is still in flight.
   useLayoutEffect(() => {
@@ -75,9 +96,7 @@ export function Workspace({ account, vault, user, csrf, leave, replace, updateAv
     function check(event?: Event) {
       if (locking.current) return;
       if (Date.now() >= deadline || event?.type === 'message') {
-        locking.current = true;
-        fail('');
-        cover(true);
+        lock();
         return;
       }
       if (event?.isTrusted && ['keydown','pointerdown','input','wheel'].includes(event.type)) {
@@ -118,11 +137,16 @@ export function Workspace({ account, vault, user, csrf, leave, replace, updateAv
 
   async function run(action: () => Promise<void>) {
     if (busy) return;
+    scan.abort();
     block(true); fail('');
     try { await action(); } catch (e) { fail(message(e)); }
     finally { block(false); }
   }
-  async function backup() { backupFile(await sync.backup()); }
+  async function backup() {
+    const task = notices.show({title:'Backup erstellen'},500);
+    try { backupFile(await sync.backup(task.progress)); }
+    finally { task.close(); }
+  }
   function reload() {
     if (!confirm('Änderungen synchronisieren und neu laden? Der Tresor wird gesperrt. Offene Formularentwürfe gehen verloren.')) return;
     void run(async () => {
@@ -156,10 +180,11 @@ export function Workspace({ account, vault, user, csrf, leave, replace, updateAv
         await backup();
         if (locking.current) return;
         await publish(csrf,restored.images(),restored.pending);
+        restored.copies = restored.pending;
         restored.pending = [];
         if (locking.current) return;
         adopted = true;
-        replace({ book: restored, secret, revision: sync.base, restored: true });
+        replace({ book: restored, secret, revision: sync.base, restored: true, previousImages:publicRefs(book.images()) });
       } finally { if (!adopted) restored.close(); }
     });
   }
@@ -173,7 +198,7 @@ export function Workspace({ account, vault, user, csrf, leave, replace, updateAv
     </> : error ? <><p role="alert">{error}</p><button onClick={() => run(async () => {})}>Erneut versuchen</button></> :
       <p>Änderungen werden gesichert …</p>}
   </section></main>;
-  return <div class="workspace" inert={busy} aria-busy={busy} onInputCapture={() => fail('')}>
+  return <><Notifications {...notices}/><div class="workspace" inert={busy} aria-busy={busy} onInputCapture={() => fail('')}>
     <aside><Brand/>
       <nav>{(Object.keys(pages) as Page[]).map(name => {
         const Icon = pages[name];
@@ -205,7 +230,7 @@ export function Workspace({ account, vault, user, csrf, leave, replace, updateAv
       {page === 'Sicherung' && <section class="panel stack">
         <h2>Verschlüsseltes Backup</h2>
         <p>Enthält alle Notizen, Bildanhänge, Tagesrückblicke, Felder und Antworten. Bewahre die Datei getrennt vom Tresor-Passwort auf.</p>
-        {book.images().length > 0 && <small>Auch entfernte Bildverweise können noch Bilddaten im Backup haben. Für bereits synchronisierte Bilder ist eine Serververbindung nötig.</small>}
+        {book.images().length > 0 && <small>Bilder ohne Verweis bleiben bis zum nächsten regulären Entsperren im Tresor. Sichere sie bei Bedarf vorher.</small>}
         <button class="primary" onClick={() => run(backup)}><Download/>Backup herunterladen</button>
         <hr/>
         <h2>Wiederherstellen</h2>
@@ -215,8 +240,9 @@ export function Workspace({ account, vault, user, csrf, leave, replace, updateAv
           <Password label="Passwort des Backups"/>
           <button><Upload/>Backup prüfen</button>
         </form>
+        <LicenseLinks/>
       </section>}
       {page === 'Tagebuch' && <footer>← → Tag wechseln · ↑ ↓ Woche wechseln &nbsp; · &nbsp; Umschalt + ← → Monat wechseln &nbsp; · &nbsp; H Heute &nbsp; · &nbsp; Strg / ⌘ + K Suche</footer>}
     </main>
-  </div>;
+  </div></>;
 }

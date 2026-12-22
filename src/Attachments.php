@@ -12,12 +12,13 @@ final class Attachments
     private const COUNT = 1024;
     private string $dir;
 
-    public function __construct(int $user)
+    public function __construct(int $user, bool $create = true)
     {
+        if ($user < 1) throw new RuntimeException();
         $root = \diary_storage() . '/attachments';
         $this->dir = "$root/$user";
         foreach ([$root, $this->dir] as $dir) {
-            if (!is_dir($dir) && !@mkdir($dir, 0700) && !is_dir($dir)) throw new RuntimeException();
+            if (!is_dir($dir) && (!$create || (!@mkdir($dir, 0700) && !is_dir($dir)))) throw new RuntimeException();
             if (realpath($dir) !== $dir || (fileperms($dir) & 0077)) throw new RuntimeException();
         }
     }
@@ -33,17 +34,31 @@ final class Attachments
         $file = $this->path($id);
         if (is_link($file)) throw new RuntimeException();
         if (!file_exists($file)) return null;
-        if (!is_file($file) || (fileperms($file) & 0077) || filesize($file) > self::MAX_BYTES) throw new RuntimeException();
+        if (!is_file($file) || lstat($file)['nlink'] !== 1 || (fileperms($file) & 0077) || filesize($file) > self::MAX_BYTES) throw new RuntimeException();
         $data = file_get_contents($file);
         if ($data === false || strlen($data) !== filesize($file)) throw new RuntimeException();
         return $data;
+    }
+
+    // Only called inside the same SQLite write lock as publication and vault writes.
+    public function removeRegistered(string $id, string $digest, bool $dry): bool
+    {
+        clearstatcache(true);
+        if (realpath($this->dir) !== $this->dir) throw new RuntimeException();
+        $path = $this->path($id);
+        $data = $this->read($id);
+        if ($data === null) return false;
+        if (strlen($data) <= 36 || !str_starts_with($data, 'DIMG0001') ||
+            !hash_equals($digest, hash('sha256', $data))) throw new RuntimeException();
+        if (!$dry && !unlink($path)) throw new RuntimeException();
+        return true;
     }
 
     // Serialize the quota check and publication across sessions of this account.
     public function put(string $id, string $data): int
     {
         $lockPath = "$this->dir/.lock";
-        if (is_link($lockPath)) throw new RuntimeException();
+        if (is_link($lockPath) || (file_exists($lockPath) && (!is_file($lockPath) || lstat($lockPath)['nlink'] !== 1))) throw new RuntimeException();
         $lock = fopen($lockPath, 'c');
         if (!$lock || !flock($lock, LOCK_EX)) throw new RuntimeException();
         try {

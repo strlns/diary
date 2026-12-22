@@ -7,16 +7,21 @@ const incomplete = 'Bildanhänge fehlen oder die Sicherung ist beschädigt.';
 
 // The authenticated SQLite manifest determines order, sizes and digests.
 // Locked local exports only have the public references, never the keys.
-export async function bundle(csrf: string, bytes: Bytes, images: ImageRef[] = [], pending: Pending[] = []) {
+export async function bundle(csrf: string, bytes: Bytes, images: ImageRef[] = [], pending: Pending[] = [], progress?:(done:number,total:number)=>void) {
   if (!images.length) return bytes;
   const header = new Uint8Array(12);
   header.set(magic);
   new DataView(header.buffer).setUint32(8,bytes.length);
   const parts: BlobPart[] = [header,bytes];
   for (const ref of images) {
-    const data = await loadImage(csrf,ref.id,pending);
-    await checkCipher(ref,data);
-    parts.push(new Blob([data]));
+    progress?.(parts.length-2,images.length);
+    try {
+      const data = await loadImage(csrf,ref.id,pending);
+      await checkCipher(ref,data);
+      parts.push(new Blob([data]));
+    } catch {
+      throw Error('Backup unvollständig. Ein Bild fehlt oder konnte nicht geprüft werden. Kein Download erstellt.');
+    }
   }
   return new Blob(parts);
 }

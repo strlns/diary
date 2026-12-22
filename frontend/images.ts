@@ -128,3 +128,19 @@ export async function publish(csrf: string, images: ImageMeta[], pending: Pendin
     await attachment(csrf,id,bytes);
   }
 }
+
+export function publicRefs(images:ImageRef[]) {
+  return images.map(({id,size,digest})=>({id,size,digest}));
+}
+
+export async function imageChanges(before:ImageRef[], after:ImageRef[]) {
+  const prior = new Set(before.map(i=>i.id));
+  const current = new Set(after.map(i=>i.id));
+  const changes = [
+    ...after.filter(i=>!prior.has(i.id)).map(i=>['add',i.id,i.digest]),
+    ...before.filter(i=>!current.has(i.id)).map(i=>['remove',i.id,i.digest])
+  ];
+  if (!changes.length) return;
+  const body = JSON.stringify(changes);
+  return {body, hash:await digest(encoder.encode(body))};
+}

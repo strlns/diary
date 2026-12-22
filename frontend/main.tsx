@@ -1,6 +1,6 @@
 import { publish } from './images';
 import { render } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { ArrowRight, LockKeyhole, LogOut, Upload, UserRound } from 'lucide-preact';
 import * as api from './api';
 import { forget, list, type Draft } from './cache';
@@ -10,8 +10,9 @@ import { readBackup, bundle } from './backup';
 import { openDatabase } from './database';
 import { Workspace, type Vault } from './Workspace';
 import { useUpdateAvailable } from './release';
-import { backupFile, Brand, message, password, Password, UpdateNotice } from './common';
+import { backupFile, Brand, LicenseLinks, message, password, Password, UpdateNotice } from './common';
 import { Artwork, ProfileButton, useProfile } from './Profile';
+import { HelpPage } from './EditorHelp';
 import './styles.css';
 
 function LockInfo() {
@@ -37,7 +38,18 @@ function App() {
   const [error, fail] = useState('');
   const [cacheWarning, warn] = useState(false);
   const [busy, block] = useState(false);
+  const [expired,expire] = useState<string>();
   const user = session?.user;
+  useLayoutEffect(()=>{
+    if (user && session) return api.onExpired(session.csrf,()=>expire(session.csrf));
+  },[session]);
+  useEffect(()=>{
+    if (!vault && !busy && expired && expired===session?.csrf) {
+      expire(undefined);
+      setSession(undefined);
+      void run(()=>load());
+    }
+  },[expired,busy,vault,session]);
   const account = useProfile(user ? session?.csrf : undefined);
   const create = user && exists === false && !draft;
 
@@ -61,7 +73,9 @@ function App() {
     try { await action(); }
     catch (e) {
       if (e instanceof api.HttpError && (e.status === 403 || e.status === 409 || (e.status === 401 && user))) {
-        await load().catch(() => setSession(undefined));
+        try { await load(); }
+        catch (error) { setSession(undefined); fail(message(error)); return; }
+        if (user && e.status!==409) return;
       }
       fail(message(e));
     } finally { block(false); }
@@ -109,6 +123,7 @@ function App() {
         // Fresh salt, and the normal first upload still requires If-Match: 0.
         const secret = await derive(pass);
         await publish(session!.csrf,book.images(),book.pending);
+        book.copies = book.pending;
         book.pending = [];
         open({ book, secret, revision: 0 });
         adopted = true;
@@ -130,16 +145,17 @@ function App() {
     } else {
       const { secret, plain } = await unseal(draft?.bytes ?? server.bytes, pass);
       const book = await openDatabase(plain);
-      if (draft && same(server.bytes,draft.bytes)) {
-        await forget(draft).catch(() => {});
-        open({ book, secret, revision: server.revision, initial: { bytes: server.bytes, plain } });
-      } else {
-        open({ book, secret, revision: draft?.revision ?? server.revision, draft, initial: draft ? undefined : { bytes: server.bytes, plain } });
-      }
+      try {
+        const recover = draft && !same(server.bytes,draft.bytes) ? draft : undefined;
+        book.copies = [...(draft?.copies ?? draft?.pending ?? [])];
+        if (draft && !recover) await forget(draft).catch(()=>{});
+        open({book,secret, revision:recover?.revision ?? server.revision, draft:recover,
+          initial:recover ? undefined : {bytes:server.bytes,plain}, scan:!draft});
+      } catch (error) { book.close(); throw error; }
     }
     setDrafts([]); choose(undefined);
   }
-  if (vault && user) return <Workspace account={account} key={key} user={user} csrf={session!.csrf} vault={vault} leave={leave} updateAvailable={updateAvailable}
+  if (vault && user) return <Workspace expired={expired===session?.csrf} account={account} key={key} user={user} csrf={session!.csrf} vault={vault} leave={leave} updateAvailable={updateAvailable}
     replace={v => { open(v); remount(k => k+1); }}/>;
   const ready = session && (!user || exists !== undefined);
   const action = !user ? 'Anmelden' : importing ? 'Backup prüfen' : create ? 'Tresor anlegen' : draft ? 'Lokalen Stand öffnen' : 'Entsperren';
@@ -184,15 +200,18 @@ function App() {
           {draft && <button onClick={() => choose(undefined)}>Serverstand wählen</button>}
           {drafts.map(d => <div class="row wrap" key={d.id}>
             <button aria-pressed={draft === d} onClick={() => { setImportMode(false); fail(''); choose(d); }}>{new Date(d.time).toLocaleString('de-DE')}</button>
-            <button onClick={() => run(async () => backupFile(await bundle(session!.csrf,d.bytes,d.images,d.pending)))}>Export</button>
+            <button onClick={() => run(async () => backupFile(await bundle(session!.csrf,d.bytes,d.images,d.copies ?? d.pending)))}>Export</button>
             <button disabled={busy} onClick={() => {
               if (confirm('Lokale Sicherung unwiderruflich löschen?')) void run(async () => { await forget(d); await load(); });
             }}>Löschen</button>
           </div>)}
         </div>}
+        <LicenseLinks/>
       </div>
     </div>
   </main>;
 }
 
-render(<App/>, document.getElementById('app')!);
+const help = location.hash==='#schreibhilfe';
+if (help) document.title = 'Schreibhilfe · diary';
+render(help ? <HelpPage/> : <App/>, document.getElementById('app')!);

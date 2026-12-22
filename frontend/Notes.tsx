@@ -50,14 +50,22 @@ function Preview({ book, csrf, body, open }: {
           const meta = images.get(id);
           if (!meta) throw Error();
           if (!urls.has(id)) {
-            const blob = await decodeImage(meta,await loadImage(csrf,id,book.pending));
+            const blob = await decodeImage(meta,await loadImage(csrf,id,book.copies));
             if (!active) return;
             urls.set(id,URL.createObjectURL(blob));
           }
           const img = new Image();
           img.alt = alt;
-          img.src = urls.get(id)!;
           img.loading = 'lazy';
+          const width = Number(slot.dataset.width);
+          const height = Number(slot.dataset.height);
+          if (width) img.width = width;
+          if (height) img.onload = ()=>{
+            // One width keeps CSS max-width responsive and the intrinsic ratio intact.
+            const scaled = height * img.naturalWidth / img.naturalHeight;
+            img.width = Math.max(1,Math.floor(Math.min(width || 4096,scaled)));
+          };
+          img.src = urls.get(id)!;
           slot.replaceChildren(img);
         } catch { slot.textContent = alt+' (nicht verfügbar)'; }
       }

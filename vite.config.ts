@@ -1,8 +1,10 @@
+import { packageSource } from './bin/source.ts';
 import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
   root: 'frontend',
+  plugins: [{ name:'diary-source', writeBundle:()=>packageSource() }],
   base: './',
   publicDir: false,
   build: {

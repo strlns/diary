@@ -26,6 +26,13 @@ final class Api
         $this->csrf();
         if ($path === '/api/login' && $method === 'POST') $this->login();
         if (!isset($_SESSION['user'])) $this->json(['error' => 'Bitte erneut anmelden.'], 401);
+        if ($path === '/api/image-changes' && $method === 'POST') {
+            $raw = file_get_contents('php://input',false,null,0,ImageCleanup::MAX_CHANGES+1);
+            if (!$raw || !ImageCleanup::validChanges($raw)) $this->json(['error'=>'Ungültige Bildänderungen.'],400);
+            // One bounded slot per session. A different tab can only force a retry.
+            $_SESSION['image_changes'] = $raw;
+            $this->json(['digest'=>hash('sha256',$raw)]);
+        }
         if ($path === '/api/profile' && in_array($method, ['GET','PUT'], true)) {
             $_SESSION['last_seen'] = time();
             $this->profile($method);
@@ -118,7 +125,8 @@ final class Api
             (isset($_SERVER['CONTENT_LENGTH']) && strlen($bytes) !== (int)$_SERVER['CONTENT_LENGTH'])) {
             $this->json(['error' => 'Ungültiger oder unvollständiger Bildanhang.'], 400);
         }
-        $status = $store->put($id, $bytes);
+        if (($_SERVER['HTTP_X_DIARY_IMAGES'] ?? '') !== 'v2') $this->json(['error'=>'Bitte App aktualisieren.'],428);
+        $status = (new ImageCleanup($this->storage))->put($_SESSION['user']['id'],$id,$bytes);
         if ($status === 409) $this->json(['error' => 'Bild-ID bereits vergeben.'], 409);
         if ($status === 507) $this->json(['error' => 'Bildspeicher voll (128 MiB oder 1024 Bilder). Backup exportieren.'], 507);
         http_response_code(204);
@@ -204,6 +212,10 @@ final class Api
 
     private function upload(bool $patch): never
     {
+        $changes = $_SERVER['HTTP_X_DIARY_IMAGES'] ?? '';
+        if ($changes !== 'unchanged' && !preg_match('/^[a-f0-9]{64}$/D',$changes)) {
+            $this->json(['error'=>'Bildänderungen fehlen. Bitte die App aktualisieren.'],428);
+        }
         $expected = $_SERVER['HTTP_IF_MATCH'] ?? '';
         if (!preg_match('/^\d{1,12}$/D', $expected)) $this->json(['error' => 'Versionsnummer fehlt.'], 428);
         if ((int)($_SERVER['CONTENT_LENGTH'] ?? 0) > Vault::MAX_BYTES) $this->rejectSize();
@@ -235,6 +247,11 @@ final class Api
                     $this->json(['error' => 'Ungültiges Seitenupdate.'], 400);
                 }
             }
+            $cleanup = new ImageCleanup($this->storage);
+            if (!$cleanup->commit($userId,$revision+1,$changes,$_SESSION['image_changes'] ?? '')) {
+                $db->exec('ROLLBACK');
+                $this->json(['error'=>'Bildänderungen nicht bestätigt. Bitte erneut synchronisieren.'],422);
+            }
             $stmt = $db->prepare('INSERT INTO vaults(user_id, revision, data, updated_at) VALUES (?, ?, ?, ?)
                 ON CONFLICT(user_id) DO UPDATE SET revision=excluded.revision, data=excluded.data, updated_at=excluded.updated_at');
             $stmt->bindValue(1, $userId, PDO::PARAM_INT);
@@ -243,11 +260,15 @@ final class Api
             $stmt->bindValue(4, gmdate('c'));
             $stmt->execute();
             $db->exec('COMMIT');
-            $this->json(['revision' => $revision + 1]);
         } catch (\Throwable $error) {
             $db->exec('ROLLBACK');
             throw $error;
         }
+        // Maintenance failure must never turn a committed upload into a failed write.
+        unset($_SESSION['image_changes']);
+        try { $cleanup->collect($userId,false); }
+        catch (\Throwable) { \diary_log('[diary] Bildbereinigung ausgesetzt.'); }
+        $this->json(['revision' => $revision + 1]);
     }
 
     private function json(array $data, int $status = 200): never
