@@ -6,6 +6,7 @@ import { message } from './common';
 export function DateInsert({table, insert, close}: {
   table: boolean; insert: (dates: string[],range: boolean)=>void; close: ()=>void
 }) {
+  const [linked, setLinked] = useState(false);
   const [range, setRange] = useState(false);
   const [start, setStart] = useState(iso());
   const [end, setEnd] = useState('');
@@ -17,7 +18,7 @@ export function DateInsert({table, insert, close}: {
   return <form class="date-insert" onKeyDown={e=>{ if (e.key==='Escape') close(); }}
     onSubmit={e=>{
       e.preventDefault();
-      try { insert(dateRange(start,range ? until : start),range); close(); }
+      try { insert(dateRange(start,range ? until : start,linked),range); close(); }
       catch (err) { fail(message(err)); }
     }}>
     <div class="row wrap">
@@ -34,6 +35,10 @@ export function DateInsert({table, insert, close}: {
         setRange(!range); fail('');
       }}>{range ? 'Einzeldatum' : 'Zeitraum'}</button>
     </div>
+    <label class="row leave-link">
+      <input type="checkbox" checked={linked} onChange={e=>setLinked(e.currentTarget.checked)}/>
+      Mit Tagebuch verlinken
+    </label>
     {range && <small>{table ? 'Ab der leeren Zelle nach unten. Fehlende Zeilen werden ergänzt.' :
       'Neue Tabelle mit Datum und Notiz, eine Zeile pro Tag.'} Bis zu 366 Tage.</small>}
     {error && <span role="alert">{error}</span>}

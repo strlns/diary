@@ -1,3 +1,4 @@
+import { calendarDate } from './noteDates';
 import DOMPurify from 'dompurify';
 import { Marked, Tokenizer, type Tokens } from 'marked';
 import { noteIdPattern, legacyPattern, linkId, type NoteTarget } from './noteLinks';
@@ -70,6 +71,11 @@ function render(source: string) {
         const id = linkId(token.href);
         if (id) return noteButton({id},this.parser.parseInline(token.tokens));
         const label = this.parser.parseInline(token.tokens);
+        if (token.href.startsWith('diary-day:')) {
+          const day = token.href.slice('diary-day:'.length);
+          if (!calendarDate(day)) return label;
+          return '<button type="button" data-day="'+day+'" title="Im Tagebuch öffnen">'+(label || day)+'</button>';
+        }
         if (!/^https?:\/\//i.test(token.href)) return label;
         return '<a rel="noopener noreferrer" target="_blank" href="' + escape(token.href) + '">' + label + '</a>';
       }
@@ -79,7 +85,7 @@ function render(source: string) {
   const html = DOMPurify.sanitize(parser.parse(source, { async: false }), {
     ALLOWED_TAGS: ['p','br','strong','em','del','ul','ol','li','pre','code','blockquote','hr','h1','h2',
       'h3','h4','h5','h6','table','thead','tbody','th','td','tr','button','a','span'],
-    ALLOWED_ATTR: ['data-wiki','data-image','data-width','data-height','type','href','rel','target','align'], ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false
+    ALLOWED_ATTR: ['data-wiki','data-day','title','data-image','data-width','data-height','type','href','rel','target','align'], ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false
   });
   return { html, targets };
 }

@@ -78,6 +78,7 @@ function EditorTopics({expanded=false}:{expanded?:boolean}) {
         <Topic expanded={expanded} icon={CalendarDays} title="Datum und Wochentage">
           <p>Tippe <code>Montag</code>, <code>Mo,</code> oder <code>Montag, 21.</code> und wähle den Vorschlag oder drücke <kbd>Strg/⌘ + Enter</kbd>.
             Schreib weiter oder drücke Esc, um ihn zu ignorieren.</p>
+          <p>Wähle am Kalendersymbol „Mit Tagebuch verlinken“ für ein Datum oder einen Zeitraum. In „Lesen“ öffnet der Link den Tag. Der Linktext ist frei wählbar, etwa <code>[Ausflug](diary-day:2026-12-24)</code>.</p>
           <p>In Listen und Tabellenspalten zählt der nächste passende Wochentag nach dem vorherigen Datum. Nach dem 20. genügt auch <code>21.</code></p>
           <p>Ohne vorheriges Datum schlägt <code>Montag</code> den nächsten Montag vor. Freitags in drei Tagen, montags in sieben.</p>
           <p>Die Vorschläge mit <code>@</code> übernimmst du mit Enter oder per Tipp.</p>
@@ -106,6 +107,7 @@ function EditorTopics({expanded=false}:{expanded?:boolean}) {
         </Topic>
         <Topic expanded={expanded} icon={Link2} title="Notizlinks und Markdown">
           <p>Markiere mindestens drei Zeilen und wähle „In neue Notiz“. Mit „Link zur neuen Notiz hinterlassen“ ersetzt du die Auswahl durch einen Link. Erst beim Speichern wird der Text verschoben. Abbrechen erhält Text und Markierung.</p>
+          <p>Tippe <code>[[gestern</code> oder <code>[[21.12.</code> (laufendes Jahr) und wähle den Tagebuch-Vorschlag. Das Ziel bleibt fest.</p>
           <p>Tippe <code>[[</code> und einen Titel. Wähle eine Notiz oder lege eine an. Zum Aktualisieren eines Linktexts öffne das Linksymbol mit dem Cursor im Link.</p>
           <p><code>## Titel</code> erzeugt eine Überschrift. <code>**fett**</code> und <code>*kursiv*</code> funktionieren auch mit Strg/⌘ + B und Strg/⌘ + I.</p>
           <p>Strg/⌘ + Z macht Änderungen auch nach einem Wechsel zur Leseansicht rückgängig.</p>

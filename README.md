@@ -166,6 +166,13 @@ auf anderen Geräten nach dem erneuten Laden.
   besonders bei fehlendem Jahr. Die Erkennung beschränkt sich auf deutsche
   Daten mit Punkten oder ISO-Daten am Zeilen- bzw. Listeneintragsanfang
   oder in einer einzelnen Tabellenspalte, bis 64.000 Zeichen.
+- Über das Kalendersymbol kannst du ein Datum oder alle Tage eines Zeitraums
+  mit „Mit Tagebuch verlinken“ einfügen. In „Lesen“ öffnet ein Klick den
+  jeweiligen Kalendertag, auch wenn er noch leer ist. Über „Notizen“ kommst
+  du zur Ausgangsnotiz zurück. Alternativ tippe `[[gestern`, `[[21.12.`
+  (laufendes Jahr) oder `[[2026-12-21` und bestätige den Vorschlag „Tagebuch“.
+  Das Ziel bleibt fest. Eigene Linktexte sind möglich, etwa
+  `[Ausflug](diary-day:2026-12-24)`. Ohne Häkchen bleiben Daten normaler Text.
 - Kalendersymbol → „Zeitraum“ legt eine Tabelle mit Datum und Notiz an.
   Anfang und Ende zählen mit, maximal 366 Tage. In einer leeren Tabellenzelle
   füllt „Spalte füllen“ die Spalte nach unten und hängt bei Bedarf Zeilen an.

@@ -80,3 +80,18 @@ test('Weekly patterns, date formats and calendar offsets', async ()=>{
   assert.equal(a.format(offsetDays(a.date,1)),'Montag, 30.03.2026');
   assert.equal(daysBetween(a.date,offsetDays(a.date,7)),7);
 });
+
+test('Calendar links resolve shortcuts once and keep absolute local days', async () => {
+  const {calendarDate,daySuggestion,dateRange} = await import('../frontend/noteDates.ts');
+  const today = new Date(2027,0,1,0,10);
+  assert.equal(daySuggestion('gestern',today).apply,'[Do, 31.12.2026](diary-day:2026-12-31)');
+  assert.equal(daySuggestion('21.12.',today).apply,'[Di, 21.12.2027](diary-day:2027-12-21)');
+  assert.equal(daySuggestion('2024-02-29',today).label,'Do, 29.02.2024');
+  assert.equal(daySuggestion('gest',today),undefined);
+  assert.equal(daySuggestion('29.02.',today),undefined);
+  for (const invalid of ['gestern','21.12.','2026-02-29','2026-04-31','2026-12-01?x','0999-12-31']) {
+    assert.equal(calendarDate(invalid),undefined);
+  }
+  assert.deepEqual(dateRange('2024-03-31','2024-04-01',true),
+    ['[So, 31.03.2024](diary-day:2024-03-31)','[Mo, 01.04.2024](diary-day:2024-04-01)']);
+});

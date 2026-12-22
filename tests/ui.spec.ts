@@ -1479,3 +1479,49 @@ test('desktop file drag over blank editor space and reading view',async ({page})
   await expect(page.locator('article img')).toHaveCount(1);
   await session.detach();
 });
+
+test('calendar links from notes open absolute journal days and return to the source',async ({page})=>{
+  await create(page,'daylinks');
+  await button(page,'Notizen').click();
+  for (const name of ['Anfang','Wochenplan']) {
+    await button(page,'Neue Notiz').click();
+    await page.getByLabel('Titel').fill(name);
+    await button(page,'Speichern').click();
+  }
+  const editor=page.getByRole('textbox',{name:'Markdown',exact:true});
+  await editor.fill('[Ungültig](diary-day:2025-02-29) [Relativ](diary-day:gestern) `[Code](diary-day:2026-01-01)` ');
+  await editor.press('ControlOrMeta+End');
+  await page.keyboard.type('[[29.02.2024');
+  await expect(page.locator('.cm-completionLabel').first()).toHaveText('Do, 29.02.2024');
+  await page.keyboard.press('Enter');
+  await expect(editor).toContainText('[Do, 29.02.2024](diary-day:2024-02-29)');
+  await button(page,'Datum einfügen').click();
+  const linked=page.getByLabel('Mit Tagebuch verlinken');
+  await expect(linked).not.toBeChecked();
+  await linked.check();
+  await page.getByLabel('Datum für die Notiz').fill('2026-12-31');
+  await button(page,'Einfügen').click();
+  await expect(editor).toContainText('diary-day:2026-12-31');
+  await editor.press('ControlOrMeta+z');
+  await expect(editor).not.toContainText('diary-day:2026-12-31');
+  await page.setViewportSize({width:390,height:844});
+  await button(page,'Datum einfügen').click();
+  await button(page,'Zeitraum').click();
+  await linked.check();
+  await page.getByLabel('Datum für die Notiz').fill('2026-12-31');
+  await page.getByLabel('Bis einschließlich').fill('2027-01-01');
+  await button(page,'Tabelle anlegen').click();
+  await button(page,'Lesen').click();
+  const article=page.locator('article');
+  await expect(article.locator('button')).toHaveCount(3);
+  await expect(article.locator('a')).toHaveCount(0);
+  const url=page.url();
+  for (const [label,day] of [['Do, 29.02.2024','2024-02-29'],['Fr, 01.01.2027','2027-01-01']]) {
+    await article.getByRole('button',{name:label}).click();
+    await expect(page.getByLabel('Datum auswählen')).toHaveValue(day);
+    await expect(page.locator('.day[aria-pressed=true]')).toHaveCount(1);
+    await expect(page).toHaveURL(url);
+    await button(page,'Notizen').click();
+    await expect(page.getByRole('heading',{name:'Wochenplan'})).toBeVisible();
+  }
+});

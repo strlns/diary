@@ -31,8 +31,8 @@ function linkedNote(notes: Note[], link: NoteTarget) {
   return exact ?? (matches.length === 1 ? matches[0] : undefined);
 }
 
-function Preview({ book, csrf, body, open }: {
-  book: Book; csrf: string; body: string; open: (link: NoteTarget) => void
+function Preview({ book, csrf, body, open, openDay }: {
+  book: Book; csrf: string; body: string; open: (link: NoteTarget) => void; openDay: (day: string) => void
 }) {
   const article = useRef<HTMLElement>(null);
   const rendered = useMemo(() => markdown(body),[body]);
@@ -76,14 +76,18 @@ function Preview({ book, csrf, body, open }: {
     return () => { active = false; urls.forEach(url=>URL.revokeObjectURL(url)); };
   },[book,csrf,rendered]);
   return <article ref={article} onClick={e => {
-    const index = (e.target as HTMLElement).closest('button')?.dataset.wiki;
+    const target = (e.target as HTMLElement).closest('button')?.dataset;
+    if (target?.day) return openDay(target.day);
+    const index = target?.wiki;
     if (index !== undefined) open(rendered.targets[Number(index)]);
   }} dangerouslySetInnerHTML={{ __html: rendered.html || '<p>Diese Notiz ist leer.</p>' }}/>;
 }
 
-export function Notes({ book, focus, csrf, account }: { account:AccountProfile; book: Book; focus: number; csrf: string }) {
+export function Notes({ book, focus, csrf, account, openDay, id, choose }: {
+  account: AccountProfile; book: Book; focus: number; csrf: string;
+  openDay: (day: string) => void; id?: number; choose: (id: number) => void
+}) {
   const notes = book.notes();
-  const [id, choose] = useState<number>();
   const [query, search] = useState('');
   const [folder, filter] = useState<string>();
   const [folded, fold] = useState(false);
@@ -223,7 +227,7 @@ export function Notes({ book, focus, csrf, account }: { account:AccountProfile; 
       <NoteEditor account={account} write={()=>show(false)} preview={preview || !!moving} note={current} notes={notes} book={book}
         move={(from,to) => beginEdit(selectionForm(current,from,to,'move'))}
         createLinked={({title,from,to}) => beginEdit({...selectionForm(current,from,to,'link'),title})}>
-        {preview && <Preview book={book} csrf={csrf} body={current.body} open={open}/>}
+        {preview && <Preview book={book} csrf={csrf} body={current.body} open={open} openDay={openDay}/>}
       </NoteEditor>
       {links?.length ? <div class="row wrap"><small>Rückverweise</small>{links.map(n =>
         <button onClick={() => select(n.id)}>{n.title}</button>)}</div> : null}

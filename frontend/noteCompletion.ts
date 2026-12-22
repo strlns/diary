@@ -2,7 +2,7 @@ import { insertCompletionText, pickedCompletion, type Completion, type Completio
 import { syntaxTree } from '@codemirror/language';
 import type { Note } from './database';
 import { linkId, noteLink, legacyPattern, type LinkDraft } from './noteLinks';
-import { listSuggestion, dateChoices } from './noteDates';
+import { listSuggestion, dateChoices, daySuggestion } from './noteDates';
 
 export function suggestions(
   notes: () => Note[],
@@ -31,7 +31,10 @@ export function suggestions(
           });
         }
       }));
-    if (allowNew && !available.some(n => n.title.toLowerCase() === query)) {
+    const exact = available.some(n => n.title.toLowerCase() === query);
+    const day = allowNew && daySuggestion(query);
+    if (day) options.splice(exact ? 1 : 0,0,{...day,detail:'Tagebuch'});
+    if (allowNew && !exact) {
       options.push({
         label: term.trim() ? '„' + term.trim() + '“ anlegen …' : 'Neue Notiz …',
         apply(_view,_completion,start,end) { create({from:start,to:end,title:term.trim()}); }

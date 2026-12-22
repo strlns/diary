@@ -186,19 +186,36 @@ export function completeDate(fragment: string, previous = '', today = new Date()
   if (tail) return fragment+tail;
 }
 
-export function dateRange(from: string, to: string) {
-  const parse = (s: string) => {
-    const d = new Date(s+'T12:00:00');
-    if (!/^[1-9]\d{3}-\d\d-\d\d$/.test(s) ||
-        [d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-') !== s) throw Error('Bitte gültige Daten wählen.');
-    return d;
-  };
-  const date = parse(from), end = parse(to);
+function localDay(date: Date) {
+  return [date.getFullYear(),pad(date.getMonth()+1),pad(date.getDate())].join('-');
+}
+
+export function calendarDate(day: string) {
+  if (!/^[1-9]\d{3}-\d\d-\d\d$/.test(day)) return;
+  const date = new Date(day+'T12:00:00');
+  return localDay(date)===day ? date : undefined;
+}
+
+function dayLink(date: Date) {
+  return '['+writtenDate(date)+'](diary-day:'+localDay(date)+')';
+}
+
+// Only resolve complete shortcuts while composing a link. Stored URLs never depend on today.
+export function daySuggestion(term: string, today = new Date()) {
+  if (!term) return;
+  const choice = dateChoices(term,today).find(option=>option.name===term.toLowerCase());
+  const date = calendarDate(term) ?? (choice && readDate(choice.date,today)?.date);
+  if (date) return {label:writtenDate(date),apply:dayLink(date)};
+}
+
+export function dateRange(from: string, to: string, linked = false) {
+  const date = calendarDate(from), end = calendarDate(to);
+  if (!date || !end) throw Error('Bitte gültige Daten wählen.');
   if (end < date) throw Error('Das Ende liegt vor dem Beginn.');
   const dates: string[] = [];
   while (date <= end) {
     if (dates.length === 366) throw Error('Bitte höchstens 366 Tage auswählen.');
-    dates.push(writtenDate(date));
+    dates.push(linked ? dayLink(date) : writtenDate(date));
     date.setDate(date.getDate()+1);
   }
   return dates;

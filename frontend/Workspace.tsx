@@ -30,6 +30,7 @@ export function Workspace({ expired, account, vault, user, csrf, leave, replace,
   const [sync] = useState(() => new Sync(book,secret,owner(user),csrf,vault.revision,vault.draft,vault.initial,vault.previousImages));
   const [page, navigate] = useState<Page>('Tagebuch');
   const [focus, search] = useState(0);
+  const [noteId, chooseNote] = useState<number>();
   const [day, select] = useState(iso());
   const [status, update] = useState(sync.status);
   const [busy, block] = useState(false);
@@ -225,7 +226,12 @@ export function Workspace({ expired, account, vault, user, csrf, leave, replace,
         </div>
       </div>}
       {page === 'Tagebuch' && <Journal book={book} day={day} select={select} notes={() => navigate('Notizen')} fields={() => navigate('Felder')}/>}
-      {page === 'Notizen' && <Notes account={account} csrf={csrf} book={book} focus={focus}/>}
+      {page === 'Notizen' && <Notes account={account} csrf={csrf} book={book} focus={focus}
+        id={noteId} choose={chooseNote} openDay={value=>{
+          select(value);
+          navigate('Tagebuch');
+          window.scrollTo(0,0);
+        }}/>}
       {page === 'Felder' && <Fields book={book}/>}
       {page === 'Sicherung' && <section class="panel stack">
         <h2>Verschlüsseltes Backup</h2>
