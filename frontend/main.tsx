@@ -1,6 +1,6 @@
 import { publish } from './images';
 import { render } from 'preact';
-import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { ArrowRight, LockKeyhole, LogOut, Upload, UserRound } from 'lucide-preact';
 import * as api from './api';
 import { forget, list, type Draft } from './cache';
@@ -155,10 +155,16 @@ function App() {
     }
     setDrafts([]); choose(undefined);
   }
-  if (vault && user) return <Workspace expired={expired===session?.csrf} account={account} key={key} user={user} csrf={session!.csrf} vault={vault} leave={leave} updateAvailable={updateAvailable}
-    replace={v => { open(v); remount(k => k+1); }}/>;
   const ready = session && (!user || exists !== undefined);
   const action = !user ? 'Anmelden' : importing ? 'Backup prüfen' : create ? 'Tresor anlegen' : draft ? 'Lokalen Stand öffnen' : 'Entsperren';
+  const gateForm = useRef<HTMLFormElement>(null);
+  // A new form may mount while the gate is still inert during session loading.
+  const activeForm = ready && !vault && !busy ? action : undefined;
+  useLayoutEffect(() => {
+    if (activeForm) gateForm.current?.querySelector('input')?.focus({preventScroll:true});
+  }, [activeForm]);
+  if (vault && user) return <Workspace expired={expired===session?.csrf} account={account} key={key} user={user} csrf={session!.csrf} vault={vault} leave={leave} updateAvailable={updateAvailable}
+    replace={v => { open(v); remount(k => k+1); }}/>;
   return <main class={user ? 'auth' : 'auth login'}>
     <div class="welcome">
       {user && <div class="art">
@@ -170,7 +176,7 @@ function App() {
         {updateAvailable && <UpdateNotice reload={() => location.reload()}/>}
         {user && <div class="row identity"><LockKeyhole/>{user.username}
           <button class="plain" disabled={busy} onClick={() => leave(true)}><LogOut/>Abmelden</button></div>}
-        {ready && <form key={action} class="stack" aria-label={action} autoComplete={user ? 'off' : 'on'} onSubmit={e => {
+        {ready && <form ref={gateForm} key={action} class="stack" aria-label={action} autoComplete={user ? 'off' : 'on'} onSubmit={e => {
           e.preventDefault(); const form = e.currentTarget; void run(() => submit(form));
         }}>
           {!user ? <LockInfo/> : <div><h1>{importing ? 'Backup importieren' : create ? 'Tresor anlegen' : 'Tresor entsperren'}</h1>

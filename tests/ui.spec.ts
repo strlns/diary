@@ -45,6 +45,7 @@ for (const user of ['desktop','mobile']) test(user,async ({page},info) => {
   await button(page,'Anmelden').waitFor();
   await expect(page.locator('.art, .brand')).toHaveCount(0);
   expect(await page.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.includes('/api/profile')))).toBe(false);
+  await expect(page.getByLabel('Benutzername')).toBeFocused();
   await shot('login');
   const source = page.getByRole('link',{name:'Quellcode (ZIP)'});
   await expect(source).toBeInViewport();
@@ -80,6 +81,7 @@ for (const user of ['desktop','mobile']) test(user,async ({page},info) => {
     await page.emulateMedia({reducedMotion:'reduce'});
     await expect(lake).toHaveCSS('animation-name','none',{pseudo:'after'});
   }
+  await expect(page.locator('#password')).toBeFocused();
   await shot('vault');
   await setupVault(page);
   await page.evaluate(() => document.fonts.ready);
@@ -145,9 +147,11 @@ for (const user of ['desktop','mobile']) test(user,async ({page},info) => {
   await page.getByLabel('Markdown',{exact:true}).fill('Zweiter Inhalt');
   await button(page,'Sperren').click();
   await expect(page.getByText('Zweiter Inhalt')).toHaveCount(0);
+  await expect(page.locator('#password')).toBeFocused();
   await unlock(page);
   await expect(day.locator('small')).toHaveText('★');
   await page.reload();
+  await expect(page.locator('#password')).toBeFocused();
   await unlock(page);
   await expect(page.getByLabel('Tagesrückblick')).toHaveValue('Privater Eintrag');
   await page.keyboard.press('Control+k');
@@ -156,6 +160,7 @@ for (const user of ['desktop','mobile']) test(user,async ({page},info) => {
   await expect(page.locator('article')).toHaveText('Zweiter Inhalt');
   await button(page,'Abmelden').click();
   await expect(button(page,'Anmelden')).toBeVisible();
+  await expect(page.getByLabel('Benutzername')).toBeFocused();
   expect(issues).toEqual([]);
 });
 
