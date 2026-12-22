@@ -133,7 +133,7 @@ for (const user of ['desktop','mobile']) test(user,async ({page},info) => {
   await button(page,'Lesen').click();
   await expect(page.locator('article strong')).toHaveText('Text');
   await expect(page.locator('article img,article a,article [onerror]')).toHaveCount(0);
-  await button(page,'Markdown').click();
+  await button(page,'MD bearbeiten').click();
   await markdown.press('Control+End');
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
@@ -312,7 +312,9 @@ test('Markdown import, rename, export, delete, date shortcuts',async ({page}) =>
   await page.getByLabel('Ordnername').fill('Proben');
   await button(page,'Speichern').click();
   await expect(page.getByLabel('Markdown',{exact:true})).toHaveText('## Überschrift');
-  await button(page,'Notiz umbenennen').click();
+  await expect(button(page,'Metadaten bearbeiten')).toHaveAttribute('title','Metadaten bearbeiten');
+  await button(page,'Metadaten bearbeiten').click();
+  await expect(page.getByRole('heading',{name:'Metadaten bearbeiten'})).toBeVisible();
   await page.getByLabel('Titel').fill('Neu');
   await expect(page.getByRole('combobox',{name:'Ordner',exact:true}).locator('option:checked')).toHaveText('Proben');
   await button(page,'Speichern').click();
@@ -503,7 +505,7 @@ test('Markdown editor retains history across preview and completes local links, 
   await button(page,'Lesen').click();
   await expect(page.locator('article h2')).toHaveText('Montag');
   await expect(page.locator('article p')).toHaveText('Plaen');
-  await button(page,'Markdown').click();
+  await button(page,'MD bearbeiten').click();
   await expect(editor).toBeFocused();
   await key.press(mod+'+z');
   await expect(lines).toHaveText(['## Montag','Plan']);
@@ -578,11 +580,11 @@ test('Markdown editor retains history across preview and completes local links, 
   await expect(page.locator('article th')).toHaveCount(3);
   await expect(page.locator('article tbody tr')).toHaveCount(2);
   await expect(page.locator('article td')).toContainText(['Do, 29.02.2024','Suppe']);
-  await button(page,'Markdown').click();
+  await button(page,'MD bearbeiten').click();
   await key.press(mod+'+z');
   await button(page,'Lesen').click();
   await expect(page.locator('article th')).toHaveCount(2);
-  await button(page,'Markdown').click();
+  await button(page,'MD bearbeiten').click();
   for (const width of [1400,390]) {
     await page.setViewportSize({width,height:900});
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -594,7 +596,7 @@ test('Markdown editor retains history across preview and completes local links, 
   await button(page,'Notizen').click();
   await page.locator('.list button').filter({hasText:'Essensplan'}).click();
   await expect(page.locator('article')).toBeVisible();
-  await button(page,'Markdown').click();
+  await button(page,'MD bearbeiten').click();
   await button(page,'Editor-Einstellungen').click();
   await expect(page.getByLabel('Ganze Zeile einrücken')).toBeChecked();
   await button(page,'Abbrechen').click();
@@ -723,7 +725,7 @@ test('note links retain their target, refresh their label and respect deletion',
     await button(page,'Speichern').click();
   }
   await add('Ziel');
-  await button(page,'Notiz umbenennen').click();
+  await button(page,'Metadaten bearbeiten').click();
   const folder = page.getByRole('combobox',{name:'Ordner',exact:true});
   await folder.selectOption({label:'Neuer Ordner …'});
   await page.getByLabel('Ordnername').fill('Archiv');
@@ -735,16 +737,16 @@ test('note links retain their target, refresh their label and respect deletion',
   await page.locator('.note-list button').click();
   await expect(filter.locator('option:checked')).toHaveText('Ohne Ordner');
   await filter.selectOption({label:'Alle Ordner'});
-  await button(page,'Markdown').click();
+  await button(page,'MD bearbeiten').click();
   await editor.fill('[[Ziel]]\n\n`[[Ziel]]`');
   await page.locator('.note-list button').filter({hasText:'Ziel'}).click();
-  await button(page,'Notiz umbenennen').click();
+  await button(page,'Metadaten bearbeiten').click();
   await page.getByLabel('Titel').fill('Neuer Titel');
   await expect(folder.locator('option:checked')).toHaveText('Archiv');
   await button(page,'Speichern').click();
   await expect(page.getByText('Rückverweise')).toBeVisible();
   await page.locator('.note-list button').filter({hasText:'Quelle'}).click();
-  await button(page,'Markdown').click();
+  await button(page,'MD bearbeiten').click();
   const lines = editor.locator('.cm-line');
   await expect(lines.first()).toHaveText(/^\[Ziel\]\(diary-note:[a-f0-9-]+\)$/);
   await expect(lines.last()).toHaveText('`[[Ziel]]`');
@@ -753,7 +755,7 @@ test('note links retain their target, refresh their label and respect deletion',
   await page.locator('article').getByRole('button',{name:'Ziel',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Neuer Titel',exact:true})).toBeVisible();
   await page.locator('.note-list button').filter({hasText:'Quelle'}).click();
-  await button(page,'Markdown').click();
+  await button(page,'MD bearbeiten').click();
   await editor.press('Control+Home');
   await editor.press('Home');
   await editor.press('ArrowRight');
@@ -767,7 +769,7 @@ test('note links retain their target, refresh their label and respect deletion',
   await button(page,'Notiz löschen').click();
   await add('Neuer Titel');
   await page.locator('.note-list button').filter({hasText:'Quelle'}).click();
-  await button(page,'Markdown').click();
+  await button(page,'MD bearbeiten').click();
   await button(page,'Lesen').click();
   await page.locator('article').getByRole('button',{name:'Neuer Titel',exact:true}).click();
   await expect(page.getByRole('alert')).toContainText('nicht vorhanden');
@@ -825,7 +827,7 @@ test('encrypted pictures survive retry, reload, another device and full restore'
   await synced(page);
   expect(puts[1].equals(puts[0])).toBe(true);
   await button(page,'Zu den Notizen').click();
-  await button(page,'Markdown').click();
+  await button(page,'MD bearbeiten').click();
   const png = await readFile('templates/icon-192.png');
   let release!: () => void;
   const pause = new Promise<void>(resolve => { release = resolve; });
@@ -998,7 +1000,7 @@ test('quiet date hints, mobile register and calendar tables', async ({page},info
   await button(page,'Lesen').click();
   await expect(page.locator('article tbody tr')).toHaveCount(5);
   await expect(page.locator('article')).toContainText('Do, 29.02.2024');
-  await button(page,'Markdown').click();
+  await button(page,'MD bearbeiten').click();
   await key.press('ControlOrMeta+z');
   await expect(editor).not.toContainText('29.02.2024');
   await key.press('ControlOrMeta+a');
@@ -1052,7 +1054,7 @@ test.describe('mobile note editor',()=>{
     await hint.tap();
     await button(page,'Lesen').tap();
     await expect(page.locator('article td')).toHaveText(['A | B','31.12.2031','C','01.01.2032']);
-    await button(page,'Markdown').tap();
+    await button(page,'MD bearbeiten').tap();
     await key.press('ControlOrMeta+a');
     await button(page,'Ausschneiden und in neue Notiz einfügen').tap();
     await expect(page.locator('.selection-preview')).toContainText('Ort');
@@ -1112,7 +1114,7 @@ test('move three Markdown lines only on confirmation and preserve the source on 
   await unlock(page);
   await button(page,'Notizen').click();
   await page.locator('.note-list button').filter({hasText:'Quelle'}).click();
-  await button(page,'Markdown').click();
+  await button(page,'MD bearbeiten').click();
   await expect(editor.locator('.cm-line')).toHaveText(['Davor','Danach']);
 
   await page.setViewportSize({width:1200,height:900});
@@ -1131,11 +1133,11 @@ test('move three Markdown lines only on confirmation and preserve the source on 
   await unlock(page);
   await button(page,'Notizen').click();
   await page.locator('.note-list button').filter({hasText:'Quelle'}).click();
-  await button(page,'Markdown').click();
+  await button(page,'MD bearbeiten').click();
   await expect(editor.locator('.cm-line')).toHaveText(['Davor',/^\[Packliste\]\(diary-note:[a-f0-9-]{36}\)$/,'Danach']);
   await button(page,'Lesen').click();
   await page.locator('article').getByRole('button',{name:'Packliste'}).click();
-  await button(page,'Markdown').click();
+  await button(page,'MD bearbeiten').click();
   await expect(editor.locator('.cm-line')).toHaveText([...lines.slice(1,4),'']);
 });
 
@@ -1324,7 +1326,7 @@ test('Markdown image dimensions, safe suffix handling and standalone help',async
   await expect(page.locator('article [onload],article [style]')).toHaveCount(0);
   await page.setViewportSize({width:360,height:800});
   await expect.poll(()=>images.first().evaluate(img=>img.getBoundingClientRect().width)).toBeLessThan(320);
-  await button(page,'Markdown').click();
+  await button(page,'MD bearbeiten').click();
   await button(page,'Hilfe zum Editor').click();
   const help=page.getByRole('dialog',{name:'Schreibhilfe'});
   await expect(help.locator('.format-guide')).toContainText('{width=320}');
@@ -1414,7 +1416,7 @@ test('image retention respects Undo and an older offline draft survives pruning 
     await button(old,'Lesen').click();
     await expect(old.locator('article')).toContainText('nicht verfügbar');
     await old.unroute('**/api/attachments/*');
-    await button(old,'Markdown').click();
+    await button(old,'MD bearbeiten').click();
     await button(old,'Lesen').click();
     await expect(old.locator('article img')).toHaveJSProperty('naturalWidth',192);
   } finally { await old.close(); }

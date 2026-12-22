@@ -1,7 +1,7 @@
 import type { AccountProfile } from './Profile';
 import { decodeImage, loadImage } from './images';
 import { useEffect, useState, useRef, useLayoutEffect, useMemo } from 'preact/hooks';
-import { BookMarked, ChevronDown, Download, FileText, Pencil, Plus, Search, Trash2, Upload } from 'lucide-preact';
+import { BookMarked, ChevronDown, Download, FileText, FileSliders, Plus, Search, Trash2, Upload } from 'lucide-preact';
 import type { Book, Note } from './database';
 import { NoteEditor } from './NoteEditor';
 import { markdown } from './markdown';
@@ -192,7 +192,7 @@ export function Notes({ book, focus, csrf, account, openDay, id, choose }: {
       }
       if (saved) select(saved,destination,original ? preview : false);
     }}>
-      <h2>{edit.id ? 'Notiz umbenennen' : 'Neue Notiz'}</h2>
+      <h2>{edit.id ? 'Metadaten bearbeiten' : 'Neue Notiz'}</h2>
       {moving && <div class="selection-preview">
         <small>Aus „{moving.source.title}“ · wird beim Speichern verschoben</small>
         <p>Inhalt zu Beginn: {moving.source.body.slice(moving.from,moving.to).trim().slice(0,240)}{moving.to-moving.from > 240 && '…'}</p>
@@ -213,7 +213,7 @@ export function Notes({ book, focus, csrf, account, openDay, id, choose }: {
     </form>}
     {current && (!edit || moving) ? <section class="panel stack note-sheet" hidden={!!moving} key={current.id}>
       <div class="row wrap note-heading"><h2 class="grow">{current.title}</h2>
-        <button class="icon" aria-label="Notiz umbenennen" onClick={() => beginEdit(current)}><Pencil/></button>
+        <button class="icon" aria-label="Metadaten bearbeiten" title="Metadaten bearbeiten" onClick={() => beginEdit(current)}><FileSliders/></button>
         <button class="icon" aria-label="Markdown exportieren" onClick={() =>
           saveFile(current.title.replace(/[^\p{L}\p{N} ._-]/gu,'_')+'.md',current.body)}><Download/></button>
         <button class="icon" aria-label="Notiz löschen" onClick={() => {
@@ -222,7 +222,7 @@ export function Notes({ book, focus, csrf, account, openDay, id, choose }: {
       </div>
       <div class="options note-tabs">
         <button aria-pressed={preview} onClick={() => show(true)}>Lesen</button>
-        <button aria-pressed={!preview} onClick={() => show(false)}>Markdown</button>
+        <button aria-pressed={!preview} onClick={() => show(false)}>MD bearbeiten</button>
       </div>
       <NoteEditor account={account} write={()=>show(false)} preview={preview || !!moving} note={current} notes={notes} book={book}
         move={(from,to) => beginEdit(selectionForm(current,from,to,'move'))}

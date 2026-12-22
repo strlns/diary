@@ -6,7 +6,7 @@
 
 Eine gespeicherte Notiz öffnet sich weiterhin in **Lesen**, eine neue in **Markdown**. Als dritter Reiter kommt **Visuell** hinzu. Beim ersten Versuch heißt die Aktion enger gefasst „Tabelle bearbeiten“ und steht direkt an geeigneten Tabellen. Den dritten Reiter erst zeigen, wenn auch Fließtext, Listen, Links und Bilder bearbeitbar sind.
 
-Beispiel Wochenplan. Ich tippe in der Tabelle auf „Suppe“, ersetze es durch „Pasta“, füge darunter eine Zeile ein und übernehme den nächsten Tag. Das Datum bleibt gewöhnlicher Text. Ein Tipp auf „Lesen“ zeigt die fertige Tabelle. In „Markdown“ kann ich die drei Aktionen mit ⌘Z bzw. Strg+Z einzeln zurücknehmen. Eine Notizverknüpfung in der Nachbarzelle behält ihre ID, ein Foto darunter seine Größe.
+Beispiel Wochenplan. Ich tippe in der Tabelle auf „Suppe“, ersetze es durch „Pasta“, füge darunter eine Zeile ein und übernehme den nächsten Tag. Das Datum bleibt gewöhnlicher Text. Ein Tipp auf „Lesen“ zeigt die fertige Tabelle. In „MD bearbeiten“ kann ich die drei Aktionen mit ⌘Z bzw. Strg+Z einzeln zurücknehmen. Eine Notizverknüpfung in der Nachbarzelle behält ihre ID, ein Foto darunter seine Größe.
 
 Die drei Ansichten verwenden denselben Notiztext. Öffnen, Auswählen und Wechseln lösen keinen Schreibvorgang aus. Lässt sich eine Stelle visuell nicht sicher ändern, bleibt sie sichtbar und erhält „In Markdown bearbeiten“. Das öffnet den Quelltext an der passenden Stelle. Kein automatisches Reparieren beim Öffnen.
 

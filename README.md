@@ -122,7 +122,7 @@ und dessen Anhänge. Das Serverbackup umfasst auch die Profile.
 ### Schreiben in Notizen
 
 Das Fragezeichen rechts an der Werkzeugleiste öffnet die Schreibhilfe.
-Gespeicherte Notizen öffnen sich in „Lesen“, neue direkt in „Markdown“.
+Gespeicherte Notizen öffnen sich in „Lesen“, neue direkt in „MD bearbeiten“.
 Auf dem Handy klappt die Liste nach der Auswahl ein. Mit „Liste“ oder
 Strg/⌘ + K kommst du zurück zur Suche.
 
