@@ -122,8 +122,14 @@ und dessen Anhänge. Das Serverbackup umfasst auch die Profile.
 ### Schreiben in Notizen
 
 Das Fragezeichen rechts an der Werkzeugleiste öffnet die Schreibhilfe.
-Auf dem Handy klappt das Register nach der Notizauswahl ein. Über
-„Register“ oder Strg/⌘ + K kommst du zurück zur Notizsuche.
+Gespeicherte Notizen öffnen sich in „Lesen“, neue direkt in „Markdown“.
+Auf dem Handy klappt die Liste nach der Auswahl ein. Mit „Liste“ oder
+Strg/⌘ + K kommst du zurück zur Suche.
+
+Tab fügt standardmäßig einen Tabulator am Cursor ein. Über die
+Editor-Einstellungen neben der Hilfe kannst du für dein Konto stattdessen
+die ganze Zeile einrücken lassen. Die Wahl liegt im Profil und gilt auch
+auf anderen Geräten nach dem erneuten Laden.
 
 - Markiere mindestens drei Markdown-Zeilen und wähle „In neue Notiz“.
   Der Dialog zeigt den Textanfang und übernimmt den bisherigen Ordner.
@@ -169,25 +175,26 @@ Auf dem Handy klappt das Register nach der Notizauswahl ein. Über
   weiter, um das Datum wegzulassen. Ohne Jahreszahl wird das nächstgelegene
   passende Datum angenommen. Bei Schaltjahren am besten das Jahr angeben.
 - Enter führt auch nummerierte Listen, Aufgaben und Zitate fort. Ein weiterer
-  Druck auf Enter beendet den leeren Punkt. Tab und Umschalt+Tab ändern die
-  Einrückung. Folgetage beziehen sich auf die jeweilige Listenebene.
+  Druck auf Enter beendet den leeren Punkt. Bei leeren Listenpunkten oder markierten
+  Zeilen ändern Tab und Umschalt+Tab die Einrückung. Folgetage beziehen sich auf die jeweilige Listenebene.
   Bei offenem Datumsvorschlag mit „Einrücken“ oder Strg/⌘ + ] einen
   Unterpunkt beginnen. Enter auf einem leeren Unterpunkt führt eine Ebene
   zurück. Esc gefolgt von Tab verlässt den Editor.
 - Die Werkzeugleiste lässt sich auf dem Handy seitlich scrollen. In Tabellen
   mit führenden `|` wechseln Tab und Umschalt+Tab die Zelle. Du kannst die
   Tabelle ausrichten und Zeilen oder Spalten ergänzen. Auch hier funktioniert
-  die Datumsauswahl. Die Vorschau dient zum Lesen.
+  die Datumsauswahl.
 - ⌘B und ⌘I formatieren Text. ⌘Z und ⇧⌘Z machen Änderungen rückgängig und
   wiederholen sie. Unter Windows verwende Strg+B, Strg+I, Strg+Z und Strg+Y.
-  Der Verlauf bleibt beim Wechsel zwischen Schreiben und Vorschau erhalten.
+  Der Verlauf bleibt beim Wechsel zwischen Markdown und Lesen erhalten.
   Er liegt nur im offenen Editor und endet etwa beim Wechsel der Notiz,
   Sperren oder Neuladen.
 
 ### Bilder in Notizen
 
 Mit „Bild einfügen“ den Systemdialog öffnen. Je nach Gerät bietet dieser auch
-die Kamera an. Am Desktop ein Bild in das Schreibfeld ziehen. Jeweils ein
+die Kamera an. Am Desktop ein Bild an die gewünschte Stelle im Markdown ziehen.
+In der Leseansicht fügt die App es am Ende ein und öffnet den Editor. Jeweils ein
 JPEG oder PNG bis 16 MiB, 32 Megapixel und 16.384 Pixel Kantenlänge auswählen.
 Der Browser kodiert das Bild ohne die ursprünglichen Metadaten neu und
 verkleinert es auf höchstens 2048 Pixel Kantenlänge. Die Originaldatei selbst

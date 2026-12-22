@@ -225,7 +225,7 @@ export function Workspace({ expired, account, vault, user, csrf, leave, replace,
         </div>
       </div>}
       {page === 'Tagebuch' && <Journal book={book} day={day} select={select} notes={() => navigate('Notizen')} fields={() => navigate('Felder')}/>}
-      {page === 'Notizen' && <Notes csrf={csrf} book={book} focus={focus}/>}
+      {page === 'Notizen' && <Notes account={account} csrf={csrf} book={book} focus={focus}/>}
       {page === 'Felder' && <Fields book={book}/>}
       {page === 'Sicherung' && <section class="panel stack">
         <h2>Verschlüsseltes Backup</h2>

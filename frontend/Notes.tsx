@@ -1,3 +1,4 @@
+import type { AccountProfile } from './Profile';
 import { decodeImage, loadImage } from './images';
 import { useEffect, useState, useRef, useLayoutEffect, useMemo } from 'preact/hooks';
 import { BookMarked, ChevronDown, Download, FileText, Pencil, Plus, Search, Trash2, Upload } from 'lucide-preact';
@@ -56,6 +57,7 @@ function Preview({ book, csrf, body, open }: {
           }
           const img = new Image();
           img.alt = alt;
+          img.draggable = false;
           img.loading = 'lazy';
           const width = Number(slot.dataset.width);
           const height = Number(slot.dataset.height);
@@ -79,13 +81,13 @@ function Preview({ book, csrf, body, open }: {
   }} dangerouslySetInnerHTML={{ __html: rendered.html || '<p>Diese Notiz ist leer.</p>' }}/>;
 }
 
-export function Notes({ book, focus, csrf }: { book: Book; focus: number; csrf: string }) {
+export function Notes({ book, focus, csrf, account }: { account:AccountProfile; book: Book; focus: number; csrf: string }) {
   const notes = book.notes();
   const [id, choose] = useState<number>();
   const [query, search] = useState('');
   const [folder, filter] = useState<string>();
   const [folded, fold] = useState(false);
-  const [preview, show] = useState(false);
+  const [preview, show] = useState(true);
   const [edit, setEdit] = useState<NoteForm>();
   const moving = edit?.selection?.action === 'move' ? edit.selection : undefined;
   const titleField = useRef<HTMLInputElement>(null);
@@ -105,8 +107,8 @@ export function Notes({ book, focus, csrf }: { book: Book; focus: number; csrf: 
     setFolderChoice(index < 0 ? '' : String(index));
     fail(''); setEdit(note);
   }
-  function select(id: number, destination?: string) {
-    fold(true); choose(id); show(false); setEdit(undefined); fail('');
+  function select(id: number, destination?: string, read = true) {
+    fold(true); choose(id); show(read); setEdit(undefined); fail('');
     if (destination !== undefined || !matches.some(n => n.id === id)) {
       search('');
       if ((destination ?? notes.find(n=>n.id===id)?.folder) !== folder) filter(undefined);
@@ -137,9 +139,11 @@ export function Notes({ book, focus, csrf }: { book: Book; focus: number; csrf: 
   return <div class="notes">
     <section class={'panel stack note-index'+(folded ? ' folded' : '')}>
       <div class="row index-heading">
-        <h3><BookMarked/>Register <small>{matches.length}</small></h3>
+        <h3><BookMarked/>{matches.length===notes.length
+          ? notes.length+(notes.length===1 ? ' Notiz' : ' Notizen')
+          : matches.length+' von '+notes.length}</h3>
         <button class="plain" aria-expanded={!folded} aria-controls="note-register"
-          onClick={()=>fold(!folded)}><BookMarked/>Register ({matches.length})<ChevronDown/></button>
+          onClick={()=>fold(!folded)}><BookMarked/>Liste ({matches.length})<ChevronDown/></button>
         <button class="primary" onClick={() => beginEdit({folder})}><Plus/>Neue Notiz</button>
       </div>
       <div id="note-register" class="stack">
@@ -182,7 +186,7 @@ export function Notes({ book, focus, csrf }: { book: Book; focus: number; csrf: 
       } else if (!edit.id) {
         saved = book.saveNote(title,destination,edit.body ?? '');
       }
-      if (saved) select(saved,destination);
+      if (saved) select(saved,destination,original ? preview : false);
     }}>
       <h2>{edit.id ? 'Notiz umbenennen' : 'Neue Notiz'}</h2>
       {moving && <div class="selection-preview">
@@ -209,21 +213,22 @@ export function Notes({ book, focus, csrf }: { book: Book; focus: number; csrf: 
         <button class="icon" aria-label="Markdown exportieren" onClick={() =>
           saveFile(current.title.replace(/[^\p{L}\p{N} ._-]/gu,'_')+'.md',current.body)}><Download/></button>
         <button class="icon" aria-label="Notiz löschen" onClick={() => {
-          if (confirm('„'+current.title+'“ wirklich löschen?')) book.deleteNote(current);
+          if (confirm('„'+current.title+'“ wirklich löschen?')) { book.deleteNote(current); show(true); }
         }}><Trash2/></button>
       </div>
       <div class="options note-tabs">
-        <button aria-pressed={!preview} onClick={() => show(false)}>Schreiben</button>
-        <button aria-pressed={preview} onClick={() => show(true)}>Vorschau</button>
+        <button aria-pressed={preview} onClick={() => show(true)}>Lesen</button>
+        <button aria-pressed={!preview} onClick={() => show(false)}>Markdown</button>
       </div>
-      <div hidden={preview}><NoteEditor preview={preview || !!moving} note={current} notes={notes} book={book}
+      <NoteEditor account={account} write={()=>show(false)} preview={preview || !!moving} note={current} notes={notes} book={book}
         move={(from,to) => beginEdit(selectionForm(current,from,to,'move'))}
-        createLinked={({title,from,to}) => beginEdit({...selectionForm(current,from,to,'link'),title})}/></div>
-      {preview && <Preview book={book} csrf={csrf} body={current.body} open={open}/>}
+        createLinked={({title,from,to}) => beginEdit({...selectionForm(current,from,to,'link'),title})}>
+        {preview && <Preview book={book} csrf={csrf} body={current.body} open={open}/>}
+      </NoteEditor>
       {links?.length ? <div class="row wrap"><small>Rückverweise</small>{links.map(n =>
         <button onClick={() => select(n.id)}>{n.title}</button>)}</div> : null}
     </section> : !edit && <section class="panel stack"><h2>Platz für deine Gedanken</h2>
-      <p>Lege eine Notiz an oder importiere eine Markdown-Datei. Verknüpfe Notizen über die Linkauswahl und öffne sie in der Vorschau.</p>
+      <p>Lege eine Notiz an oder importiere eine Markdown-Datei. Verknüpfe Notizen über die Linkauswahl und öffne sie in der Leseansicht.</p>
     </section>}
   </div>;
 }

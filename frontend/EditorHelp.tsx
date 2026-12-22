@@ -54,7 +54,7 @@ function QuickGuide() {
 export function HelpPage() {
   return <main class="editor-help help-page">
     <h1>Schreibhilfe</h1>
-    <p>Schreibe in Markdown. In der Vorschau siehst du die Formatierung. Mit Strg/⌘ + Z kannst du auch nach einem Wechsel zur Vorschau Änderungen zurücknehmen.</p>
+    <p>Schreibe in Markdown. In der Leseansicht siehst du die Formatierung. Mit Strg/⌘ + Z kannst du auch nach einem Wechsel zur Leseansicht Änderungen zurücknehmen.</p>
     <QuickGuide/>
     <h2>Absätze und Text</h2>
     <p>Lass zwischen Absätzen eine Zeile frei. Zwei Leerzeichen oder ein Backslash vor dem Zeilenende erzwingen einen Umbruch. Ein Backslash vor einem Satzzeichen wie <code>\*</code> zeigt das Zeichen wörtlich.</p>
@@ -65,7 +65,7 @@ export function HelpPage() {
     <pre>{'| Tag | Plan | Dauer |\n| :--- | :---: | ---: |\n| Mo | Lesen | 30 min |'}</pre>
     <h2>Links und Bilder</h2>
     <p>Schreibe <code>[Beispiel](https://example.org)</code> für einen Weblink. Webadressen mit HTTP oder HTTPS sind anklickbar. Mit <code>[[</code> wählst du eine Notiz. Ihre ID bleibt beim Umbenennen gültig. Externe Bilder werden nicht geladen.</p>
-    <p>Wähle ein Bild über das Bildsymbol. Lass die erzeugte ID stehen und ergänze die Größe direkt hinter der runden Klammer. Die Werte sind Pixel von 1 bis 4096. Die Angaben ändern nur die Vorschau. Auf schmalen Bildschirmen passt sich die Breite an.</p>
+    <p>Wähle ein Bild über das Bildsymbol oder ziehe eine JPEG- oder PNG-Datei in die Notiz. In der Leseansicht wird sie am Ende eingefügt. Lass die erzeugte ID stehen und ergänze die Größe direkt hinter der runden Klammer. Die Werte sind Pixel von 1 bis 4096. Die Angaben ändern nur die Darstellung. Auf schmalen Bildschirmen passt sich die Breite an.</p>
     <pre>{'![See](diary-image:…){width=320}\n![Wald](diary-image:…){height=180}\n![Fluss](diary-image:…){width=320 height=180}'}</pre>
     <p>Bei zwei Angaben passt das Bild in den angegebenen Rahmen. Es bleibt vollständig sichtbar und behält sein Seitenverhältnis. Andere Markdown-Programme können die Größenangabe als Text anzeigen.</p>
     <h2>Werkzeuge und Tastenkürzel</h2>
@@ -101,14 +101,14 @@ function EditorTopics({expanded=false}:{expanded?:boolean}) {
         </Topic>
         <Topic expanded={expanded} icon={ListChecks} title="Listen und Einrückung">
           <p>Beginne mit <code>- </code>, <code>1. </code> oder <code>- [ ] </code> und einem Leerzeichen. Enter führt die Liste fort. Auf einem leeren Punkt geht es eine Ebene zurück.</p>
-          <p>Tab rückt ein, Umschalt + Tab rückt aus. Nach Mo, Mi und Fr schlägt die Liste wieder Mo vor. Tab übernimmt einen offenen Vorschlag. Nutze dann „Einrücken“ für eine Unterliste.</p>
+          <p>Tab fügt am Cursor einen Tabulator ein. In den Editor-Einstellungen kannst du stattdessen die ganze Zeile einrücken lassen. Tab rückt markierte Zeilen und leere Listenpunkte ein, Umschalt + Tab rückt aus. Nach Mo, Mi und Fr schlägt die Liste wieder Mo vor. Tab übernimmt einen offenen Vorschlag. Nutze dann „Einrücken“ für eine Unterliste.</p>
           <p>Esc und danach Tab verlässt den Editor.</p>
         </Topic>
         <Topic expanded={expanded} icon={Link2} title="Notizlinks und Markdown">
           <p>Markiere mindestens drei Zeilen und wähle „In neue Notiz“. Mit „Link zur neuen Notiz hinterlassen“ ersetzt du die Auswahl durch einen Link. Erst beim Speichern wird der Text verschoben. Abbrechen erhält Text und Markierung.</p>
           <p>Tippe <code>[[</code> und einen Titel. Wähle eine Notiz oder lege eine an. Zum Aktualisieren eines Linktexts öffne das Linksymbol mit dem Cursor im Link.</p>
           <p><code>## Titel</code> erzeugt eine Überschrift. <code>**fett**</code> und <code>*kursiv*</code> funktionieren auch mit Strg/⌘ + B und Strg/⌘ + I.</p>
-          <p>Strg/⌘ + Z macht Änderungen auch nach einem Wechsel zur Vorschau rückgängig.</p>
+          <p>Strg/⌘ + Z macht Änderungen auch nach einem Wechsel zur Leseansicht rückgängig.</p>
         </Topic>
         <Topic expanded={expanded} icon={ImagePlus} title="Bilder und Export">
           <p>Wähle ein JPEG oder PNG über das Bildsymbol oder ziehe es in den Editor. Ersetze „Bild“ in den eckigen Klammern durch deine Beschreibung.</p>

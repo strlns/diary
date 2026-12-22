@@ -1,11 +1,14 @@
+import type { ComponentChildren } from 'preact';
+import type { AccountProfile } from './Profile';
+import type { Profile } from './api';
 import { prepareImage } from './images';
 import { message } from './common';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { Scissors, ImagePlus, Bold, Italic, List, ListOrdered, ListChecks, IndentIncrease, IndentDecrease,
+import { Settings2, Scissors, ImagePlus, Bold, Italic, List, ListOrdered, ListChecks, IndentIncrease, IndentDecrease,
   CalendarDays, Link2, Table2, Undo2, Redo2, Heading2 } from 'lucide-preact';
 import { EditorView, keymap, highlightActiveLine, placeholder, type Command } from '@codemirror/view';
 import { Annotation, EditorState, Prec } from '@codemirror/state';
-import { isolateHistory, history, historyKeymap, defaultKeymap, indentMore, indentLess, undo, redo } from '@codemirror/commands';
+import { isolateHistory, history, historyKeymap, defaultKeymap, insertTab, indentMore, indentLess, undo, redo } from '@codemirror/commands';
 import { autocompletion, acceptCompletion, startCompletion, selectedCompletion, completionKeymap } from '@codemirror/autocomplete';
 import { markdown, deleteMarkupBackward, insertNewlineContinueMarkupCommand } from '@codemirror/lang-markdown';
 import { syntaxTree } from '@codemirror/language';
@@ -56,11 +59,12 @@ function continueList(view: EditorView) {
 }
 
 // Empty markers can change levels without rewriting text the user already typed.
+const emptyItem = /^( *)([-*+]|\d+[.)]) (?:\[ \] )?$/;
 function indentItem(view: EditorView, backwards = false) {
   const {state} = view;
   const {head,empty} = state.selection.main;
   const line = state.doc.lineAt(head);
-  const marker = /^( *)([-*+]|\d+[.)]) (?:\[ \] )?$/.exec(line.text);
+  const marker = emptyItem.test(line.text);
   if (empty && head === line.to && marker) {
     let item = syntaxTree(state).resolveInner(head,-1);
     while (item.parent && item.name !== 'ListItem') item = item.parent;
@@ -82,9 +86,14 @@ function indentItem(view: EditorView, backwards = false) {
   return backwards ? indentLess(view) : indentMore(view);
 }
 
-function tab(view: EditorView, backwards = false) {
+function tab(view: EditorView, mode: Profile['tabMode'], backwards = false) {
   if (!backwards && acceptCompletion(view)) return true;
   if (editTable(view,backwards ? 'previousCell' : 'nextCell')) return true;
+  if (!backwards && mode!=='line') {
+    const {head} = view.state.selection.main;
+    const line = view.state.doc.lineAt(head);
+    if (head!==line.to || !emptyItem.test(line.text)) return insertTab(view);
+  }
   return indentItem(view,backwards);
 }
 
@@ -96,26 +105,64 @@ function canMove(state: EditorState) {
     /\S/.test(state.sliceDoc(from,to));
 }
 
+function EditorSettings({account,close}:{account:AccountProfile; close:()=>void}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [mode,setMode] = useState(account.value.tabMode ?? 'cursor');
+  const [busy,block] = useState(false);
+  const [error,fail] = useState('');
+  useLayoutEffect(()=>{ dialog.current!.showModal(); },[]);
+  async function save() {
+    block(true); fail('');
+    try {
+      await account.save({...account.value,tabMode:mode});
+      dialog.current?.close();
+    } catch (e) { fail(message(e)); }
+    finally { block(false); }
+  }
+  return <dialog ref={dialog} class="preferences" aria-label="Editor-Einstellungen"
+    onCancel={e=>{ if (busy) e.preventDefault(); }} onClose={close}>
+    <h2>Editor-Einstellungen</h2>
+    <fieldset disabled={busy}>
+      <legend>Tabulatortaste</legend>
+      <label class="row leave-link"><input type="radio" name="tabMode" checked={mode==='cursor'}
+        onChange={()=>setMode('cursor')}/>Tabulator am Cursor einfügen</label>
+      <label class="row leave-link"><input type="radio" name="tabMode" checked={mode==='line'}
+        onChange={()=>setMode('line')}/>Ganze Zeile einrücken</label>
+      <small>Gilt für alle Notizen deines Kontos. In beiden Modi übernimmt Tab Vorschläge, wechselt Tabellenzellen und rückt leere Listenpunkte oder markierte Zeilen ein.</small>
+    </fieldset>
+    {error && <p role="alert">{error}</p>}
+    <div class="row">
+      <button disabled={busy} onClick={()=>dialog.current?.close()}>Abbrechen</button>
+      <button class="primary grow" disabled={busy || !account.ready} onClick={save}>Speichern</button>
+    </div>
+  </dialog>;
+}
+
 type Props = {
+  account: AccountProfile; children: ComponentChildren; write:()=>void;
   book: Book; note: Note; notes: Note[]; preview: boolean;
   createLinked: (draft: LinkDraft) => void;
   move: (from: number, to: number) => void;
 };
-export function NoteEditor({book,note,notes,preview,createLinked,move}: Props) {
+export function NoteEditor({book,note,notes,preview,createLinked,move,account,children,write}: Props) {
+  const [settings,configure] = useState(false);
+  const [dragging,drag] = useState(false);
   const [plan,setPlan] = useState<ReturnType<typeof datePlan>>();
   const [movable, setMovable] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView>();
-  const latest = useRef({notes,createLinked});
-  latest.current = {notes,createLinked};
+  const latest = useRef({notes,createLinked,tabMode:account.value.tabMode});
+  latest.current = {notes,createLinked,tabMode:account.value.tabMode};
   const picker = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const insertion = useRef<number>();
   const [processing, processImage] = useState(false);
   const [error, fail] = useState('');
-  async function insertImage(files: FileList, pos: number) {
+  async function insertImage(files: File[], pos: number, append = false) {
     const view = editor.current;
-    if (!view || insertion.current !== undefined || !files.length) return;
+    if (!view) return;
+    if (insertion.current !== undefined) return fail('Bitte warte, bis das erste Bild eingefügt ist.');
+    if (!files.length) return fail('Bitte eine lokale JPEG- oder PNG-Datei ablegen.');
     if (files.length !== 1) return fail('Bitte jeweils ein Bild einfügen.');
     const initial = view.state;
     insertion.current = pos;
@@ -126,8 +173,9 @@ export function NoteEditor({book,note,notes,preview,createLinked,move}: Props) {
       if (editor.current !== view) return;
       const from = insertion.current;
       const moved = view.state.doc !== initial.doc || !view.state.selection.eq(initial.selection);
-      const insert = '![Bild](diary-image:'+prepared.meta.id+')';
-      view.dispatch({changes:{from,insert}, selection:moved ? undefined : {anchor:from+2, head:from+6},
+      const prefix = append && from ? '\n\n' : '';
+      const insert = prefix+'![Bild](diary-image:'+prepared.meta.id+')';
+      view.dispatch({changes:{from,insert}, selection:moved ? undefined : {anchor:from+prefix.length+2, head:from+prefix.length+6},
         annotations:imageInsert.of(prepared), scrollIntoView:true});
       if (!moved && view.dom.isConnected && !view.dom.closest('[hidden]')) view.focus();
     } catch (e) { fail(message(e)); }
@@ -150,20 +198,6 @@ export function NoteEditor({book,note,notes,preview,createLinked,move}: Props) {
         view.update(transactions);
       },
       extensions: [
-        EditorView.domEventHandlers({
-          dragover(event) {
-            if (!event.dataTransfer?.types.includes('Files')) return false;
-            event.preventDefault();
-            return true;
-          },
-          drop(event,view) {
-            if (!event.dataTransfer?.files.length) return false;
-            event.preventDefault();
-            const pos = view.posAtCoords({x:event.clientX,y:event.clientY},false);
-            void insertImage(event.dataTransfer.files,pos);
-            return true;
-          }
-        }),
         EditorView.cspNonce.of(document.getElementById('app')!.dataset.styleNonce!),
         EditorView.contentAttributes.of({'aria-label':'Markdown',spellcheck:'false',autocorrect:'off',autocapitalize:'off'}),
         EditorState.phrases.of({'Completions':'Vorschläge','Completion options':'Vorschläge'}),
@@ -176,7 +210,7 @@ export function NoteEditor({book,note,notes,preview,createLinked,move}: Props) {
         Prec.high(dateHint),
         Prec.high(keymap.of([
           {key:'Mod-b',run:wrap('**')}, {key:'Mod-i',run:wrap('*')},
-          {key:'Tab',run:v=>tab(v),shift:v=>tab(v,true),preventDefault:true},
+          {key:'Tab',run:v=>tab(v,latest.current.tabMode),shift:v=>tab(v,latest.current.tabMode,true),preventDefault:true},
           {key:'Mod-]',run:v=>indentItem(v)}, {key:'Mod-[',run:v=>indentItem(v,true)},
           {key:'Ctrl-Space',run:openPicker},
           {key:'Enter',run:v => selectedCompletion(v.state)?.type === 'nextDay' && continueList(v)},
@@ -232,7 +266,34 @@ export function NoteEditor({book,note,notes,preview,createLinked,move}: Props) {
   function tool(label: string, Icon: typeof Bold, command: Command) {
     return <button type="button" class="icon" title={label} aria-label={label} onClick={() => run(command)}><Icon/></button>;
   }
-  return <div class="composer">
+  function fileDrag(event:DragEvent) {
+    const data = event.dataTransfer;
+    if (!data || (!data.types.includes('Files') && !data.files.length &&
+        !Array.from(data.items ?? []).some(item=>item.kind==='file'))) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    data.dropEffect = 'copy';
+    return true;
+  }
+  // Capture before CodeMirror's text drop handler, including padding and blank space.
+  return <div class={'note-content'+(dragging?' file-over':'')}
+    onDragEnterCapture={e=>{ if (fileDrag(e)) drag(true); }}
+    onDragOverCapture={e=>{ if (fileDrag(e)) drag(true); }}
+    onDragLeaveCapture={e=>{ if (!e.currentTarget.contains(e.relatedTarget as Node|null)) drag(false); }}
+    onDropCapture={e=>{
+      drag(false);
+      if (!fileDrag(e)) return;
+      const data = e.dataTransfer!;
+      const files = data.files.length ? Array.from(data.files)
+        : Array.from(data.items).map(item=>item.getAsFile()).filter((f):f is File=>!!f);
+      const view = editor.current!;
+      const pos = preview ? view.state.doc.length : view.posAtCoords({x:e.clientX,y:e.clientY},false);
+      if (preview) write();
+      void insertImage(files,pos,preview);
+    }}>
+    {dragging && <span class="drop-label">{preview?'Bild am Ende einfügen':'Bild hier einfügen'}</span>}
+    {children}
+    <div class="composer" hidden={preview}>
     <div class={'editor-bar'+(movable ? ' has-selection' : '')}>
       {movable && <button type="button" class="move-note" disabled={processing}
         title="Ausschneiden und in neue Notiz einfügen" aria-label="Ausschneiden und in neue Notiz einfügen"
@@ -248,7 +309,7 @@ export function NoteEditor({book,note,notes,preview,createLinked,move}: Props) {
         <button class="icon" title="Bild einfügen" aria-label="Bild einfügen" disabled={processing}
           onClick={() => input.current?.click()}><ImagePlus/></button>
         <input hidden ref={input} type="file" accept="image/*" aria-label="Bild auswählen" onChange={e => {
-          if (e.currentTarget.files) void insertImage(e.currentTarget.files,editor.current!.state.selection.main.head);
+          if (e.currentTarget.files) void insertImage(Array.from(e.currentTarget.files),editor.current!.state.selection.main.head);
           e.currentTarget.value = '';
         }}/>
         {tool('Fett',Bold,wrap('**'))}
@@ -263,6 +324,10 @@ export function NoteEditor({book,note,notes,preview,createLinked,move}: Props) {
         {tool('Rückgängig',Undo2,undo)}
         {tool('Wiederholen',Redo2,redo)}
       </div>
+      <button class="icon help-trigger" type="button" aria-haspopup="dialog" disabled={!account.ready && !account.failed}
+        aria-label={account.failed?'Profil erneut laden':'Editor-Einstellungen'} title={account.failed?'Profil erneut laden':'Editor-Einstellungen'}
+        onClick={()=>account.failed ? account.reload() : configure(true)}><Settings2/></button>
+      {settings && <EditorSettings account={account} close={()=>{configure(false); editor.current?.focus();}}/>}
       <EditorHelp/>
     </div>
     {plan && !preview && editor.current?.state.doc===plan.doc && <DateCopy plan={plan} view={editor.current} clear={()=>setPlan(undefined)}/>}
@@ -282,5 +347,6 @@ export function NoteEditor({book,note,notes,preview,createLinked,move}: Props) {
     {error && <p role="alert">{error}</p>}
     <div class="editor" ref={host}/>
     <small class="note-hints"><span><b>[[</b> Notiz</span><span><b>Montag</b> Datum</span><span><b>@d+3</b> in 3 Tagen</span><span><b>Esc → Tab</b> Editor verlassen</span></small>
+    </div>
   </div>;
 }

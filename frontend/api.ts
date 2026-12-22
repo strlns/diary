@@ -97,7 +97,7 @@ export async function attachment(csrf: string, id: string, body?: Bytes) {
 export type Scheme = 'indigo' | 'mint' | 'berry' | 'amber' | 'ocean';
 export type Profile = {
   revision: number; art: 'lake' | 'dawn' | 'aurora' | 'photo';
-  scheme: Scheme | 'auto'; photo: string | null;
+  tabMode: 'cursor' | 'line'; scheme: Scheme | 'auto'; photo: string | null;
 };
 export async function profile(csrf: string): Promise<Profile> {
   return (await request('profile', csrf)).json();

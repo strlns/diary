@@ -21,9 +21,10 @@ Das Layout `protected` wurde lokal mit Apache, TLS, PHP-FPM und auf httpdocs beg
 ## Markdown-Editor
 
 Der Playwright-Test „Markdown editor“ prüft in Chrome Überschrift und
-Fließtext, Autosave, Vorschau, Fokus, Undo/Redo und Cursorposition. Er prüft
+Fließtext, Autosave, Leseansicht, Fokus, Undo/Redo und Cursorposition. Er prüft
 auch Wikilinks, Folgetag, Einrückung, Aufgaben, Datumsauswahl in Tabellen,
-Tab-Navigation, Zeilen und Spalten sowie erneutes Entsperren. Screenshots
+Tab-Navigation, Zeilen und Spalten sowie beide Tab-Modi und die gespeicherte
+Auswahl nach erneutem Entsperren. Screenshots
 entstehen bei 1400 und 390 Pixeln Breite. Das ersetzt keinen Test der
 Bildschirmtastatur auf iOS. Die Datumstests lassen sich zusätzlich mit
 `TZ=Europe/Berlin node --test tests/dates.test.mjs` ausführen.
@@ -39,7 +40,9 @@ Die Playwright-Tests verwenden erzeugte JPEG-Daten und das lokale PNG-Icon.
 Sie prüfen Dateidialog, Ablehnung eines falsch benannten SVG, Drag & Drop,
 verschlüsselte Übertragung, Upload-Abbruch, Rettungsexport, erneutes Öffnen
 eines lokalen Stands und paralleles Schreiben bei verzögerter Bildbestätigung.
-Eine zweite Browsersitzung öffnet die Vorschau bei 390 Pixeln Breite.
+Der Desktop-Test zieht eine PNG-Datei über die freie Editorfläche, prüft das
+Bild nach einem Reload und macht einen zweiten Drop in der Leseansicht rückgängig.
+Eine zweite Browsersitzung öffnet die Leseansicht bei 390 Pixeln Breite.
 Der Importtest verwirft abgeschnittene und veränderte DIARY003-Dateien und
 prüft die Wiederherstellung auf einem leeren und auf einem bestehenden Konto.
 Die API-Tests prüfen die Sitzung, CSRF, Nutzertrennung, Größenlimit und
@@ -50,7 +53,7 @@ eines Mobilgeräts sind damit nicht getestet.
 Die Editor-Tests prüfen außerdem Datumsvorschläge beim Wechsel zwischen
 Listenebenen, das Ausrücken leerer Unterpunkte und die Ordnerfilter.
 Die Datumsprüfung umfasst Wochentage, Schaltjahre, Jahreswechsel und
-Zeitumstellung. Im Browser werden die Schreibhilfe, das mobile Register,
+Zeitumstellung. Im Browser werden die Schreibhilfe, die mobile Notizliste,
 ein Tipp auf einen Vorschlag in der zweiten Tabellenspalte, das Füllen
 eines Zeitraums, das Ablehnen belegter Zellen und Undo geprüft.
 

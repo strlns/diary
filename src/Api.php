@@ -75,6 +75,7 @@ final class Api
         $current = $row ? json_decode($row['settings'], true, 8, JSON_THROW_ON_ERROR) : [
             'art' => 'lake', 'scheme' => 'auto', 'photo' => null
         ];
+        $current += ['tabMode' => 'cursor'];
         if ($method === 'GET') $this->json(['revision' => $revision] + $current);
 
         $raw = file_get_contents('php://input', false, null, 0, 1400001);
@@ -82,7 +83,8 @@ final class Api
         $input = json_decode($raw, true, 8);
         $art = $input['art'] ?? null;
         $scheme = $input['scheme'] ?? null;
-        if (!in_array($art, ['lake','dawn','aurora','photo'], true) ||
+        $tabMode = $input['tabMode'] ?? $current['tabMode'];
+        if (!in_array($tabMode, ['cursor','line'], true) || !in_array($art, ['lake','dawn','aurora','photo'], true) ||
             !in_array($scheme, ['auto','indigo','berry','amber','mint','ocean'], true)) {
             $this->json(['error' => 'Ungültige Profilauswahl.'], 400);
         }
@@ -99,7 +101,7 @@ final class Api
             }
             $photo = base64_encode($jpeg);
         }
-        $settings = json_encode(compact('art','scheme','photo'), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        $settings = json_encode(compact('art','scheme','photo','tabMode'), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
         $saved = $revision === 0
             ? $this->storage->query('INSERT INTO profiles VALUES (?,1,?) ON CONFLICT(user_id) DO NOTHING', [$user,$settings])
             : $this->storage->query('UPDATE profiles SET settings = ?, revision = revision + 1 WHERE user_id = ? AND revision = ?',

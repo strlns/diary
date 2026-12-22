@@ -7,7 +7,7 @@ import { Landscape } from './Landscape';
 
 const colors = { indigo:'Indigo', mint:'Minze', berry:'Beere', amber:'Bernstein', ocean:'Ozean' };
 const scenes = { lake:'Mondsee', dawn:'Abendrot', aurora:'Nordlicht' };
-const initial: Profile = { revision:0, art:'lake', photo:null, scheme:'auto' };
+const initial: Profile = { revision:0, tabMode:'cursor', art:'lake', photo:null, scheme:'auto' };
 
 function dominant(bitmap: ImageBitmap): Scheme {
   const canvas = document.createElement('canvas');
