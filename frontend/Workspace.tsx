@@ -11,7 +11,7 @@ import type { User } from './api';
 import type { PageState } from './pages';
 import { Sync } from './sync';
 import { Fields } from './Fields';
-import { Notes } from './Notes';
+import { linkedNote, Notes } from './Notes';
 import { iso, Journal } from './Journal';
 import { backupFile, Brand, LicenseLinks, message, Password, password, UpdateNotice } from './common';
 
@@ -90,7 +90,8 @@ export function Workspace({ expired, account, vault, user, csrf, leave, replace,
 
   // Cover immediately, even when a write or network request is still in flight.
   useLayoutEffect(() => {
-    const timeout = 10 * 60_000;
+    const seconds=Number(document.getElementById('app')?.dataset.vaultIdle);
+    const timeout=(Number.isInteger(seconds) && seconds>0 && seconds<=2592000 ? seconds : 600)*1000;
     let deadline = Date.now() + timeout;
     let timer: number;
     const channel = new BroadcastChannel('diary-lock');
@@ -104,7 +105,7 @@ export function Workspace({ expired, account, vault, user, csrf, leave, replace,
         deadline = Date.now() + timeout;
       }
       clearTimeout(timer);
-      timer = window.setTimeout(check, deadline - Date.now());
+      timer = window.setTimeout(check, Math.min(deadline - Date.now(), 2147483647));
     }
     const events = ['keydown','pointerdown','input','wheel','focus','pageshow'];
     events.forEach(name => window.addEventListener(name,check,true));
@@ -225,7 +226,10 @@ export function Workspace({ expired, account, vault, user, csrf, leave, replace,
           {status.error && <button onClick={() => exit(false)}>{status.conflict ? 'Serverstand laden' : 'Zur Anmeldung'}</button>}
         </div>
       </div>}
-      {page === 'Tagebuch' && <Journal book={book} day={day} select={select} notes={() => navigate('Notizen')} fields={() => navigate('Felder')}/>}
+      {page === 'Tagebuch' && <Journal book={book} day={day} select={select} tabMode={account.value.tabMode ?? 'cursor'} openNote={target=>{
+        const note=linkedNote(book.notes(),target);
+        if (note) { navigate('Notizen'); chooseNote(note.id); }
+      }} notes={() => navigate('Notizen')} fields={() => navigate('Felder')}/>}
       {page === 'Notizen' && <Notes account={account} csrf={csrf} book={book} focus={focus}
         id={noteId} choose={chooseNote} openDay={value=>{
           select(value);

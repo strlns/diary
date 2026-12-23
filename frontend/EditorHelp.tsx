@@ -11,18 +11,23 @@ function Topic({title,icon:Icon,children,expanded}: {
   </details>;
 }
 
-export function EditorHelp() {
+export function EditorHelp({visual=false}:{visual?:boolean}) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const heading=visual ? 'visual-help-title' : 'editor-help-title';
   return <>
     <button class="icon help-trigger" type="button" aria-label="Hilfe zum Editor" title="Hilfe zum Editor"
       aria-haspopup="dialog" onClick={()=>dialog.current?.showModal()}><CircleHelp/></button>
-    <dialog ref={dialog} class="editor-help" aria-labelledby="editor-help-title"
+    <dialog ref={dialog} class="editor-help" aria-labelledby={heading}
       onClick={e=>{ if (e.target === e.currentTarget) dialog.current?.close(); }}>
       <div>
-        <div class="row"><h2 id="editor-help-title" class="grow">Schreibhilfe</h2>
+        <div class="row"><h2 id={heading} class="grow">Schreibhilfe</h2>
           <button type="button" class="icon" aria-label="Hilfe schließen" onClick={()=>dialog.current?.close()}><X/></button>
         </div>
         <a class="help-more" href="./#schreibhilfe" target="_blank" rel="noopener noreferrer">Ausführliche Anleitung ↗ <small>Neuer Tab</small></a>
+        {visual && <p>Schreibe direkt im Text. Enter beginnt einen Absatz, Umschalt+Enter fügt einen Zeilenumbruch ein. Markiere einen Link vollständig und öffne das Linksymbol, um das Ziel zu ändern.
+          Über das Symbol am Bild kannst du seine Anzeigegröße und seinen Alternativtext ändern.
+          Die Schere verschiebt markierten Text nach Bestätigung in eine neue Notiz.
+          Bei komplexem Markdown oder fehlender Schere kannst du im Markdown-Editor weiterarbeiten.</p>}
         <QuickGuide/>
         <EditorTopics/>
       </div>
@@ -96,6 +101,8 @@ function EditorTopics({expanded=false}:{expanded?:boolean}) {
           <p>Setze das Datum an den Zeilenanfang, nach das Listenzeichen oder in dieselbe Tabellenspalte. Beispiele sind <code>MO 21.12.</code>, <code>Dienstag, 22.12.2026</code> und <code>2026-12-23</code>. Prüfe bei fehlender Jahreszahl das vorgeschlagene Jahr.</p>
         </Topic>
         <Topic expanded={expanded} icon={Table2} title="Tabellen und Zeiträume">
+          <p>Unter „Lesen“ öffnet „Tabelle bearbeiten“ die Tabelle direkt in der Notiz. Tab und Umschalt + Tab wechseln die Zelle. Neue Zeilen erscheinen darunter, Spalten rechts. Die Ausrichtung gilt für die ganze Spalte. Unter einem Datum kannst du den Folgetag übernehmen.</p>
+          <p>Die App speichert laufend. „Abbrechen“ stellt die Tabelle vom Beginn der Bearbeitung wieder her. Gestrichelte Zellen mit Formatierung oder Links bleiben in Markdown bearbeitbar.</p>
           <p>Öffne das Kalendersymbol und wähle „Zeitraum“. Die neue Tabelle enthält für jeden Tag eine Zeile, einschließlich Anfang und Ende. Maximal 366 Tage.</p>
           <p>Setze den Cursor in eine leere Zelle und wähle „Spalte füllen“, um eine bestehende Tabelle zu ergänzen. Belegte Zellen bleiben erhalten. Fehlende Zeilen werden angehängt.</p>
           <p>In Tabellen mit führenden <code>|</code> wechselst du mit Tab zur nächsten und mit Umschalt + Tab zur vorherigen Zelle.</p>

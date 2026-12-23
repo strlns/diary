@@ -47,13 +47,9 @@ for (const user of ['desktop','mobile']) test(user,async ({page},info) => {
   expect(await page.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.includes('/api/profile')))).toBe(false);
   await expect(page.getByLabel('Benutzername')).toBeFocused();
   await shot('login');
-  const source = page.getByRole('link',{name:'Quellcode (ZIP)'});
+  const source = page.getByRole('link',{name:'Quellcode auf GitHub'});
   await expect(source).toBeInViewport();
-  const archive = page.waitForEvent('download');
-  await source.click();
-  const file = await archive;
-  expect(file.suggestedFilename()).toBe('diary-source.zip');
-  expect((await readFile(await file.path())).equals(await readFile('dist/diary-source.zip'))).toBe(true);
+  await expect(source).toHaveAttribute('href','https://github.com/strlns/diary');
   if (user === 'desktop') {
     const devtools = await page.context().newCDPSession(page);
     await devtools.send('DOM.enable');
@@ -547,14 +543,14 @@ test('Markdown editor retains history across preview and completes local links, 
   await key.type('[[Ein');
   await expect(suggestion.first()).toHaveText('Einkauf');
   await key.press('Enter');
-  await expect(lines.last()).toHaveText(/^- Do, 24\.12\.: \[Einkauf\]\(diary-note:[a-f0-9-]+\)$/);
+  await expect(lines.last()).toHaveText(/^- Do, 24\.12\.: \[\[[a-f0-9-]+\]\]$/);
   await key.press('Enter');
   await expect(suggestion).toHaveText('Fr, 25.12.:');
   await key.press('Enter');
   await expect(lines.last()).toHaveText('');
   await button(page,'Wikilink').click();
   await suggestion.filter({hasText:'Einkauf'}).click();
-  await expect(lines.last()).toHaveText(/^\[Einkauf\]\(diary-note:[a-f0-9-]+\)$/);
+  await expect(lines.last()).toHaveText(/^\[\[[a-f0-9-]+\]\]$/);
   await key.press('Enter');
   await key.type('1. Test');
   await key.press('Enter');
@@ -605,7 +601,7 @@ test('Markdown editor retains history across preview and completes local links, 
   await button(page,'Editor-Einstellungen').click();
   await expect(page.getByLabel('Ganze Zeile einrücken')).toBeChecked();
   await button(page,'Abbrechen').click();
-  await expect(editor).toContainText('[Einkauf](diary-note:');
+  await expect(editor).toContainText(/\[\[[a-f0-9-]{36}\]\]/);
   expect(issues).toEqual([]);
 });
 
@@ -753,11 +749,11 @@ test('note links retain their target, refresh their label and respect deletion',
   await page.locator('.note-list button').filter({hasText:'Quelle'}).click();
   await button(page,'MD bearbeiten').click();
   const lines = editor.locator('.cm-line');
-  await expect(lines.first()).toHaveText(/^\[Ziel\]\(diary-note:[a-f0-9-]+\)$/);
+  await expect(lines.first()).toHaveText(/^\[\[[a-f0-9-]+\]\]$/);
   await expect(lines.last()).toHaveText('`[[Ziel]]`');
   const idLink = await lines.first().textContent();
   await button(page,'Lesen').click();
-  await page.locator('article').getByRole('button',{name:'Ziel',exact:true}).click();
+  await page.locator('article').getByRole('button',{name:'Neuer Titel',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Neuer Titel',exact:true})).toBeVisible();
   await page.locator('.note-list button').filter({hasText:'Quelle'}).click();
   await button(page,'MD bearbeiten').click();
@@ -768,7 +764,7 @@ test('note links retain their target, refresh their label and respect deletion',
   await button(page,'Wikilink').click();
   await expect(page.locator('.cm-completionLabel').first()).toHaveText('Neuer Titel');
   await page.keyboard.press('Enter');
-  await expect(lines.first()).toHaveText(idLink!.replace('[Ziel]','[Neuer Titel]'));
+  await expect(lines.first()).toHaveText(idLink!);
   await page.locator('.note-list button').filter({hasText:'Neuer Titel'}).click();
   page.once('dialog',d=>d.accept());
   await button(page,'Notiz löschen').click();
@@ -776,7 +772,7 @@ test('note links retain their target, refresh their label and respect deletion',
   await page.locator('.note-list button').filter({hasText:'Quelle'}).click();
   await button(page,'MD bearbeiten').click();
   await button(page,'Lesen').click();
-  await page.locator('article').getByRole('button',{name:'Neuer Titel',exact:true}).click();
+  await page.locator('article').getByRole('button',{name:'Verknüpfte Notiz',exact:true}).click();
   await expect(page.getByRole('alert')).toContainText('nicht vorhanden');
   await expect(page.getByRole('heading',{name:'Quelle',exact:true})).toBeVisible();
 });
@@ -1139,7 +1135,7 @@ test('move three Markdown lines only on confirmation and preserve the source on 
   await button(page,'Notizen').click();
   await page.locator('.note-list button').filter({hasText:'Quelle'}).click();
   await button(page,'MD bearbeiten').click();
-  await expect(editor.locator('.cm-line')).toHaveText(['Davor',/^\[Packliste\]\(diary-note:[a-f0-9-]{36}\)$/,'Danach']);
+  await expect(editor.locator('.cm-line')).toHaveText(['Davor',/^\[\[[a-f0-9-]{36}\]\]$/,'Danach']);
   await button(page,'Lesen').click();
   await page.locator('article').getByRole('button',{name:'Packliste'}).click();
   await button(page,'MD bearbeiten').click();
@@ -1520,7 +1516,7 @@ test('calendar links from notes open absolute journal days and return to the sou
   await button(page,'Tabelle anlegen').click();
   await button(page,'Lesen').click();
   const article=page.locator('article');
-  await expect(article.locator('button')).toHaveCount(3);
+  await expect(article.locator('button[data-day]')).toHaveCount(3);
   await expect(article.locator('a')).toHaveCount(0);
   const url=page.url();
   for (const [label,day] of [['Do, 29.02.2024','2024-02-29'],['Fr, 01.01.2027','2027-01-01']]) {
@@ -1531,4 +1527,510 @@ test('calendar links from notes open absolute journal days and return to the sou
     await button(page,'Notizen').click();
     await expect(page.getByRole('heading',{name:'Wochenplan'})).toBeVisible();
   }
+});
+
+const milkdownModule=/\/assets\/milkdown(?:Visual)?-[^/]+\.js(?:\?|$)/;
+
+test('visual table edits preserve Markdown, follow dates, undo and survive reload',async ({page},info)=>{
+  const errors:string[]=[];
+  let loads=0;
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(m.type()==='error') errors.push(m.text());});
+  page.on('request',req=>{
+    if(milkdownModule.test(req.url())) loads++;
+    if(!req.url().startsWith('http://127.0.0.1:18746/')) errors.push(req.url());
+  });
+  await create(page,'visual');
+  const plan=(await readFile('WYSIWYG.md','utf8')).split('~~~md\n')[1].split('~~~')[0];
+  await button(page,'Notizen').click();
+  await page.getByLabel('Markdown importieren').setInputFiles({name:'Test.md',mimeType:'text/markdown',buffer:Buffer.from(plan)});
+  await button(page,'Speichern').click();
+  await button(page,'Lesen').click();
+  const open=button(page,'Tabelle bearbeiten');
+  await expect(open).toBeVisible();
+  expect(loads).toBe(0);
+  await open.click();
+  const pane=page.locator('.visual-table');
+  const cell=(i:number,j:number)=>pane.locator('tr').nth(i).locator('td,th').nth(j);
+  await expect(cell(2,1)).toHaveText('Suppe');
+  await cell(2,1).dblclick();
+  await page.keyboard.insertText('Pasta');
+  await expect(cell(2,1)).toHaveText('Pasta');
+  await page.keyboard.press('Tab');
+  await expect(cell(2,2)).toHaveAttribute('data-current','true');
+  await page.keyboard.press('Shift+Tab');
+  await expect(cell(2,1)).toHaveAttribute('data-current','true');
+  await button(page,'+ Zeile').click();
+  await expect(cell(3,0)).toHaveAttribute('data-current','true');
+  await button(page,'Mi, 23.12.2026').click();
+  await expect(cell(3,0)).toHaveText('Mi, 23.12.2026');
+  await page.screenshot({path:info.outputPath('table.png')});
+  await button(page,'Fertig').click();
+  await expect(page.locator('article')).toContainText('Pasta');
+  await button(page,'MD bearbeiten').click();
+  const exported=async()=>{
+    const wait=page.waitForEvent('download');
+    await button(page,'Markdown exportieren').click();
+    return readFile(await (await wait).path(),'utf8');
+  };
+  const edited=plan.replace('22.12.2026 | Suppe','22.12.2026 | Pasta');
+  const row=edited.replace('\n\n![','\n|  |  |  |\n\n![');
+  const dated=row.replace('|  |  |  |','| Mi, 23.12.2026 |  |  |');
+  expect(await exported()).toBe(dated);
+  for(const expected of [row,edited,plan]) {
+    await button(page,'Rückgängig').click();
+    expect(await exported()).toBe(expected);
+  }
+  for(const expected of [edited,row,dated]) {
+    await button(page,'Wiederholen').click();
+    expect(await exported()).toBe(expected);
+  }
+  await button(page,'Lesen').click();
+  await open.click();
+  await cell(2,1).click();
+  await button(page,'+ Spalte').click();
+  await expect(cell(2,3)).toHaveText('a|b');
+  await button(page,'Rechts ausrichten').click();
+  await expect(button(page,'Rechts ausrichten')).toHaveAttribute('aria-pressed','true');
+  await page.setViewportSize({width:390,height:844});
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:info.outputPath('table-mobile.png')});
+  page.once('dialog',d=>d.accept());
+  await button(page,'− Spalte').click();
+  await expect(cell(2,2)).toHaveText('a|b');
+  await cell(1,1).click();
+  page.once('dialog',d=>d.accept());
+  await button(page,'− Zeile').click();
+  await expect(cell(1,1)).toHaveText('Pasta');
+  await button(page,'Rückgängig').click();
+  await expect(cell(1,1)).toHaveText('Suppe');
+  await button(page,'Wiederholen').click();
+  await expect(cell(1,1)).toHaveText('Pasta');
+  await button(page,'Abbrechen').click();
+  expect(await exported()).toBe(dated);
+  await synced(page);
+  await page.reload();
+  await unlock(page);
+  await button(page,'Notizen').click();
+  expect(await exported()).toBe(dated);
+  expect(errors).toEqual([]);
+});
+
+test('visual table protects rich cells, rejects unsafe input and handles a missing module',async ({page})=>{
+  const issues:string[]=[];
+  page.on('pageerror',e=>issues.push(e.message));
+  page.on('request',r=>{
+    if (new URL(r.url()).hostname!=='127.0.0.1' || r.url().endsWith('/assets/app.js')) issues.push(r.url());
+  });
+  await create(page,'visualfail');
+  await button(page,'Notizen').click();
+  const raw='| Datum | Text |\n| --- | --- |\n| [Heute](diary-day:2026-12-24) | Brot |';
+  const original=raw+'\n\n'+raw+'\n\n| A | B |\n| --- | --- |\n| A |';
+  await page.getByLabel('Markdown importieren').setInputFiles({name:'Test.md',mimeType:'text/markdown',buffer:Buffer.from(original)});
+  await button(page,'Speichern').click();
+  await button(page,'Lesen').click();
+  const buttons=button(page,'Tabelle bearbeiten');
+  await buttons.nth(1).click();
+  const pane=page.locator('.visual-table');
+  const cells=pane.locator('td');
+  await expect(cells.first()).toHaveAttribute('data-locked','true');
+  await cells.first().dblclick();
+  await page.keyboard.insertText('Verboten');
+  await expect(pane.getByRole('alert')).toContainText('Markdown');
+  await expect(cells.first()).toHaveText('Heute');
+  await cells.last().dblclick();
+  await page.keyboard.type('Gutes Brot');
+  await expect(cells.last()).toHaveText('Gutes Brot');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(cells.last()).toHaveText('Brot');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(cells.last()).toHaveText('Gutes Brot');
+  await cells.last().click();
+  await page.keyboard.insertText('|');
+  await expect(pane.getByRole('alert')).toContainText('Sonderzeichen');
+  await expect(cells.last()).toHaveText('Gutes Brot');
+  await cells.last().dblclick();
+  await cells.last().evaluate(td=>{
+    const data=new DataTransfer();
+    data.setData('text/plain','Obst');
+    data.setData('text/html','<img src="https://example.invalid/test.png">');
+    td.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
+  });
+  await expect(cells.last()).toContainText('Obst');
+  await button(page,'Fertig').click();
+  await expect(page.locator('article table').first()).toContainText('Brot');
+  await expect(page.locator('article table').nth(1)).toContainText('Obst');
+  await expect(page.locator('article button[data-day]')).toHaveCount(2);
+  await synced(page);
+  await page.reload();
+  await unlock(page);
+  await button(page,'Notizen').click();
+  await page.route(milkdownModule,r=>r.abort());
+  await buttons.first().click();
+  await expect(page.locator('article')).toContainText('Tabelleneditor nicht verfügbar');
+  await page.getByText('Tabelleneditor nicht verfügbar',{exact:false}).first().click();
+  await expect(page.getByRole('textbox',{name:'Markdown',exact:true})).toContainText('diary-day:2026-12-24');
+  expect(issues).toEqual([]);
+});
+
+test('visual note edits text and nested tasks through the Markdown history',async ({page},info)=>{
+  const errors:string[]=[];
+  let writes=0;
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(m.type()==='error') errors.push(m.text());});
+  page.on('request',req=>{
+    if (!req.url().startsWith('http://127.0.0.1:18746/')) errors.push(req.url());
+    if (req.url().endsWith('/api/vault') && ['PATCH','PUT'].includes(req.method())) writes++;
+  });
+  await create(page,'visualnote');
+  const original=[
+    '## Wochenplan',
+    'Frischer Text',
+    '- [ ] Einkauf\n  - [x] Brot\n- [ ] Obst',
+    '[Ausflug](diary-day:2026-12-24) und [[Altbestand]]',
+    '![Fluss](diary-image:22222222-2222-4222-8222-222222222222){height=180 width=320}',
+    '<img src="https://example.invalid/no.png">'
+  ].join('\n\n');
+  await button(page,'Notizen').click();
+  await page.getByLabel('Markdown importieren').setInputFiles({
+    name:'Testnotiz.md',mimeType:'text/markdown',buffer:Buffer.from(original)
+  });
+  await button(page,'Speichern').click();
+  const exported=async()=>{
+    const wait=page.waitForEvent('download');
+    await button(page,'Markdown exportieren').click();
+    return readFile((await (await wait).path())!,'utf8');
+  };
+  await synced(page);
+  const initialWrites=writes;
+  const editor=page.getByRole('textbox',{name:'Visueller Text'});
+  const edit=async (value:string)=>{
+    await editor.getByText(value,{exact:true}).click();
+    await page.keyboard.press('ControlOrMeta+ArrowLeft');
+  };
+  for (let i=0;i<10;i++) {
+    await button(page,'Visuell').click();
+    await button(page,'Lesen').click();
+    await button(page,'MD bearbeiten').click();
+  }
+  expect(await exported()).toBe(original);
+  expect(writes).toBe(initialWrites);
+  await button(page,'Visuell').click();
+  await expect(page.getByRole('button',{name:/Abschnitt bearbeiten|In Markdown bearbeiten/})).toHaveCount(0);
+  await expect(editor).toContainText('Ausflug und Altbestand');
+  const began=await page.evaluate(()=>performance.now());
+  await expect(editor).toBeFocused();
+  await edit('Frischer Text');
+  console.log('Visual note first focus (ms)',Math.round(await page.evaluate(()=>performance.now())-began));
+  await page.keyboard.press('ControlOrMeta+ArrowRight');
+  await page.keyboard.insertText(' am Morgen');
+  await expect(editor).toContainText('Frischer Text am Morgen');
+  await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
+  await button(page,'Fett').click();
+  await expect(editor.locator('strong')).toHaveText('Frischer Text am Morgen');
+  await page.setViewportSize({width:390,height:844});
+  await edit('Einkauf');
+  await expect(editor).toBeFocused();
+  await editor.getByRole('checkbox').nth(1).uncheck();
+  await expect(editor.getByRole('checkbox').nth(1)).not.toBeChecked();
+  const nested=editor.locator('ul ul p').first();
+  await nested.click();
+  await page.keyboard.press('ControlOrMeta+ArrowRight');
+  await page.keyboard.insertText(' 🥖');
+  await expect(nested).toHaveText('Brot 🥖');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.screenshot({path:info.outputPath('visual-note-mobile.png')});
+  await button(page,'MD bearbeiten').click();
+  const changed=original.replace('Frischer Text','**Frischer Text am Morgen**').replace('[x] Brot','[ ] Brot 🥖');
+  expect(await exported()).toBe(changed);
+  const markdown=page.getByRole('textbox',{name:'Markdown',exact:true});
+  await markdown.press('ControlOrMeta+z');
+  expect(await exported()).toBe(changed.replace(' 🥖',''));
+  await button(page,'Visuell').click();
+  await edit('Einkauf');
+  await button(page,'Rückgängig').click();
+  expect(await exported()).toBe(changed.replace('[ ] Brot 🥖','[x] Brot'));
+  await button(page,'Rückgängig').click();
+  expect(await exported()).toBe(original.replace('Frischer Text','Frischer Text am Morgen'));
+  await edit('Wochenplan');
+  await page.getByLabel('Absatzformat').selectOption('3');
+  await expect(editor.locator('h3')).toHaveText('Wochenplan');
+  await button(page,'Rückgängig').click();
+  await expect(editor.locator('h2')).toHaveText('Wochenplan');
+  await edit('Frischer Text am Morgen');
+  await button(page,'Aufgabenliste').click();
+  await expect(editor.getByRole('checkbox').first()).not.toBeChecked();
+  await page.keyboard.press('ControlOrMeta+ArrowRight');
+  await page.keyboard.press('Enter');
+  await page.keyboard.insertText('Zweite Aufgabe');
+  await expect(editor.getByRole('checkbox')).toHaveCount(5);
+  await button(page,'Einrücken').click();
+  await expect(editor.locator('ul ul').first()).toContainText('Zweite Aufgabe');
+  await button(page,'Ausrücken').click();
+  await expect(editor.locator('ul ul')).toHaveCount(1);
+  await edit('Wochenplan');
+  await button(page,'Codeblock').click();
+  await expect(editor.locator('pre')).toContainText('Wochenplan');
+  await editor.evaluate(el=>{
+    const data=new DataTransfer();
+    data.setData('text/html','<img src="https://example.invalid/paste.png">');
+    data.setData('text/plain','Nur Text');
+    el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
+  });
+  await expect(editor).toContainText('Nur Text');
+  await expect(editor.locator('img')).toHaveCount(0);
+  expect(await exported()).toContain('```');
+  await button(page,'MD bearbeiten').click();
+  await markdown.fill('# Altbestand\nText ohne Leerzeile');
+  await button(page,'Visuell').click();
+  await expect(editor).toBeFocused();
+  await editor.getByText('Text ohne Leerzeile').click();
+  await page.keyboard.press('ControlOrMeta+ArrowRight');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Ein neuer Absatz');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Noch einer');
+  await expect(editor.locator('p')).toHaveText(['Text ohne Leerzeile','Ein neuer Absatz','Noch einer']);
+  expect(await exported()).toContain('Ein neuer Absatz\n\nNoch einer');
+  for (const phrase of ['25.12.','gestern','Freitag']) {
+    await editor.locator('p').last().click();
+    await page.keyboard.press('ControlOrMeta+ArrowRight');
+    await page.keyboard.press('Enter');
+    await page.keyboard.insertText(phrase);
+    await expect(page.locator('.visual-diary-tools button.date-hint')).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});
+
+test('visual diary tools reuse link, date, image and note workflows',async ({page})=>{
+  test.setTimeout(80000);
+  const errors:string[]=[];
+  const encrypted:Buffer[]=[];
+  page.on('pageerror',err=>errors.push(err.message));
+  page.on('console',m=>{ if (m.type()==='error') errors.push(m.text()); });
+  page.on('request',req=>{
+    if (new URL(req.url()).origin!=='http://127.0.0.1:18746') errors.push(req.url());
+    if (req.url().includes('/api/attachments/') && req.method()==='PUT') encrypted.push(req.postDataBuffer()!);
+  });
+  const md=page.getByRole('textbox',{name:'Markdown',exact:true});
+  const visible=page.getByRole('region',{name:'Visueller Modus'});
+  const edit=async (text:string)=>{
+    await visible.getByRole('textbox',{name:'Visueller Text'}).getByText(text).first().click();
+  };
+  const exported=async()=>{
+    const wait=page.waitForEvent('download');
+    await button(page,'Markdown exportieren').click();
+    return readFile((await (await wait).path())!,'utf8');
+  };
+  async function add(title:string,body:string) {
+    await button(page,'Neue Notiz').click();
+    await page.getByLabel('Titel',{exact:true}).fill(title);
+    await button(page,'Speichern').click();
+    await md.fill(body);
+  }
+  await create(page,'visualtools');
+  await button(page,'Notizen').click();
+  await add('Zielnotiz','Ziel');
+  await add('Werkzeuge','Link: hier\n\nDatum: hier\n\nZum Verschieben\n\n- Mo, 21.12.2026: Suppe\n- Mi, 23.12.2026: Tee');
+  await button(page,'Visuell').click();
+  await edit('Link: hier');
+  const rich=page.getByRole('textbox',{name:'Visueller Text'});
+  await rich.press('ControlOrMeta+ArrowRight');
+  await button(page,'Link einfügen').click();
+  await page.getByLabel('Notiz oder Kalendertag').fill('Zielnotiz');
+  await visible.locator('.visual-links').getByRole('button',{name:'Zielnotiz',exact:true}).click();
+  const link=/\[\[([\da-f-]+)\]\]/.exec(await exported())?.[0];
+  expect(link).toBeTruthy();
+  await visible.getByRole('button',{name:'Zielnotiz',exact:true}).click();
+  await button(page,'Metadaten bearbeiten').click();
+  await page.getByLabel('Titel',{exact:true}).fill('Umbenannt');
+  await button(page,'Speichern').click();
+  await page.locator('.note-list').getByRole('button',{name:'Werkzeuge'}).click();
+  await button(page,'Visuell').click();
+  expect(await exported()).toContain(link!);
+  await edit('Datum: hier');
+  await rich.press('ControlOrMeta+ArrowRight');
+  await button(page,'Datum einfügen').click();
+  await page.getByLabel('Datum für die Notiz').fill('2026-12-24');
+  await page.getByLabel('Mit Tagebuch verlinken').check();
+  await button(page,'Einfügen').click();
+  expect(await exported()).toContain('(diary-day:2026-12-24)');
+  const dayLink=visible.locator('button[data-day="2026-12-24"]');
+  await dayLink.evaluate(element=>{
+    const range=document.createRange();
+    range.selectNodeContents(element);
+    const selection=getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+  });
+  await button(page,'Link einfügen').click();
+  const linkDialog=page.getByRole('dialog',{name:'Link bearbeiten'});
+  await expect(linkDialog).toBeVisible();
+  await linkDialog.getByLabel('Kalendertag',{exact:true}).fill('2026-12-25');
+  await linkDialog.getByRole('button',{name:'Link speichern'}).click();
+  expect(await exported()).toContain('(diary-day:2026-12-25)');
+  await edit('Suppe');
+  await button(page,'Zeitraum kopieren').click();
+  await button(page,'Kopie einfügen').click();
+  expect(await exported()).toContain('28.12.2026');
+  await expect(rich.getByText('Mo, 28.12.2026: Suppe')).toBeVisible();
+  await rich.getByText('Zum Verschieben',{exact:true}).evaluate(paragraph=>{
+    const range=document.createRange();
+    range.selectNodeContents(paragraph);
+    const selection=getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+  });
+  await expect.poll(()=>page.evaluate(()=>getSelection()?.toString())).toBe('Zum Verschieben');
+  const move=button(page,'In neue Notiz verschieben');
+  await expect(move).toBeVisible();
+  await move.click();
+  await expect(page.getByText('Inhalt zu Beginn: Zum Verschieben')).toBeVisible();
+  await page.getByLabel('Titel',{exact:true}).fill('Auszug');
+  await page.getByLabel('Link zur neuen Notiz hinterlassen').check();
+  await button(page,'Speichern').click();
+  expect(await exported()).toBe('Zum Verschieben');
+  await page.locator('.note-list').getByRole('button',{name:'Werkzeuge'}).click();
+  await button(page,'Visuell').click();
+  expect(await exported()).toMatch(/\[\[[\da-f-]{36}\]\]/);
+
+  const png=await page.evaluate(()=>{
+    const canvas=document.createElement('canvas');
+    canvas.width=800; canvas.height=400;
+    const context=canvas.getContext('2d')!;
+    context.fillStyle='#653aab'; context.fillRect(0,0,800,400);
+    return canvas.toDataURL().split(',')[1];
+  });
+  const bytes=Buffer.from(png,'base64');
+  const picker=page.waitForEvent('filechooser');
+  await button(page,'Bild einfügen').click();
+  await (await picker).setFiles({name:'probe.png',mimeType:'image/png',buffer:bytes});
+  await expect(visible.locator('img')).toHaveCount(1);
+  await visible.locator('img').scrollIntoViewIfNeeded();
+  await expect(visible.locator('img')).toHaveJSProperty('naturalWidth',800);
+  await visible.evaluate((host,bytes)=>{
+    const data=new DataTransfer();
+    data.items.add(new File([new Uint8Array(bytes)],'drop.png',{type:'image/png'}));
+    host.dispatchEvent(new DragEvent('drop',{dataTransfer:data,bubbles:true,cancelable:true}));
+  },Array.from(bytes));
+  await expect(visible.locator('img')).toHaveCount(2);
+  await visible.getByRole('button',{name:'Anzeigegröße ändern',exact:true}).first().click();
+  await page.getByLabel('Alternativtext').fill('Fluss');
+  await page.getByLabel('Breite (px)').fill('320');
+  await page.getByLabel('Höhe (px)').fill('160');
+  await button(page,'Anzeigegröße speichern').click();
+  await page.getByAltText('Fluss').scrollIntoViewIfNeeded();
+  await expect(page.getByAltText('Fluss')).toHaveJSProperty('width',320);
+  const withImages=await exported();
+  expect(withImages).toMatch(/!\[Fluss\]\(diary-image:[\da-f-]+\)\{width=320 height=160\}/);
+  await visible.getByRole('button',{name:'Rückgängig',exact:true}).click();
+  await expect(page.getByAltText('Fluss')).toHaveCount(0);
+  await visible.getByRole('button',{name:'Rückgängig',exact:true}).click();
+  await expect(visible.locator('img')).toHaveCount(1);
+  await visible.getByRole('button',{name:'Wiederholen',exact:true}).click();
+  await visible.getByRole('button',{name:'Wiederholen',exact:true}).click();
+  expect(await exported()).toBe(withImages);
+  // Reuse a picture through the clipboard, then cut only the selected reference.
+  const bodyBeforeClipboard=await exported();
+  const firstImage=visible.locator('img').first();
+  await firstImage.click();
+  const copied=await firstImage.evaluate(img=>{
+    const data=new DataTransfer();
+    img.closest('[contenteditable="true"]')!.dispatchEvent(new ClipboardEvent('copy',{clipboardData:data,bubbles:true,cancelable:true}));
+    return data.getData('text/plain');
+  });
+  expect(copied).toMatch(/^!\[Fluss\]\(diary-image:[\da-f-]+\)\{width=320 height=160\}$/);
+  await button(page,'MD bearbeiten').click();
+  await md.fill(copied+'\n\n'+bodyBeforeClipboard);
+  await button(page,'Visuell').click();
+  await expect(rich).toBeFocused();
+  await page.keyboard.insertText('Vor dem Bild');
+  expect(await exported()).toMatch(/^Vor dem Bild\n\n!\[Fluss\]/);
+  const cutImage=visible.locator('img').first();
+  await cutImage.click();
+  await cutImage.evaluate(img=>{
+    const data=new DataTransfer();
+    img.closest('[contenteditable="true"]')!.dispatchEvent(new ClipboardEvent('cut',{clipboardData:data,bubbles:true,cancelable:true}));
+  });
+  await expect(visible.locator('img')).toHaveCount(2);
+  await rich.evaluate((host,ref)=>{
+    const data=new DataTransfer();
+    data.setData('text/plain',ref);
+    host.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
+  },copied);
+  await expect(visible.locator('img')).toHaveCount(3);
+  await button(page,'MD bearbeiten').click();
+  await md.fill(withImages);
+  await button(page,'Visuell').click();
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await synced(page);
+  await button(page,'Sicherung').click();
+  const download=page.waitForEvent('download');
+  await button(page,'Backup herunterladen').click();
+  const file=await readFile((await (await download).path())!);
+  expect(encrypted).toHaveLength(2);
+  expect(encrypted.every(data=>file.includes(data))).toBe(true);
+  await button(page,'Abmelden').click();
+  await login(page,'visualrestore');
+  await button(page,'Backup importieren').click();
+  await page.getByLabel('Backup-Datei').setInputFiles({name:'visual.diary',mimeType:'application/octet-stream',buffer:file});
+  await page.locator('#password').fill(pass);
+  page.once('dialog',d=>d.accept());
+  await button(page,'Backup prüfen').click();
+  await synced(page);
+  await button(page,'Zu den Notizen').click();
+  await page.locator('.note-list').getByRole('button',{name:'Werkzeuge'}).click();
+  await button(page,'Visuell').click();
+  expect(await exported()).toBe(withImages);
+  await page.getByAltText('Fluss').scrollIntoViewIfNeeded();
+  await expect(page.getByAltText('Fluss')).toHaveJSProperty('naturalWidth',800);
+  // Pause the raster conversion until the original editor has been destroyed.
+  await page.evaluate(()=>{
+    const convert=window.createImageBitmap.bind(window);
+    window.createImageBitmap=async (file:ImageBitmapSource)=>{
+      await new Promise<void>(resolve=>{
+        window.addEventListener('resume-image',()=>resolve(),{once:true});
+        document.body.dataset.converting='yes';
+      });
+      return convert(file);
+    };
+  });
+  await rich.evaluate((host,bytes)=>{
+    const data=new DataTransfer();
+    data.items.add(new File([new Uint8Array(bytes)],'late.png',{type:'image/png'}));
+    host.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
+  },Array.from(bytes));
+  await expect(page.locator('body')).toHaveAttribute('data-converting','yes');
+  await button(page,'Sperren').click();
+  await expect(button(page,'Entsperren')).toBeVisible();
+  await page.evaluate(()=>window.dispatchEvent(new Event('resume-image')));
+  await unlock(page);
+  await button(page,'Zu den Notizen').click();
+  await page.locator('.note-list').getByRole('button',{name:'Werkzeuge'}).click();
+  expect(await exported()).toBe(withImages);
+  expect(errors).toEqual([]);
+});
+
+test('calendar Markdown modes save the same daily entry',async ({page})=>{
+  await create(page,'visualjournal');
+  const body='# Rückblick\n\nHeute war **gut**.\n\n| Zeit | Plan |\n| --- | --- |\n| 9 Uhr | Lesen |\n\nBis morgen';
+  const review=page.getByLabel('Tagesrückblick');
+  await review.fill(body);
+  await button(page,'Lesen').click();
+  await expect(page.getByRole('heading',{name:'Rückblick'})).toBeVisible();
+  await expect(page.getByRole('table')).toContainText('9 Uhr');
+  await button(page,'Visuell').click();
+  const visual=page.getByRole('textbox',{name:'Visueller Text'});
+  await expect(visual.getByRole('table')).toContainText('9 Uhr');
+  await expect(visual.getByText('gut',{exact:true})).toBeVisible();
+  await visual.getByText('Bis morgen',{exact:true}).click();
+  await page.keyboard.press('ControlOrMeta+ArrowRight');
+  await page.keyboard.type(' und gute Nacht.');
+  await button(page,'MD bearbeiten').click();
+  await expect(review).toHaveValue(body+' und gute Nacht.');
+  await synced(page);
+  await page.reload();
+  await unlock(page);
+  await expect(review).toHaveValue(body+' und gute Nacht.');
 });

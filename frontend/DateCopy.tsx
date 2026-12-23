@@ -65,7 +65,9 @@ export function datePlan(state:EditorState, from:number, to:number, pasted:boole
   return {doc,items,from:pasted?from:copyFrom,to:pasted?to:end,pasted};
 }
 
-export function DateCopy({plan,view,clear}:{plan:Plan;view:EditorView;clear:()=>void}) {
+export function DateCopy({plan,view,clear,focus=()=>view.focus(),applied}:{
+  plan:Plan; view:EditorView; clear:()=>void; focus?:()=>void; applied?:()=>void
+}) {
   const dialog=useRef<HTMLDialogElement>(null);
   const {items,doc,from,to,pasted}=plan;
   const first=items[0].date, last=items.at(-1)!.date;
@@ -78,7 +80,7 @@ export function DateCopy({plan,view,clear}:{plan:Plan;view:EditorView;clear:()=>
   const delta=daysBetween(first,target);
   const dates=items.map((item,i)=>daily?offsetDays(last,i+1):offsetDays(item.date,delta));
   const valid=(daily || /^[1-9]\d{3}-\d{2}-\d{2}$/.test(start)) && dates.every(date=>date.getFullYear()>=1000 && date.getFullYear()<=9999);
-  function close() { dialog.current?.close(); view.focus(); }
+  function close() { dialog.current?.close(); focus(); }
   function apply() {
     if (!valid || view.state.doc!==doc || !view.dom.isConnected) return;
     let text='', cursor=from;
@@ -91,12 +93,13 @@ export function DateCopy({plan,view,clear}:{plan:Plan;view:EditorView;clear:()=>
     const at=pasted ? from : to;
     close();
     view.dispatch({changes:{from:at,to,insert},selection:{anchor:at+insert.length},scrollIntoView:true});
+    if (view.state.doc!==doc) applied?.();
   }
   return <div class="date-copy row wrap">
     <button class="plain" onMouseDown={e=>e.preventDefault()} onClick={()=>{ repeatWeekdays(); dialog.current?.showModal(); }}>
       <CalendarPlus/>{pasted?'Eingefügte Daten anpassen':'Zeitraum kopieren'}
     </button>
-    {pasted && <button class="plain" onClick={()=>{ clear(); view.focus(); }}>Beibehalten</button>}
+    {pasted && <button class="plain" onClick={()=>{ clear(); focus(); }}>Beibehalten</button>}
     <dialog class="preferences" ref={dialog} aria-label="Zeitraum anpassen">
       <h2>{pasted?'Daten anpassen':'Zeitraum kopieren'}</h2>
       <p>{items.length} Daten · {writtenDate(first)} – {writtenDate(last)}</p>

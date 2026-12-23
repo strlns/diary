@@ -308,20 +308,22 @@ article img { max-width: 100%; height: auto; vertical-align: middle; border-radi
 .workspace main:has(> .notes) { width: min(100%,1600px); padding: 22px clamp(14px,2.2vw,36px) }
 main:has(> .notes) header { margin-bottom: 18px }
 .notes { grid-template-columns: clamp(278px,23vw,340px) minmax(0,1fr); gap: 16px }
-.notes .note-index { padding: 15px; background: var(--side); gap: 12px }
+.notes .note-index { padding: 12px; background: var(--side); gap: 8px }
 .index-heading { justify-content: space-between; gap: 4px; flex-wrap: wrap; white-space: nowrap }
 .index-heading h3 { display: flex; align-items: center; gap: 7px; letter-spacing: -.01em }
 .index-heading h3 svg { color: var(--accent) }
 .index-heading h3 { font-size: .94rem; font-variant-numeric: tabular-nums }
 .index-heading button { padding: 7px 10px; gap: 5px }
 .index-heading .plain { display: none }
-#note-register { gap: 10px }
+#note-register { gap: 6px }
+.note-folder-filter { gap: 6px }
+.note-folder-filter select { min-width: 0 }
 .note-list { display: grid; gap: 3px; overflow-y: auto; max-height: 57dvh; padding: 3px }
 .note-list button { border-radius: 6px 12px 12px 6px; border-left: 3px solid var(--line); background: var(--surface); min-height: 48px }
 .note-list button[aria-pressed=true] { border-color: var(--primary); box-shadow: none }
 .note-list small { margin-top: 1px }
 .notes .note-sheet { padding: 18px; gap: 0; border-top: 3px solid var(--primary) }
-.note-heading { margin-bottom: 13px; gap: 4px }
+.note-heading { margin-bottom: 8px; gap: 4px }
 .note-heading h2 { font-size: clamp(1.35rem,2vw,1.9rem) }
 .note-heading .icon { color: var(--soft); border: none }
 .note-tabs.options { background: none; padding: 0; border: 0; gap: 3px; margin: 0 0 -1px 12px; z-index: 1 }
@@ -485,3 +487,75 @@ main:has(> .notes) header { margin-bottom: 18px }
 .license-links small { font-size:inherit }
 .license-links > div { display:flex; flex-wrap:wrap; justify-content:center; gap:0 1rem }
 .license-links a { display:inline-flex; align-items:center; min-height:36px; text-underline-offset:3px }
+
+/* Tabellen in der Leseansicht */
+article .table-slot { margin: 0 0 6px; color: var(--soft); font-size:.86rem }
+article table[hidden] { display:none }
+.table-slot > button { padding: 8px 0; min-height:40px }
+.visual-table { display:grid; gap:10px; padding:10px; background:var(--side); border:1px solid var(--primary); border-radius:12px }
+.visual-table button { display:inline-flex; min-height:40px; padding:7px 10px; border:1px solid var(--line); text-decoration:none; color:var(--ink) }
+.visual-table .primary { color:var(--on-primary) }
+.table-actions { gap:5px }
+.table-actions .icon { width:40px }
+.table-actions [aria-pressed=true] { border-color:var(--primary); color:var(--primary) }
+.table-scroll { overflow:auto; max-height:55dvh; background:var(--well); border-radius:7px }
+.visual-table .editor { min-height:0; font:1rem/1.5 system-ui; color:var(--ink); outline:none; white-space:pre-wrap }
+.visual-table table { display:table; width:100%; table-layout:auto }
+.visual-table td,.visual-table th { min-width:9em; max-width:24em; cursor:text; vertical-align:top }
+.visual-table p { margin:0; min-height:1.5em }
+.visual-table [data-current] { outline:2px solid var(--primary); outline-offset:-2px; background:color-mix(in srgb,var(--primary) 10%,transparent) }
+.visual-table [data-locked] { text-decoration:underline dashed; text-underline-offset:4px; cursor:default; color:var(--soft) }
+.visual-table small { font-size:.82rem }
+@media (max-width:600px) {
+  .visual-table { margin-inline:-8px; padding:7px }
+  .visual-table button { min-height:44px }
+  .visual-table .table-end small { flex-basis:100% }
+  .visual-table .table-end { justify-content:flex-end }
+}
+
+.visual-note,.visual-block-editor { min-width:0 }
+.visual-note .visual-tools,.visual-note .visual-diary-tools { border-inline:1px solid var(--line); background:var(--well); padding:3px 6px }
+.visual-note .visual-tools { border-top:1px solid var(--line); border-radius:14px 14px 0 0 }
+.visual-note .visual-document { border-radius:0 0 14px 14px }
+.visual-tools.row { gap:3px; flex-wrap:wrap }
+.visual-tools .icon,.visual-diary-tools .icon { width:34px; min-height:34px; padding:4px }
+.visual-tools select { width:auto; min-height:34px; padding:4px }
+.visual-document .milkdown { margin:0 }
+.visual-document .ProseMirror { min-height:inherit; font:inherit; white-space:pre-wrap; overflow-wrap:anywhere; outline:none }
+.visual-document:focus-within { border-color:var(--primary) }
+.visual-document .ProseMirror > * { margin-bottom:1em }
+.visual-document .preserved-markdown article {
+  min-height:0; margin:0; padding:0; border:0; background:transparent; white-space:normal;
+}
+.visual-document .preserved-markdown article > :last-child { margin-bottom:0 }
+.visual-document .preserved-markdown article:has(.image-resize) { overflow:visible }
+.preserved-markdown span[data-image] { position:relative; display:inline-block; max-width:100% }
+article .image-resize {
+  position:absolute; inset:.25rem .25rem auto auto; display:grid; place-items:center;
+  width:36px; min-height:36px; border:1px solid var(--line); background:var(--well); opacity:.24;
+}
+.preserved-markdown span[data-image]:hover .image-resize,.image-resize:focus-visible { opacity:1 }
+@media (pointer:coarse) {
+  article .image-resize { width:44px; min-height:44px; opacity:.65 }
+}
+.journal-markdown textarea { display:block }
+.journal-markdown article { background:var(--well); padding:12px; border:1px solid var(--line); border-radius:12px; min-height:8rem }
+@media (max-width:520px) { .note-tabs.options button { padding-inline:8px } }
+.visual-block-editor li[data-item-type="task"] { position:relative; list-style:none; padding-inline-start:1.9rem }
+.visual-block-editor li[data-item-type="task"] > input {
+  position:absolute; inset-inline-start:0; inset-block-start:0; width:24px; height:24px; min-height:0;
+  margin:0; padding:0; accent-color:var(--primary);
+}
+.visual-block-editor li[data-item-type="task"] > p { min-height:24px; margin-block:.3rem }
+
+.visual-note.visual-drop { outline:2px dashed var(--primary); outline-offset:3px }
+.visual-diary-tools { display:grid; gap:.3rem }
+.visual-diary-tools > .row { gap:4px }
+
+.visual-diary-tools .date-hint { justify-self:start }
+.visual-links { padding:.65rem; border:1px solid var(--line); border-radius:.6rem }
+.visual-links .list { max-height:15rem; overflow:auto }
+.visual-image-size { margin-top:.5rem }
+.visual-image-size input[type=number] { width:8rem }
+
+.preserved-markdown.ProseMirror-selectednode { outline:2px solid var(--primary); outline-offset:3px }

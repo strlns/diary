@@ -1,7 +1,9 @@
+import { afterVisualBlock } from './visualSource';
 import type { ComponentChildren } from 'preact';
 import type { AccountProfile } from './Profile';
 import type { Profile } from './api';
 import { prepareImage } from './images';
+import { imageMarkdown } from './imageMarkdown';
 import { message } from './common';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Settings2, Scissors, ImagePlus, Bold, Italic, List, ListOrdered, ListChecks, IndentIncrease, IndentDecrease,
@@ -138,8 +140,13 @@ function EditorSettings({account,close}:{account:AccountProfile; close:()=>void}
   </dialog>;
 }
 
+export type EditorImages = {
+  busy:boolean; error:string;
+  insert:(files:File[],pos:number,guard:()=>boolean)=>Promise<void>;
+};
+
 type Props = {
-  account: AccountProfile; children: ComponentChildren; write:()=>void;
+  account: AccountProfile; children: (source:()=>EditorView|undefined,images:EditorImages)=>ComponentChildren; write:()=>void;
   book: Book; note: Note; notes: Note[]; preview: boolean;
   createLinked: (draft: LinkDraft) => void;
   move: (from: number, to: number) => void;
@@ -158,9 +165,9 @@ export function NoteEditor({book,note,notes,preview,createLinked,move,account,ch
   const insertion = useRef<number>();
   const [processing, processImage] = useState(false);
   const [error, fail] = useState('');
-  async function insertImage(files: File[], pos: number, append = false) {
+  async function insertImage(files: File[], pos: number, append = false, guard?:()=>boolean) {
     const view = editor.current;
-    if (!view) return;
+    if (!view || (guard && !guard())) return;
     if (insertion.current !== undefined) return fail('Bitte warte, bis das erste Bild eingefügt ist.');
     if (!files.length) return fail('Bitte eine lokale JPEG- oder PNG-Datei ablegen.');
     if (files.length !== 1) return fail('Bitte jeweils ein Bild einfügen.');
@@ -171,12 +178,14 @@ export function NoteEditor({book,note,notes,preview,createLinked,move,account,ch
     try {
       const prepared = await prepareImage(files[0]);
       if (editor.current !== view) return;
+      if (guard && (!guard() || initial.doc!==view.state.doc)) return fail('Bild nicht eingefügt. Die Auswahl hat sich geändert.');
       const from = insertion.current;
       const moved = view.state.doc !== initial.doc || !view.state.selection.eq(initial.selection);
       const prefix = append && from ? '\n\n' : '';
-      const insert = prefix+'![Bild](diary-image:'+prepared.meta.id+')';
+      const insert = prefix+imageMarkdown(prepared.meta.id);
       view.dispatch({changes:{from,insert}, selection:moved ? undefined : {anchor:from+prefix.length+2, head:from+prefix.length+6},
         annotations:imageInsert.of(prepared), scrollIntoView:true});
+      if (guard && view.state.doc===initial.doc) return fail('Bild konnte nicht gespeichert werden.');
       if (!moved && view.dom.isConnected && !view.dom.closest('[hidden]')) view.focus();
     } catch (e) { fail(message(e)); }
     finally { insertion.current = undefined; processImage(false); }
@@ -268,6 +277,11 @@ export function NoteEditor({book,note,notes,preview,createLinked,move,account,ch
   }
   function fileDrag(event:DragEvent) {
     const data = event.dataTransfer;
+    if ((event.target as Element).closest('.visual-note')) return false;
+    if ((event.target as Element).closest('.visual-table')) {
+      event.preventDefault();
+      return false;
+    }
     if (!data || (!data.types.includes('Files') && !data.files.length &&
         !Array.from(data.items ?? []).some(item=>item.kind==='file'))) return false;
     event.preventDefault();
@@ -280,6 +294,18 @@ export function NoteEditor({book,note,notes,preview,createLinked,move,account,ch
     onDragEnterCapture={e=>{ if (fileDrag(e)) drag(true); }}
     onDragOverCapture={e=>{ if (fileDrag(e)) drag(true); }}
     onDragLeaveCapture={e=>{ if (!e.currentTarget.contains(e.relatedTarget as Node|null)) drag(false); }}
+    onPasteCapture={e=>{
+      if (preview || !(e.target as Element).closest('.cm-content')) return;
+      const files=Array.from(e.clipboardData?.files ?? []);
+      const view=editor.current;
+      if (!files.length || !view) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const at=afterVisualBlock(view);
+      if (at===undefined) return fail('Am Notizende kann kein eigenständiges Bild eingefügt werden.');
+      const doc=view.state.doc;
+      void insertImage(files,at,true,()=>view.state.doc===doc);
+    }}
     onDropCapture={e=>{
       drag(false);
       if (!fileDrag(e)) return;
@@ -292,7 +318,7 @@ export function NoteEditor({book,note,notes,preview,createLinked,move,account,ch
       void insertImage(files,pos,preview);
     }}>
     {dragging && <span class="drop-label">{preview?'Bild am Ende einfügen':'Bild hier einfügen'}</span>}
-    {children}
+    {children(()=>editor.current,{busy:processing,error,insert:(files,pos,guard)=>insertImage(files,pos,true,guard)})}
     <div class="composer" hidden={preview}>
     <div class={'editor-bar'+(movable ? ' has-selection' : '')}>
       {movable && <button type="button" class="move-note" disabled={processing}

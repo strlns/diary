@@ -104,7 +104,7 @@ export async function openDatabase(data?: Bytes) {
 export class Book {
   private db: Database;
   changed = () => {};
-  rejected = (_reason: string) => {};
+  rejected: (reason:string)=>void = () => {};
   constructor(db: Database) { this.db = db; }
   close() { this.changed = () => {}; this.db.close(); }
   snapshot() {
@@ -163,7 +163,7 @@ export class Book {
     return this.read<{ body: string }>('SELECT body FROM entries WHERE day=?', [day])[0]?.body ?? '';
   }
   setEntry(day: string, body: string) {
-    this.write('INSERT OR REPLACE INTO entries(day,body) VALUES (?,?)', [day, body]);
+    return this.write('INSERT OR REPLACE INTO entries(day,body) VALUES (?,?)', [day, body]);
   }
   answers(day: string) {
     return this.read<Answer>('SELECT * FROM answers WHERE day=?', [day]);
@@ -267,7 +267,7 @@ export class Book {
     }
     const id = crypto.randomUUID();
     const selected = action === 'link' ? '' : source.body.slice(from,to);
-    let replacement = action === 'move' ? '' : noteLink(id,title);
+    let replacement = action === 'move' ? '' : noteLink(id);
     if (action === 'moveLinked') {
       // Line selections often include the newline before the following paragraph.
       const leading = selected.slice(0,selected.length-selected.trimStart().length);
@@ -283,6 +283,9 @@ export class Book {
     });
     if (ok) return row;
   }
+  renameFolder(from:string,to:string) {
+    return this.write('UPDATE notes SET folder=? WHERE folder=?',[to,from]);
+  }
   renameNote(note: Note, title: string, folder: string) {
     if (note.title === title) return this.saveNote(title,folder,note.body,note.id);
     return this.rewriteNote(note,{title,folder}) ? note.id : undefined;
@@ -294,6 +297,11 @@ export class Book {
     const ambiguous = notes.some(n => n.id !== target.id && n.title.toLowerCase() === target.title.toLowerCase());
     return this.transaction(() => {
       if (!rename) this.db.run('DELETE FROM notes WHERE id=?',[target.id]);
+      const entries=this.read<{day:string;body:string}>("SELECT day,body FROM entries WHERE instr(body,'[[')>0");
+      for (const entry of entries) {
+        const body=upgradeLegacyLinks(entry.body,target.title,id,ambiguous);
+        if (body!==entry.body) this.db.run('UPDATE entries SET body=? WHERE day=?',[body,entry.day]);
+      }
       for (const note of notes) {
         if (note.id === target.id && !rename) continue;
         const body = upgradeLegacyLinks(note.body,target.title,id,ambiguous);

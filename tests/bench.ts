@@ -76,3 +76,35 @@ test('single character edits on loopback', async ({page}) => {
       changedPercent:(100*differing/before.length).toFixed(2)});
   }
 });
+
+test('visual table with 366 dates and local autosave', async ({page})=>{
+  test.setTimeout(60000);
+  const click=(name:string)=>page.getByRole('button',{name,exact:true}).click();
+  await page.goto('/');
+  await page.getByLabel('Benutzername').fill('visual');
+  await page.getByLabel('Login-Passwort',{exact:true}).fill('local-test-password');
+  await click('Anmelden');
+  await page.locator('#password').fill('isolated-bench-pass');
+  await page.locator('#confirm').fill('isolated-bench-pass');
+  await click('Tresor anlegen');
+  await click('Notizen');
+  const body=['| Tag | Essen | Link |','| :--- | :---: | ---: |',...Array.from({length:366},(_,i)=>
+    '| '+new Date(2024,0,i+1).toLocaleDateString('de-DE')+' | Suppe | Text |')].join('\n');
+  await page.getByLabel('Markdown importieren').setInputFiles({name:'Jahr.md',mimeType:'text/markdown',buffer:Buffer.from(body)});
+  await click('Speichern');
+  await click('Lesen');
+  await click('Tabelle bearbeiten');
+  const cell=page.locator('.visual-table tr').nth(180).locator('td').nth(1);
+  await cell.dblclick();
+  const times:number[]=[];
+  for(let i=0;i<100;i++){
+    await page.evaluate(()=>performance.mark('begin'));
+    await page.keyboard.press('x');
+    times.push(await page.evaluate(()=>new Promise<number>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>
+      done(performance.measure('input','begin').duration))))));
+  }
+  await expect(cell).toHaveText('x'.repeat(100));
+  await click('Fertig');
+  await expect(page.getByRole('status')).toHaveText('Synchronisiert');
+  console.log('Visual table p95 (ms)',times.sort((a,b)=>a-b)[94]);
+});

@@ -1,6 +1,6 @@
 # Prüfstand
 
-Mit Node 24, PHP ab 8.2 mit PDO SQLite, Composer, Info-ZIP (`zip` und `unzip`), Python 3 und Chrome im Projektordner ausführen.
+Mit Node 24, PHP ab 8.2 mit PDO SQLite, Composer, Python 3 und Chrome im Projektordner ausführen.
 
 ```sh
 npm ci
@@ -12,7 +12,7 @@ find src public bin scripts -name '*.php' -exec php -l {} \;
 npm test
 ```
 
-Der Deployment-Test arbeitet mit temporären Daten. Er prüft DOCROOT, beide Sperren, Rechte, Protokollierung, Backups, den Composer-Autoloader und den Schutz vor Rückspielen eines Altstands. Der Terminaltest prüft verdeckte Eingabe und Abbruch ohne exec. Playwright nutzt einen lokalen PHP-Server und eigene Konten. Die UI-Tests prüfen die Wiederherstellung beider älteren SQLite-Schemata und den direkten Import bei der Ersteinrichtung. Dabei werden eine beschädigte Datei, ein falsches Passwort, Abbruch, ein konkurrierender Tab sowie erneutes Entsperren geprüft.
+Der Deployment-Test arbeitet mit temporären Daten. Er prüft DOCROOT, beide Sperren, Rechte, Protokollierung, Backups, den Composer-Autoloader und den Schutz vor Rückspielen eines Altstands. Der CLI-Test prüft Eingabeaufforderungen, Abbruch, abweichende Bestätigung und Passwortwechsel mit deaktiviertem exec und FFI. Playwright nutzt einen lokalen PHP-Server und eigene Konten. Die UI-Tests prüfen die Wiederherstellung beider älteren SQLite-Schemata und den direkten Import bei der Ersteinrichtung. Dabei werden eine beschädigte Datei, ein falsches Passwort, Abbruch, ein konkurrierender Tab sowie erneutes Entsperren geprüft.
 
 `node tests/deployment.mjs` baut beide Layouts in temporären Ordnern auf und prüft PHP-Pfadfreigaben, Startfehler, Dateirechte, Datenbankerhalt und Backups. `node tests/ssh-session.mjs` nutzt einen lokalen SSH-Ersatz.
 
@@ -141,3 +141,50 @@ fehlender Datei, den Revisionskonflikt und die Vorschau mit und ohne Bild.
 „session expiry“ entfernt die Cookies beim Ändern des Willkommensbilds
 und beim Schreiben. Er prüft die Rückkehr zur Anmeldung und das Öffnen
 des lokal gesicherten Entwurfs nach erneuter Anmeldung.
+
+## Visuelle Tabellen
+
+Die Playwright-Tests „visual table“ verwenden den Wochenplan aus WYSIWYG.md
+und zwei identische Tabellen. Sie vergleichen den Markdown-Export nach
+Textänderung, Zeileneinfügung, Folgetag, drei Undo- und Redo-Schritten,
+Abbruch und Reload. Geprüft werden Tab-Navigation, Ausrichtung, Entfernen
+mit Bestätigung, geschützte Links, Pipe-Eingabe, Paste mit HTML, unterbrochener
+Modulabruf und Wechsel zum passenden Quelltext. Die Deployment-Tests prüfen
+beide Layouts auf die nachgeladenen Dateien und Rückimporte von app.js.
+
+Die visuelle Bearbeitung ist auf eigenständige Tabellen mit höchstens 1.000
+Zeilen einschließlich Kopfzeile, 64 Spalten, 8.192 Zellen und 256.000
+UTF-16-Codeeinheiten begrenzt. Bei CRLF-Importen, Bildanhängen in der Tabelle
+oder abweichender Interpretation der Parser bleibt der Markdown-Modus verfügbar.
+Auf echten iOS- und Android-Geräten insbesondere die Bildschirmtastatur,
+Auswahl und Komposition noch prüfen.
+
+`npm run bench -- -g "visual table"` misst auf dem lokalen Testserver 100
+Eingaben bei 366 Datenzeilen mit Autosave. Vom Beginn der Eingabe bis zum
+zweiten Animationsframe inklusive Playwright-Laufzeit lag das 95. Perzentil
+auf dem Apple M1 Pro in Chrome bei 49 ms. Zielwert unter 100 ms.
+
+## Visueller Reiter
+
+```sh
+composer build
+npx --no-install playwright test -g 'visual note edits|visual diary tools|visual table|calendar Markdown modes'
+```
+
+Der Browserlauf prüft den unveränderten Export nach Moduswechseln,
+direkte Eingabe mehrerer Absätze, Leerzeichen, Alttexte ohne Leerzeile nach einer Überschrift, Formatierung, verschachtelte Aufgaben, unveränderte Sonderblöcke und Undo im
+gemeinsamen Verlauf. Mobilgröße und Texteingabe werden in Chrome geprüft.
+
+Der zusätzliche Test „visual diary tools“ prüft Linkauswahl und Umbenennen,
+Kalenderlinks, den Wochenplan und den Notizauszug. Er prüft außerdem Picker,
+Drop, Größenangaben, Undo und Redo sowie verschlüsseltes Backup und Restore.
+Der Reiter ist im regulären Build verfügbar. Die Prüfung auf physischen Mobilgeräten erfolgt nach dem Deployment.
+
+Der Editor lädt Milkdown bei Bedarf mit 137,74 kB gzip. Bei 366 Tabellenzeilen ergab der erneute Benchmark
+48,9 ms im 95. Perzentil. Vom Klick bis zum ersten Fokus im visuellen Texteditor vergingen lokal in Chrome 77 ms. Der Sperrtest hält die Bildverarbeitung bis zum Sperren an und prüft nach erneutem Entsperren den unveränderten Notiztext. Lokale Bild-URLs werden anhand ihres Ursprungs
+geprüft. Zur Kontrolle der Bildmaße scrollt der Test das Bild in den
+sichtbaren Bereich, damit der Browser es lädt.
+
+Auf iOS und Android mit der jeweiligen Bildschirmtastatur
+Text korrigieren, eine Auswahl verschieben, verschachtelte Aufgaben
+bearbeiten, ein Foto einfügen und nach einem Moduswechsel Undo prüfen.

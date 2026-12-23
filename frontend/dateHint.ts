@@ -4,7 +4,7 @@ import { EditorView, keymap, showTooltip, type Tooltip } from '@codemirror/view'
 import { completeDate, dateFragment, listPrefix } from './noteDates';
 import { tableCell } from './noteTable';
 
-function hint(state: EditorState) {
+export function dateHintAt(state: EditorState) {
   const {head,empty} = state.selection.main;
   if (!empty) return;
   const line = state.doc.lineAt(head);
@@ -32,11 +32,11 @@ function hint(state: EditorState) {
 }
 
 const dismiss = StateEffect.define<null>();
-const field = StateField.define<ReturnType<typeof hint>>({
+const field = StateField.define<ReturnType<typeof dateHintAt>>({
   create:()=>undefined,
   update(value,tr) {
     if (tr.effects.some(e=>e.is(dismiss))) return;
-    if (tr.docChanged) return tr.isUserEvent('input.type') ? hint(tr.state) : undefined;
+    if (tr.docChanged) return tr.isUserEvent('input.type') ? dateHintAt(tr.state) : undefined;
     return tr.selection ? undefined : value;
   }
 });

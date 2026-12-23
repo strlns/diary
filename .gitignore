@@ -5,6 +5,7 @@
 /test-results/
 /config.php
 /dist/
+/experiments/
 .DS_Store
 /HANDOVER.md
 .env

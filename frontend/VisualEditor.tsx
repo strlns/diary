@@ -1,0 +1,504 @@
+import { Bold, Italic, Strikethrough, CodeXml, Quote, List, ListOrdered, ListChecks,
+  IndentIncrease, IndentDecrease, Minus, Undo2, Redo2, FileCode } from 'lucide-preact';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { undo, redo, isolateHistory } from '@codemirror/commands';
+import { Transaction as SourceTransaction } from '@codemirror/state';
+import type { EditorView as SourceView } from '@codemirror/view';
+import type { EditorView } from '@milkdown/prose/view';
+import type { Transaction } from '@milkdown/prose/state';
+import type { Node } from '@milkdown/prose/model';
+import type { VisualBlock } from './visualSource';
+import { syntaxTree } from '@codemirror/language';
+import { markdown } from './markdown';
+import type { ComponentChildren } from 'preact';
+import { visualBlocks, markdownRuns, standaloneImage } from './visualSource';
+
+type Kit=typeof import('./milkdownVisual');
+type RenderMarkdown = (host:HTMLElement, raw:string, locate:()=>VisualBlock|undefined)=>()=>void;
+type ImageClipboard = {
+  accepts:(id:string)=>boolean;
+  insert:(files:File[])=>void;
+};
+const imageReference=(raw:string)=>standaloneImage({text:raw,from:0,to:raw.length,locked:true});
+
+export type VisualLink={from:number;to:number;target:string;label:string};
+
+type Action='paragraph'|'heading'|'bold'|'italic'|'strike'|'code'|'codeBlock'|'quote'|'bullet'|'ordered'|'task'|'indent'|'outdent'|'rule'|'undo'|'redo';
+const unavailable='Dieser Text lässt sich visuell nicht sicher öffnen. Verwende MD bearbeiten.';
+const stale='Der Markdown-Text hat sich geändert. Wechsle erneut zu Visuell.';
+const emptyParagraph=(node:Node)=>node.type.name==='paragraph' && !node.childCount;
+
+function sameNode(left:Node,right:Node):boolean {
+  if (left.type!==right.type || left.childCount!==right.childCount) return false;
+  const kind=left.type.name;
+  // List commands create the structural nodes before their Markdown-only
+  // marker, spacing and item-number attributes have been derived.
+  if (kind==='list_item') {
+    if (left.attrs.checked!==right.attrs.checked) return false;
+  } else if (kind==='ordered_list') {
+    if (left.attrs.order!==right.attrs.order) return false;
+  } else if (kind!=='bullet_list' && !left.sameMarkup(right)) return false;
+  if (left.isText) return left.eq(right);
+  for (let i=0;i<left.childCount;i++) {
+    if (!sameNode(left.child(i),right.child(i))) return false;
+  }
+  return true;
+}
+
+function sameContent(left:Node,right:Node) {
+  // A new top-level empty paragraph is a cursor position until text is entered.
+  const children=(node:Node)=>Array.from({length:node.childCount},(_,i)=>node.child(i)).filter(n=>!emptyParagraph(n));
+  const a=children(left), b=children(right);
+  return a.length===b.length && a.every((node,i)=>sameNode(node,b[i]));
+}
+
+function controller(kit:Kit,host:HTMLElement,source:SourceView,
+    fail:(message:string,draft?:string)=>void, selectionChanged:()=>void,tabMode:'cursor'|'line',renderMarkdown:RenderMarkdown,imageClipboard?:ImageClipboard) {
+  const {
+    Editor, rootCtx, editorViewCtx, editorViewOptionsCtx, defaultValueCtx, parserCtx, serializerCtx, commandsCtx,
+    docSchema, textSchema, paragraphAttr, paragraphSchema, headingIdGenerator, headingAttr, headingSchema,
+    hardbreakAttr, hardbreakSchema, blockquoteAttr, blockquoteSchema, codeBlockAttr, codeBlockSchema, hrAttr, hrSchema,
+    bulletListAttr, bulletListSchema, orderedListAttr, orderedListSchema, listItemAttr, listItemSchema,
+    emphasisAttr, emphasisSchema, strongAttr, strongSchema, inlineCodeAttr, inlineCodeSchema,
+    extendListItemSchemaForTask, strikethroughAttr, strikethroughSchema, remarkGFMPlugin, commonmarkRemark,
+    remarkPreserveEmptyLinePlugin, splitListItemCommand, syncListOrderPlugin,
+    taskCheckboxPlugin, toggleBlockquoteCommand, toggleBulletListCommand, toggleOrderedListCommand, toggleTaskListCommand,
+    baseKeymap, setBlockType, toggleMark, liftListItem, sinkListItem, NodeSelection, TextSelection, Fragment, $nodeSchema
+  }=kit;
+
+  const locations=new WeakMap<HTMLElement,()=>VisualBlock|undefined>();
+  let snapshot=source.state.doc;
+  let current=source.state.sliceDoc();
+  let view:EditorView|undefined;
+  let live=true;
+  let escapeTab=false;
+  let structure=false;
+  let wrote=false;
+  const check=()=>{
+    if (!live || !source.dom.isConnected || source.state.doc!==snapshot) throw Error(stale);
+  };
+  const preservedMarkdown=$nodeSchema('preserved_markdown',()=>({
+    group:'block',
+    atom:true,
+
+    attrs:{raw:{}},
+    toDOM:()=>['div'],
+    parseMarkdown:{match:()=>false,runner:()=>{}},
+    toMarkdown:{
+      match:node=>node.type.name==='preserved_markdown',
+      runner:(state,node)=>{state.addNode('html',undefined,node.attrs.raw);}
+    }
+  }));
+  const editor=Editor.make().config(ctx=>{
+    ctx.set(rootCtx,host);
+    // Keep editing disabled until the source has passed the round-trip check.
+    ctx.set(defaultValueCtx,'');
+    ctx.set(editorViewOptionsCtx,{
+      editable:()=>false,
+      attributes:{'aria-label':'Visueller Text',role:'textbox','aria-multiline':'true'},
+      dispatchTransaction:dispatch,
+      nodeViews:{
+        preserved_markdown(node,view,getPos) {
+          const dom=document.createElement('div');
+          dom.className='preserved-markdown';
+          dom.contentEditable='false';
+          const locate=()=>{
+            const position=getPos();
+            if (position===undefined) return;
+            let index=0;
+            view.state.doc.forEach((previous,offset)=>{
+              if (offset<position && previous.type===node.type && previous.attrs.raw===node.attrs.raw) index++;
+            });
+            return visualBlocks(current).filter(b=>b.locked && b.text===node.attrs.raw)[index];
+          };
+          locations.set(dom,locate);
+          const destroy=renderMarkdown(dom,node.attrs.raw,locate);
+          dom.addEventListener('mousedown',e=>{
+            if (e.button!==0 || !imageClipboard || !imageReference(node.attrs.raw) ||
+                !(e.target instanceof HTMLImageElement)) return;
+            const pos=getPos();
+            if (pos===undefined) return;
+            e.preventDefault();
+            view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc,pos)));
+            view.focus();
+          });
+          return {dom,destroy,ignoreMutation:()=>true,stopEvent:e=>e.type==='click' || e.type==='mousedown'};
+        }
+      },
+      handleKeyDown(v,e) {
+        if (e.isComposing || v.composing) return false;
+        const key=e.key.toLowerCase(), leave=escapeTab;
+        escapeTab=key==='escape';
+        if ((e.metaKey || e.ctrlKey) && (key==='z' || key==='y')) {
+          act(e.shiftKey || key==='y' ? 'redo' : 'undo');
+          return true;
+        }
+        if ((e.metaKey || e.ctrlKey) && (key==='b' || key==='i')) {
+          act(key==='b'?'bold':'italic');
+          return true;
+        }
+        if (key==='tab') {
+          if (leave) return false;
+          if (act(e.shiftKey?'outdent':'indent')) return true;
+          if (e.shiftKey) return false;
+          const from=tabMode==='line' ? v.state.selection.$from.start() : undefined;
+          v.dispatch(v.state.tr.insertText(tabMode==='line'?'  ':'	',from)); return true;
+        }
+        if (e.metaKey || e.ctrlKey || e.altKey) return false;
+        if (key==='enter') {
+          structure=true;
+          try {
+            if (e.shiftKey && v.state.selection.$from.parent.type.name!=='code_block') {
+              v.dispatch(v.state.tr.replaceSelectionWith(v.state.schema.nodes.hardbreak.create())); return true;
+            }
+            if (editor.ctx.get(commandsCtx).call(splitListItemCommand.key)) return true;
+            return baseKeymap.Enter(v.state,v.dispatch,v);
+          } finally { structure=false; }
+        }
+        return baseKeymap[e.key]?.(v.state,v.dispatch,v) ?? false;
+      },
+      handleDOMEvents:{
+        copy: (v,e)=>copyImage(v,e,false),
+        cut: (v,e)=>copyImage(v,e,true),
+        beforeinput(_v,e) {
+          if (e.inputType!=='historyUndo' && e.inputType!=='historyRedo') return false;
+          e.preventDefault(); act(e.inputType==='historyUndo'?'undo':'redo'); return true;
+        }
+      }
+    });
+  }).use([preservedMarkdown,docSchema,textSchema,paragraphAttr,paragraphSchema,headingIdGenerator,headingAttr,headingSchema,
+    hardbreakAttr,hardbreakSchema,blockquoteAttr,blockquoteSchema,codeBlockAttr,codeBlockSchema,hrAttr,hrSchema,
+    bulletListAttr,bulletListSchema,orderedListAttr,orderedListSchema,listItemAttr,listItemSchema,
+    emphasisAttr,emphasisSchema,strongAttr,strongSchema,inlineCodeAttr,inlineCodeSchema,
+    extendListItemSchemaForTask,strikethroughAttr,strikethroughSchema,remarkGFMPlugin,
+    commonmarkRemark.filter(p=>!remarkPreserveEmptyLinePlugin.includes(p)),
+    splitListItemCommand,syncListOrderPlugin,taskCheckboxPlugin,toggleBlockquoteCommand,toggleBulletListCommand,
+    toggleOrderedListCommand,toggleTaskListCommand].flat());
+  const parseMarkdown=(text:string)=>editor.ctx.get(parserCtx)(text);
+  function parse(text:string) {
+    const schema=view!.state.schema;
+    const nodes:Node[]=[];
+    for (const part of markdownRuns(text)) {
+      if (!part.text.trim()) continue;
+      if (!part.locked) {
+        try {
+          const parsed=parseMarkdown(part.text);
+          if (parsed && markdown(part.text).html===markdown(editor.ctx.get(serializerCtx)(parsed)).html) {
+            parsed.forEach(node=>nodes.push(node));
+            continue;
+          }
+        } catch { /* Preserve Markdown outside the visual schema. */ }
+      }
+      nodes.push(schema.nodes.preserved_markdown.create({raw:part.text}));
+    }
+    if (nodes[0]?.type===schema.nodes.preserved_markdown)
+      nodes.unshift(schema.nodes.paragraph.create());
+    const last=nodes.at(-1);
+    if (!last || last.type===schema.nodes.preserved_markdown) nodes.push(schema.nodes.paragraph.create());
+    return schema.nodes.doc.create(null,nodes);
+  }
+  function serializable(doc:Node) {
+    // An empty task item has no portable Markdown representation. Keep it
+    // in the editor as a cursor position until the user enters its text.
+    function forMarkdown(node:Node):Node|null {
+      const kind=node.type.name;
+      if (kind==='list_item' && node.attrs.checked!=null && node.childCount===1 && emptyParagraph(node.child(0)))
+        return null;
+      // Markdown discards spaces at paragraph ends. Keep them in the live
+      // view until the next character makes them part of the saved text.
+      if (kind==='paragraph' || kind==='heading') {
+        const spaces=node.lastChild?.text?.match(/ +$/)?.[0].length ?? 0;
+        if (spaces) return node.cut(0,node.content.size-spaces);
+      }
+      if (node.isLeaf || node.isTextblock) return node;
+      const children:Node[]=[];
+      node.forEach(child=>{
+        const retained=forMarkdown(child);
+        if (retained) children.push(retained);
+      });
+      if (!children.length && (kind==='bullet_list' || kind==='ordered_list')) return null;
+      return node.copy(Fragment.fromArray(children));
+    }
+    return forMarkdown(doc)!;
+  }
+  const serialize=(doc:Node)=>editor.ctx.get(serializerCtx)(serializable(doc)).replace(/\n+$/,'');
+
+  function write(next:string,typing:boolean) {
+    check();
+    if (next===current) return;
+    let left=0,right=0;
+    const limit=Math.min(current.length,next.length);
+    while (left<limit && current[left]===next[left]) left++;
+    while (right<limit-left && current[current.length-right-1]===next[next.length-right-1]) right++;
+    const from=left, insert=next.slice(left,next.length-right);
+    source.dispatch({changes:{from,to:current.length-right,insert},selection:{anchor:from+insert.length},
+      annotations:typing ? [SourceTransaction.userEvent.of('input.type'),...(!wrote?[isolateHistory.of('before')]:[])]
+        : isolateHistory.of('full')});
+    if (source.state.doc===snapshot) throw Error('Änderung nicht gespeichert. Bitte prüfe den Speicherplatz.');
+    snapshot=source.state.doc;
+    current=next;
+    wrote=true;
+  }
+
+  function copyImage(view:EditorView,event:ClipboardEvent,cut:boolean) {
+    const {selection}=view.state;
+    if (!imageClipboard || !(selection instanceof NodeSelection) || !event.clipboardData ||
+        selection.node.type.name!=='preserved_markdown' || !imageReference(selection.node.attrs.raw)) return false;
+    event.preventDefault();
+    event.clipboardData.setData('text/plain',selection.node.attrs.raw);
+    if (cut) view.dispatch(view.state.tr.deleteSelection().scrollIntoView());
+    return true;
+  }
+
+  function dispatch(tr:Transaction) {
+    if (!live || !view) return;
+    let proposed:string|undefined;
+    try {
+      check();
+      if (tr.docChanged) {
+        const {paragraph,preserved_markdown}=view.state.schema.nodes;
+        if (tr.doc.firstChild?.type===preserved_markdown) tr.insert(0,paragraph.create());
+        if (tr.doc.lastChild?.type===preserved_markdown) tr.insert(tr.doc.content.size,paragraph.create());
+      }
+      const state=view.state.apply(tr);
+      if (!state.doc.eq(view.state.doc)) {
+        const next=serialize(state.doc);
+        proposed=next;
+        const parsed=parse(next);
+        if (!parsed || !sameContent(serializable(state.doc),parsed) || next.length>256000)
+          throw Error('Diese Eingabe lässt sich hier nicht eindeutig als Markdown speichern.');
+        write(next,!structure && tr.steps.length===1 && state.doc.childCount===view.state.doc.childCount &&
+          tr.steps[0].toJSON().stepType==='replace' && !tr.getMeta('paste'));
+        fail('');
+      }
+      view.updateState(state);
+      selectionChanged();
+    } catch (e) {
+      view.updateState(view.state);
+      fail(e instanceof Error ? e.message : unavailable,proposed);
+    }
+  }
+
+  function history(back:boolean) {
+    check();
+    return (back?undo:redo)({state:source.state,dispatch:tr=>{
+      const text=tr.state.sliceDoc();
+      const next=text;
+      const doc=parse(next);
+      source.dispatch(tr);
+      if (source.state.doc===snapshot) throw Error('Änderung nicht gespeichert.');
+      snapshot=source.state.doc;
+      wrote=false;
+
+      current=next;
+      const active=view!;
+      const pos=Math.min(active.state.selection.head,doc.content.size);
+      const replacement=active.state.tr.replaceWith(0,active.state.doc.content.size,doc.content);
+      active.updateState(active.state.apply(replacement.setSelection(TextSelection.near(replacement.doc.resolve(pos)))));
+      selectionChanged();
+    }});
+  }
+
+  function act(action:Action,level=2) {
+    if (!live || !view || view.composing) return false;
+    const {state,dispatch}=view;
+    const {nodes,marks}=state.schema;
+    structure=true;
+    try {
+      check();
+      const manager=editor.ctx.get(commandsCtx);
+      switch (action) {
+        case 'undo': case 'redo': return history(action==='undo');
+        case 'paragraph': return setBlockType(nodes.paragraph)(state,dispatch);
+        case 'heading': return setBlockType(nodes.heading,{level})(state,dispatch);
+        case 'codeBlock': return setBlockType(nodes.code_block,{language:state.selection.$from.parent.attrs.language ?? ''})(state,dispatch);
+        case 'bold': return toggleMark(marks.strong)(state,dispatch);
+        case 'italic': return toggleMark(marks.emphasis)(state,dispatch);
+        case 'strike': return toggleMark(marks.strike_through)(state,dispatch);
+        case 'code': return toggleMark(marks.inlineCode)(state,dispatch);
+        case 'quote': return manager.call(toggleBlockquoteCommand.key);
+        case 'bullet': return manager.call(toggleBulletListCommand.key);
+        case 'ordered': return manager.call(toggleOrderedListCommand.key);
+        case 'task': return manager.call(toggleTaskListCommand.key);
+        case 'indent': return sinkListItem(nodes.list_item)(state,dispatch);
+        case 'outdent': return liftListItem(nodes.list_item)(state,dispatch);
+        case 'rule': dispatch(state.tr.replaceSelectionWith(nodes.hr.create())); return true;
+      }
+    } catch (e) { fail(e instanceof Error?e.message:unavailable); return false; }
+    finally { structure=false; }
+  }
+
+  const ready=editor.create().then(()=>{
+    if (!live) return;
+    check();
+    view=editor.ctx.get(editorViewCtx);
+    const doc=parse(current);
+    const tr=view.state.tr.replaceWith(0,view.state.doc.content.size,doc.content);
+    view.updateState(view.state.apply(tr.setSelection(TextSelection.atStart(tr.doc))));
+    view.setProps({editable:()=>true});
+    view.focus();
+  });
+  function sourceRange() {
+    check();
+    if (!view || view.composing) return;
+    const {state}=view;
+    const {from,to,$from,$to}=state.selection;
+    if (!$from.parent.isTextblock || !$to.parent.isTextblock) return;
+
+    const marker='DiaryVisualSelectionProbe';
+    if (current.includes(marker)) return;
+    const blocks=visualBlocks(current);
+    const children=Array.from({length:state.doc.childCount},(_,i)=>state.doc.child(i));
+    if (blocks.length!==children.filter(n=>!emptyParagraph(n)).length) {
+      if (!current.trim() && children.every(emptyParagraph)) return {from:0,to:0};
+      return;
+    }
+    function map(pos:number) {
+      const index=state.doc.resolve(pos).index(0);
+      if (emptyParagraph(children[index])) return;
+      const block=blocks[children.slice(0,index).filter(n=>!emptyParagraph(n)).length];
+      if (!block || block.locked) return;
+      const probeNode=state.tr.insertText(marker,pos,pos).doc.child(index);
+      const probe=serialize(state.doc.copy(Fragment.from(probeNode)));
+      const at=probe.indexOf(marker);
+      // Only accept an exact match within the corresponding Markdown block.
+      return at>=0 && probe.slice(0,at)+probe.slice(at+marker.length)===block.text
+        ? block.from+at : undefined;
+    }
+    const start=map(from), end=from===to ? start : map(to);
+    if (start!==undefined && end!==undefined && start<=end) return {from:start,to:end};
+  }
+  function selectedLink():VisualLink|undefined {
+    check();
+    const selection=getSelection();
+    if (!selection || selection.rangeCount!==1 || selection.isCollapsed) return;
+    const range=selection.getRangeAt(0);
+    if (!host.contains(range.commonAncestorContainer)) return;
+    for (const link of host.querySelectorAll<HTMLElement>('[data-link-source]')) {
+      if (!range.intersectsNode(link) || !link.textContent || selection.toString()!==link.textContent) continue;
+      const walker=document.createTreeWalker(link,NodeFilter.SHOW_TEXT);
+      let text=walker.nextNode();
+      if (!text || range.comparePoint(text,0)!==0) continue;
+      for (let next=walker.nextNode();next;next=walker.nextNode()) text=next;
+      if (range.comparePoint(text,text.textContent?.length ?? 0)!==0) continue;
+      const atom=link.closest<HTMLElement>('.preserved-markdown');
+      const block=atom && locations.get(atom)?.();
+      if (!atom || !block) continue;
+      const raw=link.dataset.linkSource;
+      const matches:{from:number;to:number}[]=[];
+      syntaxTree(source.state).iterate({from:block.from,to:block.to,enter(node) {
+        if (node.from>=block.from && node.to<=block.to && ['Link','LegacyWiki','Autolink'].includes(node.name) &&
+            source.state.sliceDoc(node.from,node.to)===raw) matches.push({from:node.from,to:node.to});
+      }});
+      const siblings=Array.from(atom.querySelectorAll<HTMLElement>('[data-link-source]'))
+        .filter(el=>el.dataset.linkSource===raw);
+      if (matches.length!==siblings.length) continue;
+      const match=matches[siblings.indexOf(link)];
+      if (match) return {...match,target:link.dataset.linkTarget?.slice(1) ?? '',label:link.textContent};
+    }
+  }
+  return {ready,act,sourceRange,selectedLink,sourceBlock:():VisualBlock=>({
+    from:0,to:current.length,text:current,locked:false
+  }),focus:()=>view?.focus(),paste(text:string) {
+    if (!view || view.composing || !text || text.includes('\0')) return;
+    const raw=text.trim();
+    const image=imageReference(raw);
+    if (image && imageClipboard?.accepts(image.id)) {
+      const {state}=view;
+      const node=state.schema.nodes.preserved_markdown.create({raw});
+      view.dispatch(state.tr.replaceSelectionWith(node,false).setMeta('paste',true).scrollIntoView());
+      return;
+    }
+    // Feed ordinary text through ProseMirror's schema-aware clipboard path.
+    view.pasteText(text);
+  }, destroy() { live=false; void ready.catch(()=>{}).then(()=>editor.destroy()).catch(()=>{}); }};
+}
+
+const actions=[
+  ['bold','Fett',Bold],['italic','Kursiv',Italic],['strike','Durchstreichen',Strikethrough],['code','Inline-Code',CodeXml],
+  ['quote','Zitat',Quote],['bullet','Aufzählung',List],['ordered','Nummerierte Liste',ListOrdered],
+  ['task','Aufgabenliste',ListChecks],['indent','Einrücken',IndentIncrease],['outdent','Ausrücken',IndentDecrease],
+  ['rule','Trennlinie',Minus],['undo','Rückgängig',Undo2],['redo','Wiederholen',Redo2]
+] as const;
+
+function VisualDocument({kit,source,write,tabMode,renderMarkdown,imageClipboard,tools}:{
+  kit:Kit;source:SourceView;write:()=>void;tabMode:'cursor'|'line';renderMarkdown:RenderMarkdown;
+  imageClipboard?:ImageClipboard;
+  tools?:(block:VisualBlock,selection:{from:number;to:number}|undefined,focus:()=>void,selectedLink:()=>VisualLink|undefined)=>ComponentChildren;
+}) {
+  const host=useRef<HTMLDivElement>(null);
+  const active=useRef<ReturnType<typeof controller>>();
+  const [ready,setReady]=useState(false);
+  const [failure,setFailure]=useState<{message:string; draft?:string}>();
+  const [,refresh]=useState(0);
+  useLayoutEffect(()=>{
+    const instance=controller(kit,host.current!,source,(message,draft)=>setFailure(message ? {message,draft} : undefined),()=>refresh(n=>n+1),tabMode,renderMarkdown,imageClipboard);
+    active.current=instance;
+    void instance.ready.then(()=>{ if (active.current===instance) setReady(true); },
+      ()=>{ if (active.current===instance) setFailure({message:unavailable}); });
+    return ()=>{ active.current=undefined; instance.destroy(); };
+  },[]);
+  let selection:ReturnType<ReturnType<typeof controller>['sourceRange']>;
+  if (ready && tools) {
+    try { selection=active.current?.sourceRange(); } catch { /* The source can change while closing. */ }
+  }
+  let context=active.current?.sourceBlock();
+  if (selection && context && selection.from===selection.to) {
+    const start=context.from;
+    const part=visualBlocks(context.text).find(b=>start+b.from<=selection!.from && start+b.to>=selection!.to);
+    if (part) context={...part,from:start+part.from,to:start+part.to};
+  }
+  return <section class="visual-block-editor" aria-label="Visuelle Bearbeitung">
+    <div class="row wrap visual-tools" role="group" aria-label="Formatierung">
+      <select aria-label="Absatzformat" disabled={!ready} value="" onChange={e=>{
+        const level=Number(e.currentTarget.value);
+        active.current?.act(level?'heading':'paragraph',level);
+        e.currentTarget.value=''; active.current?.focus();
+      }}>
+        <option value="" disabled>Absatzformat</option>
+        <option value="0">Absatz</option>
+        {[1,2,3,4,5,6].map(level=><option key={level} value={level}>Überschrift {level}</option>)}
+      </select>
+      {actions.map(([action,label,Icon])=><button type="button" class="icon" title={label} aria-label={label}
+        disabled={!ready} key={action} onMouseDown={e=>e.preventDefault()}
+        onClick={()=>{active.current?.act(action); active.current?.focus();}}><Icon/></button>)}
+      <button type="button" class="icon" title="Codeblock" aria-label="Codeblock"
+        disabled={!ready} onMouseDown={e=>e.preventDefault()}
+        onClick={()=>{active.current?.act('codeBlock'); active.current?.focus();}}><FileCode/></button>
+    </div>
+    {ready && active.current && context && tools?.(context,selection,()=>active.current?.focus(),()=>active.current?.selectedLink())}
+    <article class="visual-document" ref={host} onPasteCapture={e=>{
+      e.preventDefault(); e.stopPropagation();
+      const files=Array.from(e.clipboardData?.files ?? []);
+      if (files.length && imageClipboard) imageClipboard.insert(files);
+      else active.current?.paste(e.clipboardData?.getData('text/plain') ?? '');
+    }} onDropCapture={e=>{ e.preventDefault(); e.stopPropagation(); }}/>
+    {failure && <div>
+      <p role="alert">{failure.message}</p>
+      {failure.draft!==undefined && <label>Entwurf zum Kopieren<textarea readOnly rows={3} value={failure.draft}/></label>}
+    </div>}
+    {failure && <button type="button" onClick={write}>In Markdown weiterbearbeiten</button>}
+  </section>;
+}
+
+export function VisualEditor({source,...props}: Omit<Parameters<typeof VisualDocument>[0],'source'|'kit'> & {
+  source:()=>SourceView|undefined;
+}) {
+  const [kit,setKit]=useState<Kit>();
+  const [failed,fail]=useState(false);
+  const initial=useRef<SourceView>();
+  useLayoutEffect(()=>{
+    let live=true;
+    void import('./milkdownVisual').then(module=>{
+      if (!live) return;
+      const view=source();
+      if (!view) { fail(true); return; }
+      initial.current=view;
+      setKit(module);
+    },()=>{if (live) fail(true);});
+    return ()=>{live=false;};
+  },[]);
+  if (failed) return <p role="alert">Visueller Editor nicht verfügbar. Verwende MD bearbeiten.</p>;
+  if (!kit || !initial.current) return <small>Editor wird geladen …</small>;
+  return <VisualDocument {...props} source={initial.current} kit={kit}/>;
+}

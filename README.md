@@ -18,9 +18,7 @@ Für Bibliotheken, Schrift und Unicode-Daten gelten die jeweiligen
 Wer eine geänderte Version als Webdienst betreibt, muss den Nutzern gemäß
 Abschnitt 13 den zugehörigen Quellcode kostenlos zum Download anbieten.
 Dafür gibt es auf dem Anmeldebildschirm und unter „Sicherung“ den Link
-„Quellcode (ZIP)“. Der Build erstellt das Archiv lokal mit Info-ZIP
-(`zip`). Es enthält die in `bin/source-files.txt` genannten Dateien und eine
-Bauanleitung. Bei Änderungen neue Quelldateien in die Liste aufnehmen.
+„Quellcode auf GitHub“. Vor dem Deployment prüfen, dass der verlinkte Stand öffentlich verfügbar ist und dem ausgelieferten Code entspricht. Bei Forks den Link in `frontend/common.tsx` anpassen.
 Private Einstellungen gehören ausschließlich in lokale Konfigurationsdateien.
 
 ## Deployment und Verzeichniswahl
@@ -71,7 +69,7 @@ php -d post_max_size=32M -d memory_limit=256M -S 127.0.0.1:8080 -t public public
 lokale Tests. Es gibt keine vorkonfigurierten Konten. Benutzername mit
 3–64 Zeichen aus A–Z, a–z, 0–9, Punkt, Unterstrich und Bindestrich wählen.
 Das CLI fragt zweimal nach dem Login-Passwort (12–72 UTF-8-Bytes).
-Das CLI prüft vor dem Prompt, dass das Terminal die Eingabe verbirgt. Ohne bestätigte Maskierung bricht es ab. Hinweise zur SSH-Diagnose stehen in [DEPLOYMENT.md](DEPLOYMENT.md).
+**Das Login-Passwort ist beim Tippen im Terminal sichtbar.** Mit `--stdin` liest das Skript zwei Zeilen ohne Eingabeaufforderung.
 
 Beim ersten Login ein separates langes Tresor-Passwort wählen und sicher
 aufbewahren. **Bei Verlust sind die verschlüsselten Inhalte unzugänglich.**
@@ -119,10 +117,18 @@ und dessen Anhänge. Das Serverbackup umfasst auch die Profile.
 - „Sperren“ benachrichtigt andere aktive Tabs derselben Origin. Nach zehn Minuten Inaktivität sperrt sich der jeweilige Tab automatisch. „Abmelden“ beendet zusätzlich
   die Serversitzung. Auf geteilten Rechnern alle entsperrten Tabs schließen.
 
+Notizen sind nach Titel sortiert. Wähle einen Ordner im Filter, um ihn über
+das Stiftsymbol umzubenennen. Alle darin enthaltenen Notizen ziehen gemeinsam
+um. Ein Ordner „Archiv“ kann wie jeder Ordner gezielt angezeigt werden.
+Ordner bilden eine flache Liste.
+
 ### Schreiben in Notizen
 
 Das Fragezeichen rechts an der Werkzeugleiste öffnet die Schreibhilfe.
 Gespeicherte Notizen öffnen sich in „Lesen“, neue direkt in „MD bearbeiten“.
+„Visuell“ (Beta) zeigt Notizen in einer durchgehenden Schreibfläche.
+Der Tagesrückblick im Kalender bietet ebenfalls „Lesen“, „MD bearbeiten“
+und „Visuell“. Die App speichert weiterhin Markdown im vorhandenen Eintrag.
 Auf dem Handy klappt die Liste nach der Auswahl ein. Mit „Liste“ oder
 Strg/⌘ + K kommst du zurück zur Suche.
 
@@ -139,7 +145,7 @@ auf anderen Geräten nach dem erneuten Laden.
   nutzt keine Zwischenablage. Abbrechen erhält die Markierung im Editor.
 - Öffne die Linkauswahl über das Linksymbol oder tippe `[[` und einen Teil des
   Titels. Wähle eine Notiz aus oder lege sie direkt aus der Auswahl an.
-  Der Markdown-Link speichert den sichtbaren Titel und eine stabile Ziel-ID.
+  Neue Notizlinks speichern die Ziel-ID als `[[…]]`. Die Vorschau zeigt den aktuellen Titel.
   Setze den Cursor in einen Link und öffne die Auswahl erneut, um den Titel zu
   aktualisieren oder das Ziel zu wechseln. Alte `[[Titel]]` bleiben lesbar.
 - Tippe `@heute`, `@morgen`, `@übermorgen` oder `@gestern` und bestätige mit
@@ -197,6 +203,30 @@ auf anderen Geräten nach dem erneuten Laden.
   Er liegt nur im offenen Editor und endet etwa beim Wechsel der Notiz,
   Sperren oder Neuladen.
 
+### Tabellen direkt bearbeiten
+
+Wähle unter „Lesen“ über einer Tabelle **Tabelle bearbeiten**. Klicke oder tippe
+in eine Zelle. Mit Tab und Umschalt+Tab wechselst du zwischen Zellen. Esc und
+danach Tab verlässt das Raster. „+ Zeile“ fügt unterhalb der aktuellen Zeile
+eine neue ein, „+ Spalte“ rechts daneben. Zum Löschen ist eine Bestätigung
+nötig. Die Ausrichtung gilt für die gesamte Spalte. Unter einem erkannten
+Datum erscheint der Folgetag als Vorschlag in der Werkzeugleiste.
+
+Die App speichert laufend. **Fertig** schließt den Editor. **Abbrechen** stellt
+den Inhalt vom Öffnen der Tabelle wieder her. Zwischenstände können bereits
+synchronisiert sein. Über „MD bearbeiten“ kannst du einzelne Schritte mit
+Strg/⌘ + Z zurücknehmen, solange dieselbe Notiz geöffnet bleibt.
+
+Der Editor unterstützt rechteckige Tabellen mit führenden `|`, Kopfzeile und
+mindestens einer Datenzeile. Gestrichelte Zellen enthalten zum Beispiel Links
+oder Code und sind vor direkter Eingabe geschützt. Eine bestätigte Löschung
+der zugehörigen Zeile oder Spalte entfernt auch diese Zellen. Für Bilder,
+Markdown-Formatierung, mehrzeilige Eingaben und komplexere Tabellen nutze
+„MD bearbeiten“. Beim Einfügen in Zellen übernimmt die App nur Klartext.
+
+Das Tabellenmodul wird erst beim Öffnen geladen. Fehlt es etwa offline,
+bleibt der Quelltext nutzbar. Es gibt keine Änderung am Backupformat.
+
 ### Bilder in Notizen
 
 Mit „Bild einfügen“ den Systemdialog öffnen. Je nach Gerät bietet dieser auch
@@ -208,7 +238,7 @@ verkleinert es auf höchstens 2048 Pixel Kantenlänge. Die Originaldatei selbst
 wird nicht gesichert. In `![Bild](diary-image:UUID)` lässt sich „Bild“ durch
 eine Beschreibung ersetzen. Der Markdown-Export enthält nur den Verweis.
 
-Mit `![Bild](diary-image:UUID){width=320}` bestimmst du die Anzeigebreite.
+Im visuellen Editor öffnet das Symbol am Bild die Anzeigegröße. Im Markdown bestimmst du sie beispielsweise mit `![Bild](diary-image:UUID){width=320}`.
 Auch `{height=180}` und `{width=320 height=180}` sind möglich. Beide Maße
 zusammen geben den Rahmen vor. Das Seitenverhältnis bleibt erhalten, die
 verfügbare Breite begrenzt die Anzeige. Erlaubt sind ganze Pixelwerte von
@@ -306,7 +336,7 @@ alle Einträge, Felder und Notizen.
   CSRF-Token. Kein öffentliches Registrieren, keine PHP-Pakete erforderlich.
   Maximal 15 Fehlversuche je Konto und Quell-IP im 15-Minuten-Fenster.
   Proxys können dadurch mehrere Nutzer gemeinsam betreffen. Die Sitzung läuft
-  nach 30 Minuten ohne authentifizierte Tresor-, Anhang- oder Profilanfrage oder spätestens acht Stunden nach dem Login ab, ggf. früher
+  nach zwei Stunden ohne authentifizierte Tresor-, Anhang- oder Profilanfrage oder spätestens 24 Stunden nach dem Login ab, ggf. früher
   durch serverseitige Bereinigung. Cookies sind HttpOnly und SameSite=Strict.
 - `GET /api/session` liefert Login-Status und Token. `POST /api/login` wechselt
   Sitzungs-ID und Token. `POST /api/logout` beendet die Sitzung. Alle Anfragen
@@ -383,14 +413,23 @@ alle Einträge, Felder und Notizen.
 ## Entwicklung und Betrieb
 
 Der Notizeditor verwendet CodeMirror 6 mit Lezer für Markdown, Verlauf und
-Vorschläge. @susisu/mte-kernel bearbeitet Tabellen im Quelltext. Die neuen
+Vorschläge. @susisu/mte-kernel bearbeitet Tabellen im Quelltext. Für die
+direkte Bearbeitung verwendet die App die Tabellenschemata und Befehle von
+Milkdown und ProseMirror. Sie erhalten ausschließlich eine Tabellenstruktur
+mit Textknoten. Der gespeicherte Notiztext bleibt Markdown. Die zugehörigen
 npm-Archive samt transitiven Paketen liegen in `vendor/`. Das Lockfile verweist
 auf die Dateien und enthält die Integritätswerte. Bei Updates diese Verweise,
 die Archive und THIRD_PARTY_NOTICES.md gemeinsam aktualisieren.
 
-Lokal Composer, Info-ZIP, PHP ab 8.2 und Node ab 22.12 verwenden. Für die Tests empfehlen sich Node 24 und Chrome.
+Lokal Composer, PHP ab 8.2 und Node ab 22.12 verwenden. Für die Tests empfehlen sich Node 24 und Chrome.
 Mit nvm im Projektordner `nvm use` ausführen, falls die Shell die Version
 aus `.nvmrc` beim Verzeichniswechsel nicht automatisch aktiviert.
+Für lokale Codeprüfungen installiert `npm ci --prefix tooling` Prettier und ESLint
+in einem eigenen Verzeichnis. Das Werkzeugverzeichnis setzt Node 24 voraus.
+`npm run lint` prüft das Frontend, `npm run lint:php` die PHP-Syntax.
+Mit `npm run format:check -- <Datei>` und `npm run format -- <Datei>`
+lässt sich Prettier gezielt auf bearbeitete Dateien anwenden.
+
 Nach `npm ci` erzeugt `composer build` über `bin/build.mjs` den Produktionsbuild inklusive PHP-Autoloading und Typprüfung. Für das Deployment genügt `composer deploy`. Composer startet lokal `bin/deploy.mjs`, das den Build selbst ausführt. [Ablauf und lokale Vorschau](DEPLOYMENT.md#was-beim-deployment-passiert)
 `npm run dev` baut bei Änderungen neu. Parallel `npm run serve` starten und die
 PHP-Seite neu laden. `npm test` und `npm run bench` verwenden den zuletzt

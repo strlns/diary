@@ -2,7 +2,7 @@
 
 ## Lokale Einstellungen
 
-Lokal PHP ab 8.2, Composer, Info-ZIP (`zip`) und Node 24 bereitstellen. Im Projektordner
+Lokal PHP ab 8.2, Composer und Node 24 bereitstellen. Im Projektordner
 `npm ci` ausführen. Falls noch keine `.env` existiert, mit
 `cp -n .env.example .env` die Vorlage kopieren und anpassen.
 
@@ -19,6 +19,16 @@ Umgebungsvariablen haben Vorrang, auch ein explizit leerer Basic-Auth-Name.
 Die Datei bleibt lokal, wird von Git ignoriert und gehört nie ins Webroot.
 Kein Passwort eintragen. curl fragt es bei Bedarf verdeckt ab.
 Auf dem Server sind weder diese Variablen noch Node oder Composer nötig.
+
+Für das Web-PHP kannst du die Zeitlimits in Sekunden als Umgebungsvariablen setzen.
+
+| Variable | Standard |
+| --- | ---: |
+| `DIARY_LOGIN_IDLE_SECONDS` | 7200 |
+| `DIARY_LOGIN_MAX_SECONDS` | 86400 |
+| `DIARY_VAULT_IDLE_SECONDS` | 600 |
+
+Gültig sind ganze Zahlen von 1 bis 2592000. Der Tresor sperrt nach Inaktivität im Browser. Die Login-Sitzung läuft unabhängig davon serverseitig ab.
 
 ## Einmal einrichten
 
@@ -109,9 +119,9 @@ Bei einem SSH-Fehler zeigt das Skript den fehlgeschlagenen Schritt und den Exit-
 
 Bei einem lokalen Layoutwechsel bleibt der bisherige Build unter `dist/outside/` oder `dist/protected/` erhalten. Nur `dist/web-toplevel/` enthält das aktuelle Paket.
 
-Das Paket enthält öffentliche Assets und Einstiegspunkte, Apache-Regeln sowie den privaten PHP-Code, Vorlagen und Wartungsskripte. `THIRD_PARTY_NOTICES.md` mit den Lizenztexten ist die einzige Markdown-Datei im Paket. Das Quellarchiv enthält zusätzlich die zum Nachbauen benötigten Dateien und `SOURCE.txt`. `var/` im privaten App-Ordner und die optionale lokale Konfiguration werden beim Upload nicht überschrieben. Bereits übertragene Dokumentation bleibt bis zur manuellen Entfernung auf dem Server.
+Das Paket enthält öffentliche Assets und Einstiegspunkte, Apache-Regeln sowie den privaten PHP-Code, Vorlagen und Wartungsskripte. `THIRD_PARTY_NOTICES.md` mit den Lizenztexten ist die einzige Markdown-Datei im Paket. `var/` im privaten App-Ordner und die optionale lokale Konfiguration werden beim Upload nicht überschrieben. Bereits übertragene Dokumentation bleibt bis zur manuellen Entfernung auf dem Server.
 
-**Öffentlicher Quellcode.** Unter `/diary/source.zip`, `/diary/license` und `/diary/notices` liefert PHP drei feste Dateien bereits vor dem App-Login aus. Eine vorgeschaltete Basic Auth gilt weiterhin. Das ZIP enthält auch den PHP-Quellcode und Build-Skripte. Vor dem Deployment `bin/source-files.txt` und die darin genannten Dateien auf lokale Anpassungen prüfen. Keine Passwörter oder Serverdaten in den Quellcode schreiben. Die lokale `.env`, `config.php`, `var/` und Git-Historie sind ausgeschlossen.
+**Öffentlicher Quellcode.** Vor dem Deployment prüfen, dass der Link in `frontend/common.tsx` den Quellcode der ausgelieferten Version öffentlich zugänglich macht. PHP liefert `/diary/license` und `/diary/notices` vor dem App-Login aus.
 
 Der Build installiert die PHP-Produktionsabhängigkeiten aus `composer.lock` und erzeugt den Autoloader unter `php-vendor/`. Das Verzeichnis liegt auf dem Server neben `src/` im gesperrten App-Verzeichnis. `vendor/` im Quellrepo bleibt für npm-Archive reserviert. Auf dem Server genügt PHP mit PDO SQLite und Sessions.
 
@@ -140,7 +150,7 @@ cd /diary.example.org/diary-app-data  # protected: /diary.example.org/httpdocs/d
 ```
 
 - Für die SSH-Wartungsskripte bei Bedarf das neuere PHP ausdrücklich aufrufen, etwa `/usr/local/php82/bin/php bin/check.php`.
-- Nur ohne vorhandenes Konto mit `./bin/user.php add NAME` eines anlegen. Mit `./bin/user.php password NAME` das Login-Passwort ändern. Ohne verdeckte Eingabe bricht das Skript ab. Das Tresor-Passwort bleibt unverändert.
+- Nur ohne vorhandenes Konto mit `./bin/user.php add NAME` eines anlegen. Mit `./bin/user.php password NAME` das Login-Passwort ändern. **Die Eingabe ist im Terminal sichtbar.** Das Skript benötigt weder `stty` noch `exec` oder FFI. Mit `--stdin` erwartet es das Passwort zweimal auf getrennten Zeilen. Das Tresor-Passwort bleibt unverändert.
 - Ohne Tresor direkt „Backup importieren“ wählen. Datei und bisheriges Tresor-Passwort angeben, prüfen und bestätigen. Bei bestehendem Tresor ersetzt eine Wiederherstellung unter „Sicherung“ den aktuellen Inhalt.
 - `./bin/maintenance.php` regelmäßig als PHP-Benutzer ausführen. `./bin/backup.php ZIELORDNER` erstellt eine geprüfte SQLite-Kopie in einem privaten Ordner außerhalb von httpdocs (0700). Sie enthält Konten und Passwort-Hashes. Falls Bilder vorhanden sind, entsteht daneben `<Dateiname>.sqlite.attachments/`. Beide Teile zusammen aufbewahren. Beim Rückspielen auf eine leere Installation bei gestoppter App die Datei als `var/server.sqlite` und den Begleitordner als `var/attachments/` wiederherstellen (Ordner 0700, Dateien 0600, PHP-Benutzer). Eine isolierte SQLite-Kopie enthält keine Bilder. Zusätzlich verschlüsselt extern sichern.
 - D104 bedeutet fehlende Sperren oder falsche Ordnerstruktur. Bei D110 Upload und PHP-Fehlerlog der Domain prüfen. Das App-Log steht im privaten Ordner unter `var/diary.log` (UTC, 0600, Neustart bei 1 MiB). Vor erfolgreicher Validierung des Datenpfads protokolliert PHP im Fehlerlog der Domain. SSH-PHP und Web-PHP können unterschiedliche Einstellungen haben.

@@ -6,14 +6,14 @@ use PDO;
 
 final class Api
 {
-    public function __construct(private Storage $storage) {}
+    public function __construct(private Storage $storage, private int $idleSeconds, private int $maxSeconds) {}
 
     public function handle(string $path, string $method): never
     {
         if (isset($_SESSION['user'])) {
             $hash = $this->storage->query('SELECT password_hash FROM users WHERE id = ?', [$_SESSION['user']['id']])->fetchColumn();
-            if (!$hash || time() - ($_SESSION['last_seen'] ?? 0) >= 1800
-                || time() - ($_SESSION['started'] ?? 0) >= 28800
+            if (!$hash || time() - ($_SESSION['last_seen'] ?? 0) >= $this->idleSeconds
+                || time() - ($_SESSION['started'] ?? 0) >= $this->maxSeconds
                 || !hash_equals(hash('sha256', $hash), $_SESSION['auth'] ?? '')) {
                 if (!session_regenerate_id(true)) throw new \RuntimeException();
                 $_SESSION = ['csrf' => bin2hex(random_bytes(32))];

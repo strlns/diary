@@ -10,6 +10,14 @@ if (PHP_VERSION_ID < 80200 || PHP_VERSION_ID >= 90000 ||
 }
 require_once dirname(__DIR__) . '/php-vendor/autoload.php';
 
+function diary_timeout(string $variable, int $default): int
+{
+    $seconds = filter_var(getenv($variable), FILTER_VALIDATE_INT, [
+        'options' => ['min_range' => 1, 'max_range' => 2592000],
+    ]);
+    return $seconds === false ? $default : $seconds;
+}
+
 function diary_entry_root(string $private): string
 {
     if (is_dir($private . '/public')) return $private . '/public';

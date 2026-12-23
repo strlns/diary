@@ -1,37 +1,26 @@
-"""Verify the actual terminal echo flag and output with a disposable CLI account."""
-import os, pty, select, subprocess, tempfile, termios
+"""Exercise the CLI without external tools, using a disposable account."""
+import os
+import subprocess
+import tempfile
 
-def test_prompt(folder, disabled=False):
-    master, slave = pty.openpty()
-    env = dict(os.environ, DIARY_DATA_DIR=folder)
-    env.pop('TERM', None)
-    args = ['php'] + (['-d','disable_functions=exec'] if disabled else [])
-    args += ['bin/user.php','add','testuser']
-    proc = subprocess.Popen(args,stdin=slave,stdout=slave,stderr=slave,env=env)
-    try:
-        display = b''
-        secret = b'password-test-only'
-        def echo():
-            return termios.tcgetattr(slave)[3] & termios.ECHO
-        if not disabled:
-            for marker in (b'Login-Passwort',b'Wiederholen'):
-                while marker not in display:
-                    assert select.select([master],[],[],3)[0], display
-                    display += os.read(master,4096)
-                assert not echo()
-                os.write(master,secret+b'\n')
-        assert proc.wait(timeout=5) == int(disabled)
-        while select.select([master],[],[],0)[0]:
-            display += os.read(master,4096)
-        assert echo() and secret not in display
-        if disabled:
-            assert b'Login-Passwort' not in display and b'Abbruch' in display
-    finally:
-        if proc.poll() is None: proc.kill()
-        os.close(slave)
-        os.close(master)
+
+def run(action, lines, piped=False, success=True):
+    args = ['php', '-d', 'disable_functions=exec,shell_exec,system,passthru,proc_open',
+            '-d', 'ffi.enable=0', 'bin/user.php', action, 'testuser']
+    if piped:
+        args.append('--stdin')
+    result = subprocess.run(args, env=env, input=lines, capture_output=True, timeout=5)
+    assert result.returncode == (0 if success else 1)
+    assert b'password-test' not in result.stderr + result.stdout
+    assert (b'Login-Passwort' in result.stderr) == (not piped)
+    return result.stderr
+
 
 with tempfile.TemporaryDirectory() as folder:
-    test_prompt(folder,True)
-    test_prompt(folder)
-print('Terminal echo, restoration and missing exec OK')
+    env = dict(os.environ, DIARY_DATA_DIR=folder)
+    secret = b'password-test-only\n'
+    assert b'Abbruch' in run('add', secret, success=False)
+    run('add', secret + b'different-test\n', success=False)
+    run('add', secret * 2)
+    run('password', b'password-test-new\n' * 2, piped=True)
+print('CLI prompts, cancellation and password changes without exec or FFI OK')

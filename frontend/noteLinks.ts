@@ -1,13 +1,16 @@
 import { GFM, parser, type MarkdownConfig } from '@lezer/markdown';
 
-export const legacyPattern = /^\[\[([^\[\]\n]{1,160})\]\]/;
+export const legacyPattern = /^\[\[([^\][\n]{1,160})\]\]/;
 export const noteIdPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 
 export type NoteTarget = { id: string } | { title: string };
 
-export function noteLink(id: string, title: string) {
-  const label = title.replace(/[\\`*_{}\[\]<>!&~|]/g, '\\$&');
-  return `[${label}](diary-note:${id})`;
+export function noteLink(id:string) {
+  return `[[${id}]]`;
+}
+
+export function linkLabel(title:string) {
+  return title.replace(/[\\`*_{}[\]<>!&~|]/g, '\\$&');
 }
 
 export function linkId(href: string) {
@@ -37,8 +40,8 @@ export function upgradeLegacyLinks(body: string, oldTitle: string, id: string, e
   legacyParser.parse(body).iterate({enter(node) {
     if (node.name !== 'LegacyWiki') return;
     const label = legacyPattern.exec(body.slice(node.from,node.to))?.[1].trim();
-    if (label === undefined || (exact ? label !== oldTitle : label.toLowerCase() !== oldTitle.toLowerCase())) return;
-    result += body.slice(offset,node.from) + noteLink(id,label);
+    if (label === undefined || noteIdPattern.test(label) || (exact ? label !== oldTitle : label.toLowerCase() !== oldTitle.toLowerCase())) return;
+    result += body.slice(offset,node.from) + noteLink(id);
     offset = node.to;
   }});
   return result + body.slice(offset);

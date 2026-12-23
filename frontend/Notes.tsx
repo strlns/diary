@@ -1,12 +1,22 @@
+import { MarkdownTabs } from './MarkdownTabs';
+import { VisualEditor } from './VisualEditor';
+import { afterVisualBlock, standaloneImage, type VisualBlock } from './visualSource';
+import { VisualDiaryTools } from './VisualDiaryTools';
+import { VisualImageSize } from './VisualImageSize';
+import { VisualTable } from './VisualTable';
+import { render } from 'preact';
+import type { EditorView } from '@codemirror/view';
+import { tablesIn, unsupported } from './tableSource';
+import { tableSession } from './tableSession';
 import type { AccountProfile } from './Profile';
 import { decodeImage, loadImage } from './images';
 import { useEffect, useState, useRef, useLayoutEffect, useMemo } from 'preact/hooks';
-import { BookMarked, ChevronDown, Download, FileText, FileSliders, Plus, Search, Trash2, Upload } from 'lucide-preact';
+import { BookMarked, ChevronDown, Download, Scaling, Pencil, FileText, FileSliders, Plus, Search, Trash2, Upload } from 'lucide-preact';
 import type { Book, Note } from './database';
-import { NoteEditor } from './NoteEditor';
+import { NoteEditor, type EditorImages } from './NoteEditor';
 import { markdown } from './markdown';
 import { saveFile } from './common';
-import type { NoteTarget } from './noteLinks';
+import type { LinkDraft, NoteTarget } from './noteLinks';
 
 type NoteForm = Partial<Note> & {
   selection?: {action: 'link'|'move'; source: Note; from: number; to: number};
@@ -24,24 +34,119 @@ function selectionForm(source: Note, from: number, to: number, action: 'link'|'m
 
 function lower(text: string) { return text.toLowerCase(); }
 
-function linkedNote(notes: Note[], link: NoteTarget) {
+export function linkedNote(notes: Note[], link: NoteTarget) {
   if ('id' in link) return notes.find(n => n.link_id === link.id);
   const exact = notes.find(n => n.title === link.title);
   const matches = notes.filter(n => lower(n.title) === lower(link.title));
   return exact ?? (matches.length === 1 ? matches[0] : undefined);
 }
 
-function Preview({ book, csrf, body, open, openDay }: {
+function useTableEditors(article:{current:HTMLElement|null},body:string,source:()=>EditorView|undefined,write:()=>void) {
+  // Freeze the surrounding preview while CodeMirror saves changes to the inline table.
+  const frozen=useRef<string>();
+  const [,refresh]=useState(0);
+  const displayed=frozen.current ?? body;
+
+  useLayoutEffect(()=>{
+    let active=true;
+    const cleanup: Array<()=>void>=[];
+    const buttons:HTMLButtonElement[]=[];
+    const disable=(value:boolean)=>buttons.forEach(b=>b.disabled=value);
+    for (const target of tablesIn(displayed,article.current!)) {
+      const {table,source:original,from,valid}=target;
+      const slot=document.createElement('div');
+      slot.className='table-slot';
+      table.before(slot);
+      const button=document.createElement('button');
+      button.type='button';
+      button.textContent='Tabelle bearbeiten';
+      buttons.push(button);
+      const reset=()=>{
+        render(null,slot);
+        slot.replaceChildren(button);
+        table.hidden=false;
+        disable(false);
+        button.textContent='Tabelle bearbeiten';
+      };
+      slot.append(button);
+      cleanup.push(()=>{render(null,slot);slot.remove();});
+      const fallback=(loadError=false)=>{
+        button.textContent=loadError ? 'Tabelleneditor nicht verfügbar · In Markdown bearbeiten' : 'In Markdown bearbeiten';
+        button.title=unsupported;
+        button.onclick=()=>{
+          const view=source();
+          if (!view || frozen.current!==undefined) return;
+          view.dispatch({selection:{anchor:from},scrollIntoView:true});
+          write();
+        };
+      };
+      if (!valid || displayed.includes('\r')) {
+        fallback();
+        continue;
+      }
+      button.onclick=async()=>{
+        if (frozen.current!==undefined) return;
+        const view=source();
+        if (!view || view.state.sliceDoc()!==displayed) return;
+        let session;
+        try { session=tableSession(view,from,original,table); }
+        catch { fallback(); return; }
+        disable(true);
+        button.textContent='Tabelle wird geladen …';
+        try {
+          const kit=await import('./milkdown');
+          if (!active || frozen.current!==undefined || source()!==view || view.state.sliceDoc()!==displayed) return;
+          frozen.current=displayed;
+          button.remove();
+          table.hidden=true;
+          render(<VisualTable kit={kit} session={session} close={()=>{
+            frozen.current=undefined;
+            reset();
+            refresh(n=>n+1);
+            button.focus({preventScroll:true});
+          }}/>,slot);
+        } catch {
+          if (!active) return;
+          frozen.current=undefined;
+          reset();
+          fallback(true);
+        }
+      };
+    }
+    return ()=>{ active=false; cleanup.forEach(fn=>fn()); };
+  },[displayed]);
+  return displayed;
+}
+
+type PreviewProps = {
+  write:()=>void;
+  source:()=>EditorView|undefined;
   book: Book; csrf: string; body: string; open: (link: NoteTarget) => void; openDay: (day: string) => void
-}) {
+};
+
+function Preview(props:PreviewProps) {
   const article = useRef<HTMLElement>(null);
-  const rendered = useMemo(() => markdown(body),[body]);
+  const displayed=useTableEditors(article,props.body,props.source,props.write);
+  return <NoteArticle {...props} body={displayed} article={article}/>;
+}
+
+export function NoteArticle({ book, csrf, body, open, openDay, article, resize, empty = "Diese Notiz ist leer." }: {
+  book?:Book; csrf?:string; body:string; open:(target:NoteTarget)=>void; openDay:(day:string)=>void;
+  article?:{current:HTMLElement|null}; resize?:()=>void; empty?:string;
+}) {
+  const local=useRef<HTMLElement>(null);
+  const host=article ?? local;
+  const rendered = useMemo(() => {
+    const titles=new Map(book?.notes().map(note=>[note.link_id,note.title]));
+    return markdown(body,id=>titles.get(id));
+  },[body,book]);
   useLayoutEffect(() => {
+    const slots=host.current!.querySelectorAll<HTMLElement>('span[data-image]');
+    if (!slots.length || !book || !csrf) return;
     let active = true;
     const urls = new Map<string,string>();
     const images = new Map(book.images().map(meta => [meta.id,meta]));
-    const slots = article.current!.querySelectorAll<HTMLElement>('span[data-image]');
-    async function display() {
+    async function display(token:string,copies:Book['copies']) {
       for (const slot of slots) {
         if (!active) return;
         const id = slot.dataset.image!;
@@ -51,7 +156,7 @@ function Preview({ book, csrf, body, open, openDay }: {
           const meta = images.get(id);
           if (!meta) throw Error();
           if (!urls.has(id)) {
-            const blob = await decodeImage(meta,await loadImage(csrf,id,book.copies));
+            const blob = await decodeImage(meta,await loadImage(token,id,copies));
             if (!active) return;
             urls.set(id,URL.createObjectURL(blob));
           }
@@ -69,19 +174,142 @@ function Preview({ book, csrf, body, open, openDay }: {
           };
           img.src = urls.get(id)!;
           slot.replaceChildren(img);
+          if (resize) {
+            const control=document.createElement('span');
+            slot.append(control);
+            render(<button type="button" class="image-resize" title="Anzeigegröße ändern" aria-label="Anzeigegröße ändern"
+              onClick={resize}><Scaling size={16}/></button>,control);
+          }
         } catch { slot.textContent = alt+' (nicht verfügbar)'; }
       }
     }
-    void display();
+    void display(csrf,book.copies);
     return () => { active = false; urls.forEach(url=>URL.revokeObjectURL(url)); };
-  },[book,csrf,rendered]);
-  return <article ref={article} onClick={e => {
+  },[book,csrf,rendered,resize]);
+  return <article ref={host} onClick={e => {
     const target = (e.target as HTMLElement).closest('button')?.dataset;
     if (target?.day) return openDay(target.day);
     const index = target?.wiki;
     if (index !== undefined) open(rendered.targets[Number(index)]);
-  }} dangerouslySetInnerHTML={{ __html: rendered.html || '<p>Diese Notiz ist leer.</p>' }}/>;
+  }} {...(rendered.html ? {dangerouslySetInnerHTML:{__html:rendered.html}} : {})}>
+    {!rendered.html && <p>{empty}</p>}
+  </article>;
 }
+
+function VisualNote(props:PreviewProps & {
+  tabMode:'cursor'|'line'; images:EditorImages; move:(from:number,to:number)=>void; create:(draft:LinkDraft)=>void;
+}) {
+  const {source,write,tabMode,images,move,create}=props;
+  const [revision,refresh]=useState(0);
+  const [error,fail]=useState('');
+  const [resizing,resize]=useState<{block:VisualBlock; doc:EditorView['state']['doc']}>();
+  const input=useRef<HTMLInputElement>(null);
+  const target=useRef<{at:number; view:EditorView; doc:EditorView['state']['doc']}>();
+  const live=useRef(true);
+  const [over,setOver]=useState(false);
+  useLayoutEffect(()=>()=>{live.current=false;},[]);
+  const reload=()=>refresh(n=>n+1);
+
+  function imageTarget(block?:VisualBlock) {
+    const view=source();
+    const at=view && afterVisualBlock(view,block);
+    if (!view || at===undefined) {
+      fail('Hier lässt sich kein Bild einfügen. Verwende MD bearbeiten.');
+      return;
+    }
+    return {view,at,doc:view.state.doc};
+  }
+  async function addImage(files:File[],placement:ReturnType<typeof imageTarget>) {
+    if (!placement || images.busy) return;
+    const {view,at,doc}=placement;
+    await images.insert(files,at,()=>live.current && source()===view && view.state.doc===doc);
+    if (live.current && view.state.doc!==doc) reload();
+  }
+  function chooseImage(block?:VisualBlock) {
+    fail('');
+    target.current=imageTarget(block);
+    if (target.current) input.current?.click();
+  }
+  const image=resizing && standaloneImage(resizing.block);
+
+  return <section class={'visual-note'+(over?' visual-drop':'')} aria-label="Visueller Modus"
+    onDragOver={e=>{
+      if (!e.dataTransfer?.types.includes('Files')) return;
+      e.preventDefault();
+      if (!images.busy) { e.dataTransfer.dropEffect='copy'; setOver(true); }
+    }}
+    onDragLeave={e=>{ if (!e.currentTarget.contains(e.relatedTarget as Node|null)) setOver(false); }}
+    onDropCapture={e=>{
+      e.preventDefault(); e.stopPropagation(); setOver(false);
+      const data=e.dataTransfer;
+      const files=data?.files.length ? Array.from(data.files)
+        : Array.from(data?.items ?? []).map(item=>item.getAsFile()).filter((f):f is File=>!!f);
+      if (files.length) void addImage(files,imageTarget());
+    }}>
+    <input hidden ref={input} type="file" accept="image/*" aria-label="Bild für Visuell auswählen" onChange={e=>{
+      const files=Array.from(e.currentTarget.files ?? []);
+      e.currentTarget.value='';
+      if (files.length) void addImage(files,target.current);
+      target.current=undefined;
+    }}/>
+    {images.busy && <small aria-live="polite">Bild wird verschlüsselt …</small>}
+    {(error || images.error) && <p role="alert">{error || images.error}</p>}
+    <VisualEditor key={revision} source={source} write={write} tabMode={tabMode}
+      imageClipboard={{
+        accepts:id=>props.book.images().some(image=>image.id===id),
+        insert:files=>void addImage(files,imageTarget())
+      }}
+      renderMarkdown={(host,raw,locate)=>{
+        const changeSize=()=> {
+          const block=locate(), view=source();
+          if (view && block) resize({block,doc:view.state.doc});
+        };
+        const editableImage=standaloneImage({text:raw,from:0,to:raw.length,locked:true});
+        render(<NoteArticle {...props} body={raw} resize={editableImage ? changeSize : undefined}/>,host);
+        return ()=>render(null,host);
+      }}
+      tools={(block,selection,focus,selectedLink)=>{
+        const view=source();
+        return view && <VisualDiaryTools view={view} block={block} selection={selection} focus={focus} selectedLink={selectedLink} book={props.book}
+          close={reload} chooseImage={chooseImage} create={create} move={move}/>;
+      }}/>
+    {resizing && image && <VisualImageSize image={image} close={()=>resize(undefined)} save={insert=>{
+      const view=source();
+      const {from,to,text}=resizing.block;
+      if (!view || view.state.doc!==resizing.doc || view.state.sliceDoc(from,to)!==text)
+        throw Error('Die Notiz hat sich geändert. Öffne die Anzeigegröße erneut.');
+      if (insert===text) return;
+      view.dispatch({changes:{from,to,insert}});
+      if (view.state.doc===resizing.doc) throw Error('Anzeigegröße konnte nicht gespeichert werden.');
+      reload();
+    }}/>}
+  </section>;
+}
+
+function RenameFolder({name,folders,save,close}:{
+  name:string; folders:string[]; save:(name:string)=>boolean; close:()=>void;
+}) {
+  const dialog=useRef<HTMLDialogElement>(null);
+  const [error,fail]=useState('');
+  useLayoutEffect(()=>{dialog.current?.showModal();},[]);
+  return <dialog ref={dialog} aria-label="Ordner umbenennen" onClose={close}>
+    <form class="stack" onSubmit={e=>{
+      e.preventDefault();
+      const next=String(new FormData(e.currentTarget).get('name') ?? '').trim();
+      if (!next) return fail('Gib einen Ordnernamen ein.');
+      if (next!==name && folders.includes(next)) return fail('Dieser Ordnername ist bereits vergeben.');
+      if (next!==name && !save(next)) return fail('Der Ordner konnte nicht umbenannt werden.');
+      dialog.current?.close();
+    }}>
+      <label>Ordnername<input name="name" required maxLength={100} defaultValue={name}/></label>
+      {error && <p role="alert">{error}</p>}
+      <div class="row wrap"><button type="submit" class="primary">Umbenennen</button>
+        <button type="button" onClick={()=>dialog.current?.close()}>Abbrechen</button></div>
+    </form>
+  </dialog>;
+}
+
+const titleOrder=new Intl.Collator('de',{numeric:true,sensitivity:'base'});
 
 export function Notes({ book, focus, csrf, account, openDay, id, choose }: {
   account: AccountProfile; book: Book; focus: number; csrf: string;
@@ -90,8 +318,11 @@ export function Notes({ book, focus, csrf, account, openDay, id, choose }: {
   const notes = book.notes();
   const [query, search] = useState('');
   const [folder, filter] = useState<string>();
+  const [renaming,renameFolder]=useState<string>();
   const [folded, fold] = useState(false);
-  const [preview, show] = useState(true);
+  const [preview, setPreview] = useState(true);
+  const [visual, setVisual] = useState(false);
+  function show(read:boolean) { setVisual(false); setPreview(read); }
   const [edit, setEdit] = useState<NoteForm>();
   const moving = edit?.selection?.action === 'move' ? edit.selection : undefined;
   const titleField = useRef<HTMLInputElement>(null);
@@ -99,7 +330,8 @@ export function Notes({ book, focus, csrf, account, openDay, id, choose }: {
   const [folderChoice, setFolderChoice] = useState('');
   const [error, fail] = useState('');
   const current = notes.find(n => n.id === id) ?? notes[0];
-  const matches = notes.filter(n => (folder === undefined || n.folder === folder) && (!query || lower(n.title+'\n'+n.body).includes(lower(query))));
+  const matches = notes.filter(n => (folder === undefined || n.folder === folder) && (!query || lower(n.title+'\n'+n.body).includes(lower(query))))
+    .sort((a,b)=>titleOrder.compare(a.title,b.title) || a.id-b.id);
   const folders = Array.from(new Set(notes.map(n => n.folder).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'de'));
   useEffect(() => {
     if (folder !== undefined && !notes.some(note => note.folder === folder)) filter(undefined);
@@ -156,11 +388,19 @@ export function Notes({ book, focus, csrf, account, openDay, id, choose }: {
           <label class="file icon" title="Markdown importieren"><Upload/><input aria-label="Markdown importieren" type="file" accept=".md,text/markdown"
             onChange={e => { void load(e.currentTarget.files?.[0]); e.currentTarget.value=''; }}/></label>
         </div>
-        {folders.length > 0 && <select aria-label="Ordner filtern" value={folder === undefined ? '' : 'f'+folder}
+        {folders.length > 0 && <div class="row note-folder-filter"><select aria-label="Ordner filtern" value={folder === undefined ? '' : 'f'+folder}
           onChange={e => filter(e.currentTarget.value ? e.currentTarget.value.slice(1) : undefined)}>
           <option value="">Alle Ordner</option>
           {notes.some(n => !n.folder) && <option value="f">Ohne Ordner</option>}
-          {folders.map(f => <option key={f} value={'f'+f}>{f}</option>)}</select>}
+          {folders.map(f => <option key={f} value={'f'+f}>{f}</option>)}</select>
+          {folder && <button type="button" class="icon" title="Ordner umbenennen" aria-label="Ordner umbenennen"
+            onClick={()=>renameFolder(folder)}><Pencil size={16}/></button>}
+        </div>}
+        {renaming && <RenameFolder name={renaming} folders={folders} close={()=>renameFolder(undefined)} save={next=>{
+          if (!book.renameFolder(renaming,next)) return false;
+          filter(next);
+          return true;
+        }}/>}
         <div class="list note-list">{matches.map(n => <button key={n.id} aria-pressed={current?.id===n.id && !edit} onClick={() => select(n.id)}>
           {current?.id===n.id && !edit ? <BookMarked/> : <FileText/>}<span>{n.title}{n.folder && <small>{n.folder}</small>}</span>
         </button>)}
@@ -173,7 +413,7 @@ export function Notes({ book, focus, csrf, account, openDay, id, choose }: {
       e.preventDefault();
       const form = new FormData(e.currentTarget);
       const title = String(form.get('title')).trim();
-      if (!title || /[\[\]]/.test(title)) return fail('Titel ohne eckige Klammern eingeben.');
+      if (!title || /[[\]]/.test(title)) return fail('Titel ohne eckige Klammern eingeben.');
       if (notes.some(n => n.id !== edit.id && lower(n.title) === lower(title))) return fail('Diesen Titel gibt es schon.');
       const chosenFolder = String(form.get('folder'));
       const destination = chosenFolder === 'new' ? String(form.get('newFolder')).trim()
@@ -220,14 +460,22 @@ export function Notes({ book, focus, csrf, account, openDay, id, choose }: {
           if (confirm('„'+current.title+'“ wirklich löschen?')) { book.deleteNote(current); show(true); }
         }}><Trash2/></button>
       </div>
-      <div class="options note-tabs">
-        <button aria-pressed={preview} onClick={() => show(true)}>Lesen</button>
-        <button aria-pressed={!preview} onClick={() => show(false)}>MD bearbeiten</button>
-      </div>
+      <MarkdownTabs mode={visual?'visual':preview?'read':'source'} change={mode=>{
+        if (mode==='visual') {setPreview(true);setVisual(true);}
+        else show(mode==='read');
+      }}/>
       <NoteEditor account={account} write={()=>show(false)} preview={preview || !!moving} note={current} notes={notes} book={book}
         move={(from,to) => beginEdit(selectionForm(current,from,to,'move'))}
         createLinked={({title,from,to}) => beginEdit({...selectionForm(current,from,to,'link'),title})}>
-        {preview && <Preview book={book} csrf={csrf} body={current.body} open={open} openDay={openDay}/>}
+        {(source,images)=>{
+          if (!preview) return null;
+          const props={book,csrf,body:current.body,open,openDay,source,write:()=>show(false)};
+          return visual
+            ? <VisualNote {...props} images={images}
+                move={(from,to)=>beginEdit(selectionForm(current,from,to,'move'))}
+                create={({title,from,to})=>beginEdit({...selectionForm(current,from,to,'link'),title})} tabMode={account.value.tabMode ?? 'cursor'}/>
+            : <Preview {...props}/>;
+        }}
       </NoteEditor>
       {links?.length ? <div class="row wrap"><small>Rückverweise</small>{links.map(n =>
         <button onClick={() => select(n.id)}>{n.title}</button>)}</div> : null}

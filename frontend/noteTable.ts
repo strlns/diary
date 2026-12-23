@@ -107,13 +107,17 @@ export function fillDates(view: EditorView, dates: string[]) {
   return true;
 }
 
+const dateTableHeader='| Datum | Notiz |\n| --- | --- |\n';
+export function dateTable(dates:string[]) {
+  return dateTableHeader+dates.map(date=>'| '+date+' |  |\n').join('');
+}
+
 export function insertTable(view: EditorView, dates = ['']) {
   const {doc,selection} = view.state;
   const line = doc.lineAt(selection.main.head);
   const start = line.text ? '\n\n' : '';
-  const header = start+'| Datum | Notiz |\n| --- | --- |\n';
-  const insert = header+dates.map(date=>'| '+date+' |  |\n').join('');
-  const anchor = line.to+header.length+(dates[0] ? dates[0].length+5 : 2);
+  const insert = start+dateTable(dates);
+  const anchor = line.to+start.length+dateTableHeader.length+(dates[0] ? dates[0].length+5 : 2);
   view.dispatch({changes:{from:line.to,insert},selection:{anchor},scrollIntoView:true});
   return true;
 }

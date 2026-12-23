@@ -1,6 +1,8 @@
 import { useLayoutEffect, useState } from 'preact/hooks';
-import { CalendarDays, ChevronLeft, ChevronRight, AlignLeft, ListChecks, Feather, SlidersHorizontal } from 'lucide-preact';
+import { CalendarDays, ChevronLeft, ChevronRight, AlignLeft, ListChecks, SlidersHorizontal } from 'lucide-preact';
 import { type Book, type Field, indicator, icons } from './database';
+import { JournalMarkdown } from './JournalMarkdown';
+import type { NoteTarget } from './noteLinks';
 import { Landscape } from './Landscape';
 
 export function iso(date = new Date()) {
@@ -19,8 +21,8 @@ function format(value: string, options: Intl.DateTimeFormatOptions) {
 function meaning(f: Field, yes?: boolean) {
   return f.name + ' · ' + (f.kind === 'text' ? 'Text vorhanden' : yes === undefined ? 'Offen' : yes ? 'Ja' : 'Nein');
 }
-type Props = { book: Book; day: string; select: (day: string) => void; notes: () => void; fields: () => void };
-export function Journal({ book, day, select, notes, fields }: Props) {
+type Props = { book: Book; day: string; select: (day: string) => void; notes: () => void; fields: () => void; openNote:(target:NoteTarget)=>void; tabMode:'cursor'|'line' };
+export function Journal({ book, day, select, notes, fields, openNote, tabMode }: Props) {
   const [month, setMonth] = useState(day.slice(0,7));
   const first = month + '-01';
   const start = offset(first, -((date(first).getDay()+6)%7));
@@ -100,8 +102,7 @@ export function Journal({ book, day, select, notes, fields }: Props) {
         <button class="icon" aria-label="Voriger Tag" onClick={() => jump(offset(day,-1))}><ChevronLeft/></button>
         <button class="icon" aria-label="Nächster Tag" onClick={() => jump(offset(day,1))}><ChevronRight/></button>
       </div>
-      <label><span><Feather/>Tagesrückblick</span><textarea autoComplete="off" rows={4} value={book.entry(day)} placeholder="Was möchtest du festhalten?"
-        onInput={e => book.setEntry(day,e.currentTarget.value)}/></label>
+      <JournalMarkdown book={book} day={day} openNote={openNote} openDay={jump} tabMode={tabMode}/>
       {config.filter(f => !f.archived).map(f => {
         const value = values.get(f.id) ?? '';
         return f.kind === 'text' ? <label key={f.id}><span><AlignLeft/>{f.name}</span>

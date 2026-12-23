@@ -53,9 +53,8 @@ export function assemble(target = output, plan = layout()) {
   rmSync(join(home,composerDir),{recursive:true,force:true});
   composerFiles(composerDir,join(home,composerDir));
   for (const name of ['LICENSE','THIRD_PARTY_NOTICES.md']) copy(name,join(home,name));
-  copy('dist/diary-source.zip',join(home,'diary-source.zip'));
   // Remove obsolete files from a reused build directory.
-  for (const name of ['DEPLOYMENT.md','examples/config.example.php']) {
+  for (const name of ['diary-source.zip','DEPLOYMENT.md','examples/config.example.php']) {
     const obsolete = join(home,name);
     if (lstatSync(obsolete,{throwIfNoEntry:false})?.isFile()) unlinkSync(obsolete);
   }
@@ -74,7 +73,7 @@ export function assemble(target = output, plan = layout()) {
   if (!current.has('app.js') || !current.has('app.css')) throw Error('Vite-Build fehlt.');
   // Retire only old generated, content-hashed assets.
   for (const name of readdirSync(assets)) {
-    if (!current.has(name) && /^[\w-]+-[\w-]{8}\.(webp|wasm|woff2)$/.test(name)
+    if (!current.has(name) && /^[\w-]+-[\w-]{8}\.(webp|wasm|woff2|js)$/.test(name)
         && lstatSync(join(assets,name)).isFile()) unlinkSync(join(assets,name));
   }
   return filesBuilt;

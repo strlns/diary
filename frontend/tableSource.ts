@@ -1,0 +1,113 @@
+import { GFM, parser } from '@lezer/markdown';
+import { Marked, type Tokens } from 'marked';
+import { cells } from './noteTable';
+
+const lezer = parser.configure(GFM);
+const marked = new Marked();
+export type Cell = { raw:string; text:string; locked:boolean; start:number };
+export type Grid = { rows:Cell[][]; rules:string[]; ends:string[] };
+export type Alignment = 'left'|'center'|'right';
+export type Operation = 'addRow'|'addCol'|'removeRow'|'removeCol'|Alignment;
+export const unsupported = 'Diese Tabelle bitte in Markdown bearbeiten.';
+
+export function alignment(rule:string) {
+  const value = rule.trim();
+  return value.endsWith(':') ? value.startsWith(':') ? 'center' : 'right' : value.startsWith(':') ? 'left' : null;
+}
+
+// Require agreement on both the source range and the rendered top-level table.
+// Never locate a table by searching for its contents (two tables may be identical).
+export function tablesIn(body:string, article:HTMLElement) {
+  const targets = Array.from(article.querySelectorAll<HTMLTableElement>(':scope > table'));
+  if (!targets.length) return [];
+  let nodes, tokens;
+  try {
+    nodes=lezer.parse(body).topNode.getChildren('Table');
+    tokens=marked.lexer(body).filter(token=>token.type==='table');
+  } catch { return []; }
+  if (nodes.length!==targets.length || tokens.length!==targets.length) return [];
+  return nodes.map(({from,to},i)=>{
+    const source = body.slice(from,to);
+    const table = targets[i];
+    const valid = source.trimEnd()===tokens[i].raw.trimEnd() && source.split('\n').every(line=>line.startsWith('|')) &&
+      table.rows.length>=2 && table.rows.length<=1000 && table.rows[0].cells.length<=64 &&
+      !table.querySelector('[data-image]') && source.length<=256000 && table.rows.length*table.rows[0].cells.length<=8192;
+    return {from,to,source,table,valid};
+  });
+}
+
+export function parseGrid(value:string, table?:HTMLTableElement):Grid {
+  const tree = lezer.parse(value).topNode;
+  const node = tree.getChild('Table');
+  const lines = value.split('\n');
+  if (!node || node.from!==0 || node.to!==value.length || node.nextSibling || node.prevSibling ||
+      !lines.every(line=>line.startsWith('|'))) throw Error(unsupported);
+  const rules = lines[1].slice(1).replace(/\|[ \t]*$/,'').split('|');
+  const ends = lines.map(line=>line.match(/\|[ \t]*$/)?.[0] ?? '');
+  const nodes = [node.getChild('TableHeader')!,...node.getChildren('TableRow')];
+  if (!rules.length || rules.length*nodes.length>8192 || rules.length>64 || nodes.length<2 || nodes.length>1000 ||
+      nodes.length+1!==lines.length || rules.some(r=>!/^\s*:?-+:?\s*$/.test(r))) throw Error(unsupported);
+  const token = marked.lexer(value)[0] as Tokens.Table;
+  if (token?.type!=='table' || token.rows.length+1!==nodes.length || token.header.length!==rules.length ||
+      token.align.some((a,i)=>a!==alignment(rules[i]))) throw Error(unsupported);
+  const rows = nodes.map((row,i)=>{
+    const spans = cells(row);
+    const parsed = i ? token.rows[i-1] : token.header;
+    if (spans.length!==rules.length || (table && table.rows[i]?.cells.length!==rules.length)) throw Error(unsupported);
+    return spans.map(({from,to},j)=>{
+      const raw=value.slice(from,to);
+      const text=raw.trim();
+      const locked=parsed[j].tokens.some(t=>t.type!=='text') || /\[\[|[\\|]|&(?:#\w+|\w+);/.test(text);
+      const shown=table?.rows[i].cells[j].textContent ?? text;
+      const start=text ? raw.length-raw.trimStart().length : Math.min(raw.length,1);
+      return {raw,start,text:locked ? shown || text : text,locked:locked || shown!==text};
+    });
+  });
+  const grid={rows,rules,ends};
+  if (serialize(grid)!==value) throw Error(unsupported);
+  return grid;
+}
+
+export function serialize(grid:Grid) {
+  const lines = grid.rows.map(row=>row.map(c=>c.raw));
+  lines.splice(1,0,grid.rules);
+  return lines.map((row,i)=>'|'+row.join('|')+grid.ends[i]).join('\n');
+}
+
+const blank = ():Cell=>({raw:'  ',start:1,text:'',locked:false});
+export function restructure(grid:Grid, op:Operation, row:number, col:number):Grid {
+  const rows=grid.rows.map(row=>row.slice()), rules=grid.rules.slice(), ends=grid.ends.slice();
+  switch (op) {
+    case 'addRow':
+      rows.splice(row+1,0,rules.map(blank));
+      ends.splice(row+2,0,'|');
+      break;
+    case 'removeRow':
+      if (!row || rows.length<=2) throw Error('Kopfzeile und eine Datenzeile bleiben erhalten.');
+      rows.splice(row,1); ends.splice(row+1,1);
+      break;
+    case 'addCol':
+      rules.splice(col+1,0,' :--- ');
+      for (const r of rows) r.splice(col+1,0,blank());
+      break;
+    case 'removeCol':
+      if (rules.length===1) throw Error('Eine Spalte muss erhalten bleiben.');
+      rules.splice(col,1);
+      for (const r of rows) r.splice(col,1);
+      break;
+    default: rules[col]={left:' :--- ',center:' :---: ',right:' ---: '}[op];
+  }
+  return {rows,rules,ends};
+}
+
+export function changeCell(grid:Grid,i:number,j:number,text:string) {
+  const old=grid.rows[i][j];
+  if (old.locked) throw Error('Formatierte Zellen bitte in Markdown bearbeiten.');
+  if (/[\r\n|\\]/.test(text)) throw Error('Mehrere Zeilen und Sonderzeichen bitte in Markdown einfügen.');
+  const {raw,start}=old;
+  const cell={text,start,locked:false,raw:raw.slice(0,start)+text+raw.slice(start+old.text.length)};
+  const rows=grid.rows.slice();
+  rows[i]=rows[i].slice();
+  rows[i][j]=cell;
+  return {...grid,rows};
+}

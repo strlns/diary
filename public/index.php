@@ -96,7 +96,8 @@ try {
         }
         ini_set('session.use_strict_mode', '1');
         ini_set('session.use_only_cookies', '1');
-        ini_set('session.gc_maxlifetime', '1800');
+        $loginIdle = diary_timeout('DIARY_LOGIN_IDLE_SECONDS', 7200);
+        ini_set('session.gc_maxlifetime', (string) $loginIdle);
         session_save_path($sessions);
         session_name($shared ? 'diary_sub_session' : 'diary_session');
         session_set_cookie_params(['lifetime' => 0, 'path' => $prefix . '/', 'secure' =>
@@ -105,23 +106,17 @@ try {
         session_cache_limiter('');
         if (!session_start()) throw new RuntimeException();
         $_SESSION['csrf'] ??= bin2hex(random_bytes(32));
-        (new Diary\Api(new Diary\Storage()))->handle($path, $_SERVER['REQUEST_METHOD']);
+        (new Diary\Api(new Diary\Storage(), $loginIdle, diary_timeout('DIARY_LOGIN_MAX_SECONDS', 86400)))->handle($path, $_SERVER['REQUEST_METHOD']);
     }
     // Public, fixed build artifacts only. Never resolve a request path against the private directory.
     $documents = [
         '/license' => 'LICENSE',
         '/notices' => 'THIRD_PARTY_NOTICES.md',
-        '/source.zip' => $shared ? 'diary-source.zip' : 'dist/diary-source.zip',
     ];
     if (isset($documents[$path])) {
         $file = $private . '/' . $documents[$path];
         if (!is_file($file) || realpath($file) !== $file) { http_response_code(404); exit; }
-        if ($path === '/source.zip') {
-            header('Content-Type: application/zip');
-            header('Content-Disposition: attachment; filename="diary-source.zip"');
-        } else {
-            header('Content-Type: text/plain; charset=utf-8');
-        }
+        header('Content-Type: text/plain; charset=utf-8');
         if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'HEAD') readfile($file);
         exit;
     }
@@ -140,6 +135,7 @@ try {
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
     echo strtr(file_get_contents($templates . '/app.html'), [
         '{{styleNonce}}' => $styleNonce,
+        '{{vaultIdle}}' => (string) diary_timeout('DIARY_VAULT_IDLE_SECONDS', 600),
         '{{release}}' => $release,
         '{{boot}}' => Diary\Release::integrity($templates . '/boot.js'),
         '{{css}}' => Diary\Release::integrity(__DIR__ . '/assets/app.css'),

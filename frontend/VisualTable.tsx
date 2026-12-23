@@ -1,0 +1,212 @@
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { AlignLeft, AlignCenter, AlignRight, Undo2, Redo2, CalendarPlus, Check, X } from 'lucide-preact';
+import type { EditorState, Transaction } from '@milkdown/prose/state';
+import type { EditorView } from '@milkdown/prose/view';
+import { followingDay } from './noteDates';
+import { alignment, changeCell, restructure, unsupported, type Grid, type Operation } from './tableSource';
+import type { TableSession } from './tableSession';
+
+type Action = Operation|'next'|'undo'|'redo';
+type Status = {row:number; col:number; grid:Grid; next?:string};
+
+// No HTML, image or link nodes in this schema. Rich cells are inert labels.
+function documentJSON(grid:Grid) {
+  return {type:'doc',content:[{type:'table',content:grid.rows.map((row,i)=>({
+    type:i ? 'table_row' : 'table_header_row',
+    content:row.map(({text},j)=>({
+      type:i ? 'table_cell' : 'table_header', attrs:{alignment:alignment(grid.rules[j])},
+      content:[{type:'paragraph',content:text ? [{type:'text',text}] : []}]
+    }))
+  }))}]};
+}
+
+function status(state:EditorState,grid:Grid):Status {
+  const { $from }=state.selection;
+  const row=Math.min(grid.rows.length-1,$from.depth>=2 ? $from.index(1) : 0);
+  const col=Math.min(grid.rules.length-1,$from.depth>=3 ? $from.index(2) : 0);
+  const previous=row>1 && grid.rows[row-1][col];
+  const next=previous && !previous.locked && !grid.rows[row][col].raw.trim()
+    ? followingDay('- '+previous.text)?.trim() : undefined;
+  return {row,col,grid,next};
+}
+
+type Kit=typeof import('./milkdown');
+function controller(kit:Kit,host:HTMLElement,session:TableSession,update:(s:Status)=>void,fail:(s:string)=>void) {
+  const {Editor,rootCtx,editorViewCtx,editorViewOptionsCtx,defaultValueCtx,
+    docSchema,textSchema,paragraphAttr,paragraphSchema,tableSchema,tableHeaderRowSchema,
+    tableHeaderSchema,tableRowSchema,tableCellSchema,tableEditingPlugin,keepTableAlignPlugin,
+    addRowAfter,addColumnAfter,deleteRow,deleteColumn,goToNextCell,selectedRect,TableMap,TextSelection,Decoration,DecorationSet}=kit;
+  function position(state:EditorState,row:number,col:number) {
+    const table=state.doc.child(0);
+    return TableMap.get(table).positionAt(row,col,table)+3;
+  }
+
+  let grid=session.originalGrid;
+  let view:EditorView;
+  let active=true;
+  let operation:Operation|undefined;
+  let escapeTab=false;
+  const report=(e:unknown)=>fail(e instanceof Error ? e.message : unsupported);
+
+  function decorations(state:EditorState) {
+    const current=status(state,grid);
+    const table=state.doc.firstChild!;
+    const marks:InstanceType<typeof Decoration>[]=[];
+    table.forEach((row,offset,i)=>row.forEach((cell,inner,j)=>{
+      const locked=grid.rows[i]?.[j]?.locked;
+      const selected=current.row===i && current.col===j;
+      if (!locked && !selected) return;
+      const from=offset+inner+2;
+      marks.push(Decoration.node(from,from+cell.nodeSize,{
+        ...(locked ? {'data-locked':'true',title:'Formatierte Zelle · in Markdown bearbeiten'} : {}),
+        ...(selected ? {'data-current':'true'} : {})
+      }));
+    }));
+    return DecorationSet.create(state.doc,marks);
+  }
+  function dispatch(tr:Transaction) {
+    if (!active || !view) return;
+    try {
+      const prev=view.state;
+      const state=prev.apply(tr);
+      if (!state.doc.eq(prev.doc)) {
+        const {row,col}=status(prev,grid);
+        const table=state.doc.child(0);
+        const next=operation ? restructure(grid,operation,row,col)
+          : changeCell(grid,row,col,table.child(row).child(col).textContent);
+        // Includes ProseMirror's appended table repairs and alignment transactions.
+        const expected=state.schema.nodeFromJSON(documentJSON(next));
+        if (!state.doc.eq(expected)) throw Error('Bitte nur eine einfache Zelle auf einmal bearbeiten.');
+        session.save(next,operation ? undefined : row+'/'+col);
+        grid=next;
+        fail('');
+      }
+      view.updateState(state);
+    } catch (e) {
+      view.updateState(view.state);
+      report(e);
+    }
+    update(status(view.state,grid));
+  }
+  function select(row:number,col:number) {
+    const state=view.state;
+    const pos=position(state,row,col);
+    view.dispatch(state.tr.setSelection(TextSelection.create(state.doc,pos)).scrollIntoView());
+  }
+  function act(action:Action) {
+    if (!active || !view || view.composing) return;
+    try {
+      const {state}=view;
+      const {row,col,next}=status(state,grid);
+      if (action==='undo' || action==='redo') {
+        const restored=session.history(action==='undo');
+        if (!restored) return;
+        grid=restored;
+        const doc=state.schema.nodeFromJSON(documentJSON(grid));
+        view.updateState(state.apply(state.tr.replaceWith(0,state.doc.content.size,doc.content)));
+        select(Math.min(row,grid.rows.length-1),Math.min(col,grid.rules.length-1));
+        fail('');
+      } else if (action==='next') {
+        if (next) view.dispatch(state.tr.insertText(next));
+      } else {
+        const rect=selectedRect(state);
+        if (rect.right!==col+1 || rect.bottom!==row+1) throw Error('Bitte genau eine Zelle auswählen.');
+        if (action==='removeRow' && (!row || grid.rows.length<=2)) throw Error('Kopfzeile und eine Datenzeile bleiben erhalten.');
+        if (action==='removeCol' && grid.rules.length===1) throw Error('Eine Spalte muss erhalten bleiben.');
+        if (action==='removeRow' && !confirm('Diese Zeile mit allen Inhalten entfernen?')) return;
+        if (action==='removeCol' && !confirm('Diese Spalte mit allen Inhalten entfernen?')) return;
+        operation=action;
+        const old=grid;
+        if (action==='left' || action==='center' || action==='right') {
+          const tr=state.tr;
+          const pos=rect.tableStart+rect.map.map[col];
+          tr.setNodeMarkup(pos,undefined,{...rect.table.nodeAt(rect.map.map[col])!.attrs,alignment:action});
+          view.dispatch(tr);
+        } else {
+          const command={addRow:addRowAfter,addCol:addColumnAfter,removeRow:deleteRow,removeCol:deleteColumn}[action];
+          command(state,view.dispatch);
+        }
+        operation=undefined;
+        if (old!==grid) select(action==='addRow'?row+1:Math.min(row,grid.rows.length-1),
+          action==='addRow'?0:action==='addCol'?col+1:Math.min(col,grid.rules.length-1));
+      }
+    } catch (e) { report(e); }
+    finally { operation=undefined; view.focus(); }
+  }
+  const editor=Editor.make().config(ctx=>{
+    ctx.set(rootCtx,host);
+    ctx.set(defaultValueCtx,{type:'json',value:documentJSON(grid)});
+    ctx.set(editorViewOptionsCtx,{
+      attributes:{'aria-label':'Tabelleninhalt',spellcheck:'false',autocorrect:'off',autocapitalize:'off'},
+      dispatchTransaction:dispatch,decorations,
+      handleKeyDown(v,e) {
+        if (e.isComposing) return false;
+        const key=e.key.toLowerCase();
+        if ((e.ctrlKey || e.metaKey) && (key==='z' || key==='y')) {
+          act(e.shiftKey || key==='y' ? 'redo' : 'undo'); return true;
+        }
+        const leave=escapeTab;
+        escapeTab=key==='escape';
+        if (key==='tab') return !leave && goToNextCell(e.shiftKey ? -1 : 1)(v.state,v.dispatch);
+        if (key==='enter') { goToNextCell(1)(v.state,v.dispatch); return true; }
+        return false;
+      },
+      handleDOMEvents:{
+        beforeinput(_v,e) {
+          if (e.inputType!=='historyUndo' && e.inputType!=='historyRedo') return false;
+          e.preventDefault(); act(e.inputType==='historyUndo'?'undo':'redo'); return true;
+        }
+      }
+    });
+  }).use([docSchema,textSchema,paragraphAttr,paragraphSchema,tableSchema,tableHeaderRowSchema,
+    tableHeaderSchema,tableRowSchema,tableCellSchema,tableEditingPlugin,keepTableAlignPlugin].flat());
+  const ready=editor.create().then(()=>{
+    if (!active) return;
+    view=editor.ctx.get(editorViewCtx);
+    select(1,0);
+    view.focus();
+  });
+  return {ready,act,paste(value:string) {
+    if (view && value) view.dispatch(view.state.tr.insertText(value));
+  },destroy() { active=false; void ready.catch(()=>{}).then(()=>editor.destroy()).catch(()=>{}); }};
+}
+
+export function VisualTable({kit,session,close}:{kit:Kit;session:TableSession;close:()=>void}) {
+  const host=useRef<HTMLDivElement>(null);
+  const instance=useRef<ReturnType<typeof controller>>();
+  const [state,update]=useState<Status>();
+  const [error,fail]=useState('');
+  useLayoutEffect(()=>{
+    const editor=controller(kit,host.current!,session,update,fail);
+    instance.current=editor;
+    void editor.ready.catch(()=>fail(unsupported));
+    return ()=>editor.destroy();
+  },[]);
+  const act=(action:Action)=>instance.current?.act(action);
+  const locked=state?.grid.rows.some(r=>r.some(c=>c.locked));
+  return <section class="visual-table" aria-label="Tabelle bearbeiten">
+    <div class="row wrap table-actions" onMouseDown={e=>e.preventDefault()}>
+      <button onClick={()=>act('addRow')}>+ Zeile</button>
+      <button onClick={()=>act('addCol')}>+ Spalte</button>
+      <button disabled={!state?.row || state.grid.rows.length<=2} onClick={()=>act('removeRow')}>− Zeile</button>
+      <button disabled={!state || state.grid.rules.length<=1} onClick={()=>act('removeCol')}>− Spalte</button>
+      {([['left','Links',AlignLeft],['center','Mittig',AlignCenter],['right','Rechts',AlignRight]] as const).map(([op,label,Icon])=>
+        <button class="icon" title={label+' ausrichten'} aria-label={label+' ausrichten'}
+          aria-pressed={!!state && alignment(state.grid.rules[state.col])===op} onClick={()=>act(op)}><Icon/></button>)}
+      <button class="icon" aria-label="Rückgängig" disabled={!session.canUndo} onClick={()=>act('undo')}><Undo2/></button>
+      <button class="icon" aria-label="Wiederholen" disabled={!session.canRedo} onClick={()=>act('redo')}><Redo2/></button>
+      {state?.next && <button onClick={()=>act('next')}><CalendarPlus/>{state.next}</button>}
+    </div>
+    <div class="table-scroll" ref={host} onPasteCapture={e=>{
+      e.preventDefault();e.stopPropagation();instance.current?.paste(e.clipboardData?.getData('text/plain') ?? '');
+    }} onDragStartCapture={e=>e.preventDefault()} onDropCapture={e=>{ e.preventDefault();e.stopPropagation(); }}/>
+    {error && <p role="alert">{error}</p>}
+    {locked && <small>Gestrichelte Zellen enthalten Formatierung oder Links. Bearbeite sie in Markdown.</small>}
+    <div class="row wrap table-end"><small class="grow">Wird automatisch gespeichert.</small>
+      <button title="Änderungen seit dem Öffnen dieser Tabelle zurücksetzen" onClick={()=>{
+        try { session.cancel(); close(); } catch { fail('Zurücksetzen fehlgeschlagen.'); }
+      }}><X/>Abbrechen</button>
+      <button class="primary" onClick={close}><Check/>Fertig</button>
+    </div>
+  </section>;
+}

@@ -44,6 +44,12 @@ function verifyPackage(tmp,plan) {
   const root = join(tmp,'httpdocs');
   assert.ok(existsSync(join(root,'.htaccess')) && existsSync(join(root,'diary/.htaccess')));
   assert.ok(!existsSync(join(root,'diary/src')));
+  const assets = join(root,'diary/assets');
+  const chunks = readdirSync(assets).filter(name=>name.endsWith('.js') && name!=='app.js');
+  assert.ok(chunks.some(name=>/^milkdown(?:Visual)?-/.test(name)));
+  for (const chunk of chunks) {
+    assert.doesNotMatch(readFileSync(join(assets,chunk),'utf8'), /['"]\.\/app\.js['"]/);
+  }
   const data = join(home,'var');
   const checkTarget = (...args) => execFileSync('sh',[join(process.cwd(),'scripts/check-deploy-target.sh'),plan.name,...args],{
     cwd:tmp, encoding:'utf8', stdio:['pipe','pipe','pipe']
@@ -74,19 +80,7 @@ function verifyPackage(tmp,plan) {
   assert.match(start(), /data-release=/);
   assert.equal(start(root,'','/diary/license'),readFileSync('LICENSE','utf8'));
   assert.equal(start(root,'','/diary/notices'),readFileSync('THIRD_PARTY_NOTICES.md','utf8'));
-  const zip = join(home,'diary-source.zip');
-  const members = execFileSync('unzip',['-Z1',zip],{encoding:'utf8'}).trim().split('\n');
-  assert.deepEqual(members,readFileSync('bin/source-files.txt','utf8').trim().split('\n'));
-  assertOnlyLicenseMarkdown(members.map(path=>join(plan.root,path)));
-  for (const dir of ['src','frontend','bin','templates','scripts']) {
-    for (const item of readdirSync(dir)) {
-      if (/\.(php|tsx?|mjs|css|js|html|sh)$/.test(item)) assert.ok(members.includes(dir+'/'+item),item);
-    }
-  }
-  assert.ok(!members.some(path=>/(^|\/)(?:\.env|\.git|config\.php|var\/)|\.(?:sqlite|diary)$/.test(path)));
-  assert.deepEqual(execFileSync('php',['-r',
-    '$_SERVER["DOCUMENT_ROOT"]=$argv[1]; $_SERVER["REQUEST_URI"]="/diary/source.zip"; require $argv[2];',
-    root,entry],{maxBuffer:32*1024*1024,env:{...process.env,DIARY_DATA_DIR:''}}),readFileSync(zip));
+  assert.ok(!readdirSync(home).includes('diary-source.zip'));
   renameSync(autoload,autoload+'.hidden');
   assert.match(start(), /D110/);
   renameSync(autoload+'.hidden',autoload);

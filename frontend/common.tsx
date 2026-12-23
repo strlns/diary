@@ -6,7 +6,7 @@ export function LicenseLinks() {
   return <div class="license-links">
     <small>© 2026 diary contributors · Ohne Gewähr</small>
     <div>
-      <a href="./source.zip" download>Quellcode (ZIP)</a>
+      <a href="https://github.com/strlns/diary" target="_blank" rel="noopener noreferrer">Quellcode auf GitHub</a>
       <a href="./license" target="_blank" rel="noopener noreferrer">AGPL-3.0</a>
       <a href="./notices" target="_blank" rel="noopener noreferrer">Drittanbieter</a>
     </div>
