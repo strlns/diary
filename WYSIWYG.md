@@ -1,6 +1,6 @@
 # Visuell schreiben in diary
 
-**Entscheidungsvorschlag** · Zuerst eine echte Tabelle direkt in der Notiz bearbeiten. Dafür Tiptap 3 und Milkdown mit denselben Beispielen erproben. Tiptap ist der erste Kandidat. Erst nach einem bestandenen Praxistest die Bibliothek festlegen. Diese Einschätzung beruht auf Dokumentation und dem vorhandenen Code. Es gibt noch keinen Prototyp und keine Messwerte.
+**Ergebnis von Meilenstein 1** · [Vergleichsprototypen und Messwerte](experiments/wysiwyg/README.md) sprechen für Milkdown als ersten Versuch zur begrenzten Tabellenbearbeitung. Beide Kandidaten bestanden die zwölf Prüfungen mit gezielten Änderungen am Originaltext. Für vollständige Notizen scheiterten beide Standardexporte an alten Wikilinks und Bildquellen. Es wurde noch keine Bibliothek in die App übernommen.
 
 ## Wie sich das anfühlen soll
 
@@ -18,13 +18,13 @@ Die drei Ansichten verwenden denselben Notiztext. Öffnen, Auswählen und Wechse
 | **Milkdown** mit `@milkdown/kit`, CommonMark und GFM | Das [GFM-Preset](https://milkdown.dev/docs/api/preset-gfm) bringt Tabellenbearbeitung, Aufgaben und Durchstreichen mit. Der [Transformer](https://milkdown.dev/docs/api/transformer) bietet Ein- und Ausgabe für eigene Syntax über Remark und ProseMirror. | Eine weitere Markdown-Auslegung neben Marked und Lezer. Besonders Escaping, Zeilenumbrüche, verschachtelte Listen, Inline-Bilder und die Umformung eingefügter Tabellen vergleichen. Gewinnt, wenn weniger Sondercode nötig ist. |
 | **ProseMirror direkt** mit `prosemirror-tables` | [Transaktionen, Selektion und NodeViews](https://prosemirror.net/docs/ref/) sowie ein [fertiges Tabellenmodul](https://github.com/ProseMirror/prosemirror-tables). Beide Kandidaten oben bauen auf ProseMirror auf. | [prosemirror-markdown](https://github.com/ProseMirror/prosemirror-markdown) liefert im Kern CommonMark. Für GFM, Bedienung und Integration bliebe mehr eigene Arbeit. Nur als begrenzte Tabellenlösung erwägen, falls die darüberliegenden Pakete die Kontrolle über Änderungen verhindern. |
 
-Tiptap zuerst testen, weil der bestehende Marked-Tokenizer und der frameworkunabhängige Einstieg die Integration vereinfachen könnten. Die [Editor-Konfiguration](https://tiptap.dev/docs/editor/api/editor) erlaubt, automatische CSS-Injektion abzuschalten. Für beide Kandidaten nur die benötigten lokalen Module verwenden. Kein React-Adapter, Cloud-Dienst oder zweites UI-System. Keine selbstgebaute Tabellensteuerung auf Basis von `contenteditable`.
+Tiptap wurde zuerst getestet, weil der bestehende Marked-Tokenizer und der frameworkunabhängige Einstieg die Integration vereinfachen könnten. Die [Editor-Konfiguration](https://tiptap.dev/docs/editor/api/editor) erlaubt, automatische CSS-Injektion abzuschalten. Für beide Kandidaten nur die benötigten lokalen Module verwenden. Kein React-Adapter, Cloud-Dienst oder zweites UI-System. Keine selbstgebaute Tabellensteuerung auf Basis von `contenteditable`.
 
 **Auswahlregel.** Ein einziger stiller Datenverlust, Fremdabruf oder nicht rückgängig zu machender Testfall sperrt die betreffende Funktion. Unter den geeigneten Kandidaten gewinnt der mit mehr vollständig bestandenen Anwendungsfällen, danach weniger eigenem Konvertierungscode und kleinerer komprimierter Zusatzlast. Wenn beide an ganzen Dokumenten scheitern, die sichere Tabellenfunktion separat ausliefern. Wenn auch sie scheitert, bei Lesen und Markdown bleiben.
 
 ## Wer pflegt die Software und wie werden Sicherheitsprobleme behandelt?
 
-**Stand 23.12.2026.** Tiptap bleibt der erste Kandidat. Ausschlaggebend sind die breitere Verteilung der Paketpflege und die öffentlich dokumentierten Meldewege. Milkdown bleibt im Vergleich. ProseMirror ist eine gemeinsame Abhängigkeit beider Lösungen, seine Pflege betrifft uns in jedem Fall.
+**Stand 23.12.2026.** Vor dem Praxistest lag Tiptap vorn. Ausschlaggebend sind die breitere Verteilung der Paketpflege und die öffentlich dokumentierten Meldewege. Milkdown bleibt im Vergleich. ProseMirror ist eine gemeinsame Abhängigkeit beider Lösungen, seine Pflege betrifft uns in jedem Fall.
 
 ### Träger, Maintainer und Aktivität
 
@@ -103,7 +103,7 @@ Gemeinsame künstliche Testnotiz für beide Prototypen. Die Wiederholung der Mah
 
 ## Meilensteine
 
-1. **Vergleich ohne Tresorzugriff.** Zwei isolierte Versuche mit identischen Testdaten, festgehaltenen Paketversionen und echter Browser-CSP. Öffnen, Einzelzelle, Tabellenstruktur, Undo, HTML und Bildreferenzen testen. Pro Fall Ergebnis, exakten Textvergleich, nötigen Sondercode und Messwerte festhalten. Ergebnis ist eine begründete Bibliothekswahl oder ein Stopp. Keine Produktabhängigkeit vor diesem Entscheid.
+1. **Vergleich ohne Tresorzugriff (abgeschlossen).** Zwei isolierte Versuche mit identischen Testdaten, festgehaltenen Paketversionen und echter Browser-CSP. Öffnen, Einzelzelle, Tabellenstruktur, Undo, HTML und Bildreferenzen testen. Pro Fall Ergebnis, exakten Textvergleich, nötigen Sondercode und Messwerte festhalten. Ergebnis ist eine begründete Bibliothekswahl oder ein Stopp. Keine Produktabhängigkeit vor diesem Entscheid.
 2. **Tabellen als erste nutzbare Funktion.** Eine Tabelle direkt an Ort und Stelle bearbeiten, Zeilen und Spalten ergänzen oder entfernen, ausrichten und per Tab navigieren. Original bei Abbruch unverändert, bestätigte Aktionen über den gemeinsamen Verlauf. Vor Freigabe den Wochenplan samt Datum, Fehlersituationen und Undo nach Wechsel bestehen.
 3. **Reiter „Visuell“.** Textblöcke, Formatierung, verschachtelte Listen und Aufgaben integrieren. Bestehende Bilder und Links sicher anzeigen und unverändert erhalten. Geschützte Bereiche, Cursorwechsel, gemischte Undo-Folge und mobile Texteingabe prüfen. Zunächst nur im Testbuild sichtbar.
 4. **Diary-Funktionen und Freigabe.** Linkauswahl, Bilder samt Größen, Datumshelfer und Notizauszug ergänzen. Alle obigen Abnahmetests, bestehende Testreihe, beide Builds und echte Mobilgeräte prüfen. Schreibhilfe und Grenzen dokumentieren. Erst dann den dritten Reiter allgemein aktivieren. Rücknahme bleibt durch Entfernen des Modus ohne Datenkonvertierung möglich.

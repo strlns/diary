@@ -1,0 +1,7 @@
+body { margin: 16px; font: 16px system-ui; color: #ededff; background: #141628 }
+main { overflow-x:auto; padding: 5px }
+table { border-collapse: collapse }
+td,th { min-width: 7em; padding: 6px; border: 1px solid #676990 }
+a { color: #b7bcff }
+p { margin: 0 }
+pre { white-space: pre-wrap; overflow-wrap: anywhere }
