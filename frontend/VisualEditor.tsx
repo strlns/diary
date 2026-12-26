@@ -1,3 +1,4 @@
+import { DatePopup } from './DatePopup';
 import { dateHintAt } from './dateHint';
 import { Bold, Italic, Strikethrough, CodeXml, Quote, List, ListOrdered, ListChecks,
   IndentIncrease, IndentDecrease, Minus, Undo2, Redo2, FileCode } from 'lucide-preact';
@@ -521,7 +522,6 @@ export function VisualEditor({source,...props}: Omit<Parameters<typeof VisualDoc
 function VisualDates({prose,source,point}:{prose:EditorView;source:SourceView;point:number}) {
   const state=prose.state;
   const [dismissed,dismiss]=useState<typeof state>();
-  const popup=useRef<HTMLDivElement>(null);
   const hint=state!==dismissed && prose.hasFocus()
     ? dateHintAt(source.state.update({selection:{anchor:point}}).state,true) : undefined;
   function accept(index:number) {
@@ -531,35 +531,6 @@ function VisualDates({prose,source,point}:{prose:EditorView;source:SourceView;po
     prose.dispatch(state.tr.insertText(hint.options[index],start,end).scrollIntoView());
     prose.focus();
   }
-  useLayoutEffect(()=>{
-    const box=popup.current;
-    if (!box || !hint) return;
-    function place() {
-      if (prose.isDestroyed || !box) return;
-      const rect=prose.coordsAtPos(prose.state.selection.from);
-      box.style.left=Math.max(6,Math.min(rect.left,innerWidth-box.offsetWidth-6))+'px';
-      box.style.top=Math.max(4,rect.bottom+box.offsetHeight+6<innerHeight ? rect.bottom+4 : rect.top-box.offsetHeight-4)+'px';
-    }
-    function key(e:KeyboardEvent) {
-      if (e.isComposing || prose.composing) return;
-      if (e.key==='Escape') dismiss(state);
-      else if (e.key==='Enter' && (e.ctrlKey || e.metaKey)) accept(0);
-      else return;
-      e.preventDefault(); e.stopPropagation();
-    }
-    const hide=()=>dismiss(state);
-    place();
-    window.addEventListener('scroll',place,true);
-    window.addEventListener('resize',place);
-    prose.dom.addEventListener('keydown',key,true);
-    prose.dom.addEventListener('blur',hide);
-    return ()=>{
-      window.removeEventListener('scroll',place,true);
-      window.removeEventListener('resize',place);
-      prose.dom.removeEventListener('keydown',key,true);
-      prose.dom.removeEventListener('blur',hide);
-    };
-  });
-  return hint ? <div ref={popup} class="date-popup visual-dates">{hint.options.map((date,i)=>
-    <button class="date-hint" type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>accept(i)}>{date}</button>)}</div> : null;
+  return hint ? <DatePopup host={prose.dom} options={hint.options} accept={accept}
+    close={()=>dismiss(state)} coords={()=>prose.isDestroyed ? undefined : prose.coordsAtPos(prose.state.selection.from)}/> : null;
 }

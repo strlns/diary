@@ -1,0 +1,119 @@
+import type { RefObject } from 'preact';
+import { useState } from 'preact/hooks';
+import { EditorState } from '@codemirror/state';
+import { markdown } from '@codemirror/lang-markdown';
+import { GFM } from '@lezer/markdown';
+import { legacyWiki } from './noteLinks';
+import { dateHintAt, dateTrigger } from './dateHint';
+import { DatePopup } from './DatePopup';
+import { JournalTools } from './JournalTools';
+
+const language = markdown({ extensions: [GFM, legacyWiki], addKeymap: false });
+
+// A textarea has no DOM range for its caret. Measure the same wrapped text
+// in a temporary, hidden element, without changing focus or selection.
+function caret(input: HTMLTextAreaElement) {
+  const mirror = document.createElement('div');
+  const style = getComputedStyle(input);
+  Object.assign(mirror.style, {
+    position: 'fixed',
+    visibility: 'hidden',
+    top: '0',
+    left: '0',
+    width: input.clientWidth + 'px',
+    font: style.font,
+    lineHeight: style.lineHeight,
+    padding: style.padding,
+    whiteSpace: 'pre-wrap',
+    overflowWrap: 'break-word',
+  });
+  const cursor = document.createElement('span');
+  cursor.textContent = '\u200b';
+  mirror.append(
+    input.value.slice(0, input.selectionStart),
+    cursor,
+    input.value.slice(input.selectionStart),
+  );
+  document.body.append(mirror);
+  const pos = cursor.getBoundingClientRect();
+  mirror.remove();
+  const box = input.getBoundingClientRect();
+  const top = box.top + pos.top - input.scrollTop;
+  return { top, left: box.left + pos.left - input.scrollLeft, bottom: top + pos.height };
+}
+
+export function JournalSource({
+  raw,
+  body,
+  save,
+  read,
+}: {
+  raw: RefObject<HTMLTextAreaElement>;
+  body: string;
+  save: (value: string) => boolean;
+  read: () => string;
+}) {
+  const [hint, show] = useState<ReturnType<typeof dateHintAt>>();
+  function changed(input: HTMLTextAreaElement, composing: boolean) {
+    if (!save(input.value)) input.value = read();
+    const pos = input.selectionStart;
+    if (
+      composing ||
+      pos !== input.selectionEnd ||
+      !dateTrigger(input.value.slice(Math.max(0, pos - 36), pos), true)
+    ) {
+      show(undefined);
+      return;
+    }
+    const state = EditorState.create({
+      doc: input.value,
+      selection: { anchor: pos },
+      extensions: [language],
+    });
+    show(dateHintAt(state, true));
+  }
+  function accept(index: number) {
+    const input = raw.current!;
+    show(undefined);
+    if (
+      !hint ||
+      input.selectionStart !== hint.pos ||
+      input.selectionEnd !== hint.pos ||
+      input.value.slice(hint.from, hint.pos) !== hint.fragment
+    )
+      return;
+    input.setSelectionRange(hint.from, hint.pos);
+    if (!document.execCommand('insertText', false, hint.options[index])) {
+      input.setRangeText(hint.options[index], hint.from, hint.pos, 'end');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+  return (
+    <div class="source-paper">
+      <JournalTools input={raw} />
+      <textarea
+        ref={raw}
+        id="journal-markdown"
+        autoComplete="off"
+        rows={4}
+        value={body}
+        placeholder="Was möchtest du festhalten?"
+        onInput={(e) => changed(e.currentTarget, e.isComposing)}
+        onPointerDown={() => show(undefined)}
+        onScroll={() => show(undefined)}
+        onKeyDown={(e) => {
+          if (/^(Arrow|Home|End|Page)/.test(e.key)) show(undefined);
+        }}
+      />
+      {hint && raw.current && (
+        <DatePopup
+          host={raw.current}
+          options={hint.options}
+          accept={accept}
+          close={() => show(undefined)}
+          coords={() => caret(raw.current!)}
+        />
+      )}
+    </div>
+  );
+}

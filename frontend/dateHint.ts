@@ -4,13 +4,17 @@ import { EditorView, keymap, showTooltip, type Tooltip } from '@codemirror/view'
 import { dateChoices, dateOptions, dateFragment, listPrefix } from './noteDates';
 import { tableCell } from './noteTable';
 
-export function dateHintAt(state: EditorState, visual=false) {
+export function dateTrigger(prefix:string, shortcuts:boolean) {
+  return (shortcuts && /(?:^|\s)(@[\p{L}\d.+-]{1,14})$/u.exec(prefix)) ||
+    dateFragment.exec(prefix) || /(?:^|[\s|(])(heute|gestern|morgen|übermorgen)$/i.exec(prefix);
+}
+
+export function dateHintAt(state: EditorState, shortcuts=false) {
   const {head,empty} = state.selection.main;
   if (!empty) return;
   const line = state.doc.lineAt(head);
   const prefix = state.sliceDoc(Math.max(line.from,head-36),head);
-  const shortcut=visual && /(?:^|\s)(@[\p{L}\d.+-]{1,14})$/u.exec(prefix);
-  const match = shortcut || dateFragment.exec(prefix) || /(?:^|[\s|(])(heute|gestern|morgen|übermorgen)$/i.exec(prefix);
+  const match = dateTrigger(prefix,shortcuts);
   if (!match || /[\p{L}\d.]/u.test(state.sliceDoc(head,head+1))) return;
   let previous = '';
   for (let node = syntaxTree(state).resolveInner(head,-1); node.parent; node = node.parent) {
@@ -29,7 +33,7 @@ export function dateHintAt(state: EditorState, visual=false) {
     }
   }
   const fragment=match[1];
-  const options=shortcut || /^(heute|gestern|morgen|übermorgen)$/i.test(fragment)
+  const options=fragment.startsWith('@') || /^(heute|gestern|morgen|übermorgen)$/i.test(fragment)
     ? dateChoices(fragment.replace(/^@/,'')).slice(0,3).map(choice=>choice.date)
     : dateOptions(fragment,previous);
   if (options.length) return {pos:head,from:head-fragment.length,fragment,options};

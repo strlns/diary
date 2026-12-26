@@ -2207,3 +2207,37 @@ test('calendar Markdown modes save the same daily entry',async ({page})=>{
   await unlock(page);
   await expect(review).toHaveValue(body+' und gute Nacht.');
 });
+
+test('date suggestions in both journal modes, preserving literal shortcuts',async({page})=>{
+  await create(page,'journalhints');
+  const raw=page.getByLabel('Tagesrückblick',{exact:true});
+  await button(page,'Visuell').click();
+  const visual=page.getByRole('textbox',{name:'Visueller Text'});
+  await visual.click();
+  await page.keyboard.type('@+7');
+  await expect(visual).toHaveText('@+7');
+  await expect(page.locator('.visual-block-editor [role=alert]')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.visual-block-editor [role=alert]')).toHaveCount(0);
+  await button(page,'MD bearbeiten').click();
+  await expect(raw).toHaveValue('@+7');
+  const hint=page.locator('.date-hint').first();
+  for(const mode of ['MD bearbeiten','Visuell']){
+    await button(page,mode).click();
+    const editor=mode==='Visuell'?visual:raw;
+    await editor.click();
+    for(const word of ['gestern','12.12.','heute','Dienstag','@d+7']){
+      await editor.press('ControlOrMeta+a');
+      await page.keyboard.type(word);
+      await expect(hint).toBeVisible();
+      await editor.press('Escape');
+      await expect(hint).toBeHidden();
+    }
+    await editor.press('ControlOrMeta+a');
+    await page.keyboard.type('heute');
+    const date=await hint.innerText();
+    await editor.press('ControlOrMeta+Enter');
+    await button(page,'MD bearbeiten').click();
+    await expect(raw).toHaveValue(date);
+  }
+});
