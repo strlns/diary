@@ -83,8 +83,8 @@ export function JournalSource({
     )
       return;
     input.setSelectionRange(hint.from, hint.pos);
-    if (!document.execCommand('insertText', false, hint.options[index])) {
-      input.setRangeText(hint.options[index], hint.from, hint.pos, 'end');
+    if (!document.execCommand('insertText', false, hint.links[index])) {
+      input.setRangeText(hint.links[index], hint.from, hint.pos, 'end');
       input.dispatchEvent(new Event('input', { bubbles: true }));
     }
   }

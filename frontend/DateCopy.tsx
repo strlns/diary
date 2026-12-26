@@ -4,7 +4,7 @@ import { syntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { iso } from './Journal';
-import { daysBetween, listPrefix, looksDated, offsetDays, readDate, writtenDate } from './noteDates';
+import { dayLink, daysBetween, listPrefix, looksDated, offsetDays, readDate, writtenDate } from './noteDates';
 import { cells } from './noteTable';
 
 type Item = NonNullable<ReturnType<typeof readDate>> & {pos:number};
@@ -85,7 +85,8 @@ export function DateCopy({plan,view,clear,focus=()=>view.focus(),applied}:{
     if (!valid || view.state.doc!==doc || !view.dom.isConnected) return;
     let text='', cursor=from;
     items.forEach((item,i)=>{
-      text+=doc.sliceString(cursor,item.pos)+item.format(dates[i]);
+      const label=item.format(dates[i]);
+      text+=doc.sliceString(cursor,item.pos)+(item.linked ? dayLink(dates[i],label) : label);
       cursor=item.pos+item.token.length;
     });
     text+=doc.sliceString(cursor,to);

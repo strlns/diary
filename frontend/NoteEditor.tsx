@@ -357,7 +357,7 @@ export function NoteEditor({book,note,notes,preview,createLinked,move,account,ch
       <EditorHelp/>
     </div>
     {plan && !preview && editor.current?.state.doc===plan.doc && <DateCopy plan={plan} view={editor.current} clear={()=>setPlan(undefined)}/>}
-    {calendar && <DateInsert table={table} close={()=>{ toggleCalendar(false); editor.current?.focus(); }}
+    {calendar && <DateInsert selected={editor.current?.state.sliceDoc(editor.current.state.selection.main.from,editor.current.state.selection.main.to)} table={table} close={()=>{ toggleCalendar(false); editor.current?.focus(); }}
       insert={(dates,range)=>{
         const view = editor.current!;
         if (!range) view.dispatch(view.state.replaceSelection(dates[0]));

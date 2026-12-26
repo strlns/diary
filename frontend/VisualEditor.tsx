@@ -283,22 +283,32 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
 
   function history(back:boolean) {
     check();
-    return (back?undo:redo)({state:source.state,dispatch:tr=>{
-      const text=tr.state.sliceDoc();
-      const next=text;
-      const doc=parse(next);
-      source.dispatch(tr);
-      if (source.state.doc===snapshot) throw Error('Änderung nicht gespeichert.');
-      snapshot=source.state.doc;
-      wrote=false;
+    return (back?undo:redo)({state:source.state,dispatch:applySource});
+  }
 
-      current=next;
-      const active=view!;
-      const pos=Math.min(active.state.selection.head,doc.content.size);
-      const replacement=active.state.tr.replaceWith(0,active.state.doc.content.size,doc.content);
-      active.updateState(active.state.apply(replacement.setSelection(TextSelection.near(replacement.doc.resolve(pos)))));
-      selectionChanged();
-    }});
+  function applySource(tr:SourceTransaction) {
+    const next=tr.state.sliceDoc();
+    const doc=parse(next);
+    source.dispatch(tr);
+    if (source.state.doc===snapshot) throw Error('Änderung nicht gespeichert.');
+    snapshot=source.state.doc;
+    wrote=false;
+
+    current=next;
+    const active=view!;
+    const pos=Math.min(active.state.selection.head,doc.content.size);
+    const replacement=active.state.tr.replaceWith(0,active.state.doc.content.size,doc.content);
+    active.updateState(active.state.apply(replacement.setSelection(TextSelection.near(replacement.doc.resolve(pos)))));
+    selectionChanged();
+  }
+
+  function insertDate(from:number,to:number,insert:string) {
+    try {
+      check();
+      applySource(source.state.update({changes:{from,to,insert},selection:{anchor:from+insert.length},
+        annotations:isolateHistory.of('full')}));
+      fail('');
+    } catch (e) { fail(e instanceof Error ? e.message : unavailable); }
   }
 
   function act(action:Action,level=2) {
@@ -399,7 +409,7 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
       if (match) return {...match,target:link.dataset.linkTarget?.slice(1) ?? '',label:link.textContent};
     }
   }
-  return {ready,act,sourceRange,selectedLink,prose:()=>view,sourceBlock:():VisualBlock=>({
+  return {ready,act,insertDate,sourceRange,selectedLink,prose:()=>view,sourceBlock:():VisualBlock=>({
     from:0,to:current.length,text:current,locked:false
   }),focus:()=>view?.focus(),paste(text:string) {
     if (!view || view.composing || !text || text.includes('\0')) return;
@@ -482,7 +492,7 @@ function VisualDocument({kit,source,write,tabMode,renderMarkdown,imageClipboard,
       {ready && active.current && context && tools?.(context,selection,()=>active.current?.focus(),()=>active.current?.selectedLink())}
     </div>
     {selection && selection.from===selection.to && active.current?.prose() &&
-      <VisualDates prose={active.current.prose()!} source={source} point={selection.from}/>}
+      <VisualDates insert={active.current.insertDate} prose={active.current.prose()!} source={source} point={selection.from}/>}
     <article class="visual-document" ref={host} onPasteCapture={e=>{
       e.preventDefault(); e.stopPropagation();
       const files=Array.from(e.clipboardData?.files ?? []);
@@ -519,7 +529,7 @@ export function VisualEditor({source,...props}: Omit<Parameters<typeof VisualDoc
   return <VisualDocument {...props} source={initial.current} kit={kit}/>;
 }
 
-function VisualDates({prose,source,point}:{prose:EditorView;source:SourceView;point:number}) {
+function VisualDates({prose,source,point,insert}:{insert:(from:number,to:number,text:string)=>void;prose:EditorView;source:SourceView;point:number}) {
   const state=prose.state;
   const [dismissed,dismiss]=useState<typeof state>();
   const hint=state!==dismissed && prose.hasFocus()
@@ -528,7 +538,7 @@ function VisualDates({prose,source,point}:{prose:EditorView;source:SourceView;po
     if (!hint || prose.state!==state || prose.composing) return;
     const end=state.selection.from, start=end-hint.fragment.length;
     if (start<state.selection.$from.start() || state.doc.textBetween(start,end)!==hint.fragment) return;
-    prose.dispatch(state.tr.insertText(hint.options[index],start,end).scrollIntoView());
+    insert(hint.from,hint.pos,hint.links[index]);
     prose.focus();
   }
   return hint ? <DatePopup host={prose.dom} options={hint.options} accept={accept}

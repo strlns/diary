@@ -323,7 +323,7 @@ main:has(> .notes) header { margin-bottom: 18px }
 }
 .date-popup button.date-hint:first-child::after { content: '⌘/Ctrl ↵'; font-size: .73rem; color: var(--soft) }
 .cm-editor:not(.cm-focused) .date-hint { display: none }
-.composer .date-insert { display: grid; grid-template-columns: minmax(0,1fr); padding: 12px; gap: 9px }
+.date-insert { display: grid; grid-template-columns: minmax(0,1fr); padding: 12px; gap: 9px }
 .date-insert div.row { align-items: end }
 .date-insert label.leave-link { gap: 8px; color: var(--ink) }
 .date-insert label { gap: 3px; min-width: 0; font-size: .8rem; color: var(--soft) }

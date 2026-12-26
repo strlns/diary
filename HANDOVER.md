@@ -22,6 +22,14 @@
 - [x] Das Anlegen oder Löschen von Nutzeraccounts bleibt weiter erstmal der CLI vorbehalten.
 - [x] Warum exakt gibt es für "Tooling" ein eigenes npm-Projekt? Damit die Sachen nicht auf dem Server landen? Das ist dubios, dafür haben wir doch einen Bundler? Warum sind die nicht einfach devDependencies?
   - Schau dir in dem Zug bitte auch das Vendoring der Dependencies nochmal an. Ich verstehe nicht, warum in der package-lock nur "@milkdown/utils" einen lokalen Pfad hat. Das Projekt soll mit npm + composer installierbar sein, selbst wenn man keine Internetverbindung hätte, und nur das Repository cloned.
+- [ ] Kalender von heute, und die zuletzt bearbeite Notiz, starten im "Visuell"-Modus.
+- [ ] Die Nutzer-Menü-Sektion unten links ist etwas aufgehübscht (besser zentriert, kleiner
+      Avatar mit dem gewählten Bild + dem Menü aus dem Tresor-Screen).
+- [ ] Es gibt noch ein paar mehr Standard-Themabilder (8 insgesamt), und für selbst hochgeladene Bilder auch noch mehr Farbschemata, die in der Auswahl aber hinter einem
+      ...-Menü liegen, um es nicht zu überfüllen.
+- [ ] Der Nutzer kann auch selbst eine Farbe auswählen statt des Bilds, die mit einem subtilen, schwachen Gradien dargestellt wird.
+- [ ] Die Anwendung bekommt subtile Schatten an den Grenzlinien, wie im Mock (minimal, subtil)
+- [ ] wo es sinnvoll ist, kann der Nutzer selbst ein bisschen verschieben und die Größe der Bereiche ändern (nur Desktop). Textareas können das immer.
 
 ## Bugs 26.12. A
 

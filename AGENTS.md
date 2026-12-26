@@ -1,6 +1,6 @@
 # diary
 
-- Lies README.md und den betroffenen Code. Für Betrieb und Tests gelten DEPLOYMENT.md und VALIDATION.md. Vorhandene Änderungen erhalten. Nur mit Auftrag deployen, pushen oder externe Konten anlegen.
+- Lies README.md und den betroffenen Code. Für Betrieb und Tests gelten DEPLOYMENT.md und VALIDATION.md. Vorhandene Änderungen erhalten. Nur mit Auftrag deployen, pushen oder externe Konten anlegen. Im Normalfall pusht und deployt der Nutzer selbst. Bei unerwarteten Fehlern abbrechen. Fehlende Credentials heißen, das Nutzer pusht / deployt selbst.
 - Kleine, handeditierbare Module. PHP 8.2+, Namespace Diary, SQLite/PDO mit gebundenen Parametern. Preact, TypeScript, Vite und eigenes CSS. Abhängigkeiten begründen und Lockfile per npm aktualisieren. Serverbetrieb ohne Node oder Composer. Assets inklusive WASM lokal ausliefern, keine Telemetrie, CDNs oder externen Fonts.
 - Deutsche, kompakte, dunkle Oberfläche mit indigoblauen Akzenten. Desktop mit Kalender und Tagesformular nebeneinander, mobil eine Spalte. Fokus, Touch-Ziele, Kontraste und Labels prüfen. Keine Demo-Daten, Gesundheitsurteile oder rein farbliche Hinweise.
 - Montag als Wochenbeginn. Heute und Auswahl unterscheiden. Monatswechsel erhält den ausgewählten Tag. Tastenkürzel beim Schreiben aussetzen. Offen, Ja und Nein getrennt behandeln. „Falls leer“ ändert nur die Anzeige. Historische Antworten beim Archivieren bewahren. Keine unnötige Regel-Engine.

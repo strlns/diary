@@ -2,7 +2,7 @@ import { insertCompletionText, pickedCompletion, type Completion, type Completio
 import { syntaxTree } from '@codemirror/language';
 import type { Note } from './database';
 import { linkId, noteLink, noteIdPattern, legacyPattern, type LinkDraft } from './noteLinks';
-import { listSuggestion, dateChoices, daySuggestion } from './noteDates';
+import { dayLink, suggestedLink, selectedDay, listSuggestion, dateChoices, daySuggestion } from './noteDates';
 
 export function linkChoices(available:Note[], ensureId:(note:Note)=>string|undefined, create:((draft:LinkDraft)=>void)|undefined,
   from:number,to:number,term:string,selected?:string,allowNew=true):CompletionResult {
@@ -76,7 +76,7 @@ export function suggestions(
     const when = selection.empty && ctx.matchBefore(/@(?:[a-zäöüÄÖÜA-Z]*|[dD][+-]\d{0,3}|[\d.]{1,10})/);
     if (when && (when.from === 0 || !/[\p{L}\d_.]/u.test(state.sliceDoc(when.from-1, when.from)))) {
       return { from: when.from, filter: false, options: dateChoices(when.text.slice(1))
-        .map(d => ({ label: '@'+d.name, detail: d.date, apply: d.date })) };
+        .map(d => ({ label: '@'+d.name, detail: d.date, apply: suggestedLink(d.date) })) };
     }
     const line = state.doc.lineAt(pos);
     if (selection.empty && line.number > 1 && line.to === pos && /^\s*(?:[-*+]|\d+[.)])\s+(?:\[ \]\s+)?$/.test(line.text)) {
@@ -90,8 +90,14 @@ export function suggestions(
         }
       }
       const next = listSuggestion(lines);
-      if (next) return {from: pos, options:[{label: next.text, type:'nextDay', detail:next.pattern?'Rhythmus · Tab':'Folgetag · Tab'}]};
+      if (next) {
+        const label=next.text.replace(/: ?$| $/,'');
+        const apply=next.date ? dayLink(next.date,label)+next.text.slice(label.length) : next.text;
+        return {from:pos, options:[{label:next.text,apply,type:'nextDay',detail:next.pattern?'Rhythmus · Tab':'Folgetag · Tab'}]};
+      }
     }
-    return ctx.explicit && linkPicker() ? choices(selection.from,selection.to,'') : null;
+    if (!ctx.explicit || !linkPicker()) return null;
+    const text=state.sliceDoc(selection.from,selection.to);
+    return choices(selection.from,selection.to,selectedDay(text) ?? '');
   };
 }

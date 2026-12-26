@@ -1,14 +1,14 @@
 import { useState } from 'preact/hooks';
 import { iso } from './Journal';
-import { dateRange } from './noteDates';
+import { dateRange, selectedDay } from './noteDates';
 import { message } from './common';
 
-export function DateInsert({table, insert, close}: {
-  table: boolean; insert: (dates: string[],range: boolean)=>void; close: ()=>void
+export function DateInsert({table, insert, close, selected='',linkByDefault=false}: {
+  linkByDefault?:boolean; selected?:string; table: boolean; insert: (dates: string[],range: boolean)=>void; close: ()=>void
 }) {
-  const [linked, setLinked] = useState(false);
+  const [linked, setLinked] = useState(linkByDefault);
   const [range, setRange] = useState(false);
-  const [start, setStart] = useState(iso());
+  const [start, setStart] = useState(()=>selectedDay(selected) ?? iso());
   const [end, setEnd] = useState('');
   const [error, fail] = useState('');
   const last = new Date(start+'T12:00:00');
@@ -31,9 +31,10 @@ export function DateInsert({table, insert, close}: {
           onInput={e=>{ setEnd(e.currentTarget.value); fail(''); }}/>
       </label>}
       <button class="primary">{!range ? 'Einfügen' : table ? 'Spalte füllen' : 'Tabelle anlegen'}</button>
-      <button type="button" class="plain" onClick={()=>{
+      {!linkByDefault && <button type="button" class="plain" onClick={()=>{
         setRange(!range); fail('');
-      }}>{range ? 'Einzeldatum' : 'Zeitraum'}</button>
+      }}>{range ? 'Einzeldatum' : 'Zeitraum'}</button>}
+      {linkByDefault && <button type="button" onClick={close}>Abbrechen</button>}
     </div>
     <label class="row leave-link">
       <input type="checkbox" checked={linked} onChange={e=>setLinked(e.currentTarget.checked)}/>

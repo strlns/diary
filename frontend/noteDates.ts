@@ -35,7 +35,17 @@ function weekdayLike(sample:string, index:number) {
 }
 
 // Match only complete, unambiguous date tokens. Keep punctuation and weekday spelling.
+// A linked label can omit the year. Its stored target remains authoritative.
 export function readDate(text:string, today = new Date()) {
+  const link=/^\[([^[\]\n]+)\]\(diary-day:(\d{4}-\d\d-\d\d)\)(?=[:\s|]|$)/.exec(text);
+  if (!link) return plainDate(text,today);
+  const target=calendarDate(link[2]);
+  const label=target && plainDate(link[1],target);
+  if (!target || !label || label.token!==link[1] || localDay(label.date)!==link[2]) return;
+  return {...label,token:link[0],linked:true};
+}
+
+function plainDate(text:string, today:Date) {
   const match = datedLine.exec(text);
   if (!match) return;
   const [token,weekday,separator,d,m,y,isoYear,isoMonth,isoDay] = match;
@@ -51,7 +61,7 @@ export function readDate(text:string, today = new Date()) {
     const dd=String(t.getDate()).padStart(day.length,'0'), mm=String(t.getMonth()+1).padStart(month.length,'0');
     return prefix+(isoYear ? t.getFullYear()+'-'+mm+'-'+dd : dd+'.'+mm+'.'+(year?t.getFullYear():''));
   }
-  return {date,year:!!year,token,format};
+  return {date,year:!!year,token,format,linked:false};
 }
 
 function nextDate(text:string,today:Date) {
@@ -106,11 +116,11 @@ export function listSuggestion(lines:string[],today=new Date()) {
     const delta=(target-last.index+7)%7 || 7;
     const date=last.item && offsetDays(last.item.date,delta);
     if (date && date.getFullYear()>9999) return;
-    return {text:(last.item && date ? last.item.format(date) : weekdayLike(last.token,target))+last.suffix,pattern:true};
+    return {date,text:(last.item && date ? last.item.format(date) : weekdayLike(last.token,target))+last.suffix,pattern:true};
   }
   if (!last.item) return;
   const date=offsetDays(last.item.date,1);
-  if (date.getFullYear()<=9999) return {text:last.item.format(date)+last.suffix,pattern:false};
+  if (date.getFullYear()<=9999) return {date,text:last.item.format(date)+last.suffix,pattern:false};
 }
 
 export function followingDay(line: string, today = new Date()) {
@@ -196,8 +206,23 @@ export function calendarDate(day: string) {
   return localDay(date)===day ? date : undefined;
 }
 
-function dayLink(date: Date) {
-  return '['+writtenDate(date)+'](diary-day:'+localDay(date)+')';
+export function dayLink(date:Date,label=writtenDate(date)) {
+  return '['+label+'](diary-day:'+localDay(date)+')';
+}
+
+export function selectedDay(text:string,today=new Date()) {
+  const term=text.trim();
+  if (!term || term.length>40) return;
+  const choice=dateChoices(term,today).find(option=>option.name===term.toLowerCase());
+  const label=choice?.date ?? term;
+  const item=plainDate(label,today);
+  return item?.token===label ? localDay(item.date) : undefined;
+}
+
+export function suggestedLink(label:string,previous='',today=new Date()) {
+  const anchor=nextDate(previous,today)?.date ?? today;
+  const item=plainDate(label,anchor);
+  return item && item.token===label ? dayLink(item.date,label) : label;
 }
 
 // Only resolve complete shortcuts while composing a link. Stored URLs never depend on today.

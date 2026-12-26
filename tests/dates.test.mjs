@@ -107,3 +107,18 @@ test('numeric dates require two dots and respect sibling formatting', async ()=>
   assert.deepEqual(choices('24.12.','23.12.'),[]);
   assert.deepEqual(choices('01.01.','31.12.2031'),['01.01.2032']);
 });
+
+test('Selected dates and linked continuations retain their calendar day',async()=>{
+  const {selectedDay,readDate,suggestedLink,listSuggestion}=await import('../frontend/noteDates.ts');
+  const today=new Date(2026,0,1);
+  assert.equal(selectedDay(' 29.02.2024 ',today),'2024-02-29');
+  assert.equal(selectedDay('Do, 29.02.2024',today),'2024-02-29');
+  assert.equal(selectedDay('2024-02-29',today),'2024-02-29');
+  assert.equal(selectedDay('12.12.',today),'2026-12-12');
+  assert.equal(selectedDay('31.02.2024',today),undefined);
+  assert.equal(selectedDay('29.02.2024 Termin',today),undefined);
+  const last='[31.12.](diary-day:2031-12-31)';
+  assert.equal(suggestedLink('01.01.',last,today),'[01.01.](diary-day:2032-01-01)');
+  assert.equal(readDate(last,today).date.getFullYear(),2031);
+  assert.equal(listSuggestion(['- '+last+': Test'],today).text,'01.01.: ');
+});

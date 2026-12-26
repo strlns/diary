@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Book } from './database';
-import { calendarDate, writtenDate } from './noteDates';
+import { calendarDate, selectedDay, writtenDate } from './noteDates';
 import { linkId, linkLabel, noteLink } from './noteLinks';
 import type { VisualLink } from './VisualEditor';
 
@@ -12,7 +12,7 @@ export function VisualLinkDialog({link,book,save,close}:{
   const oldNote=notes.find(n=>oldId ? n.link_id===oldId : n.title===link.target);
   const [kind,choose]=useState(link.target.startsWith('diary-day:')?'day':/^https?:\/\//i.test(link.target)?'web':'note');
   const [note,setNote]=useState(oldNote?.id ?? 0);
-  const [day,setDay]=useState(link.target.startsWith('diary-day:')?link.target.slice(10):'');
+  const [day,setDay]=useState(link.target.startsWith('diary-day:')?link.target.slice(10):selectedDay(link.label) ?? '');
   const [url,setUrl]=useState(/^https?:\/\//i.test(link.target)?link.target:'');
   const [label,setLabel]=useState(link.label);
   const [error,fail]=useState('');
@@ -30,7 +30,7 @@ export function VisualLinkDialog({link,book,save,close}:{
         } else if (kind==='day') {
           const date=calendarDate(day);
           if (!date) throw Error('Wähle einen gültigen Kalendertag.');
-          save('['+writtenDate(date)+'](diary-day:'+day+')');
+          save('['+(selectedDay(link.label)===day ? link.label : writtenDate(date))+'](diary-day:'+day+')');
         } else {
           const target=new URL(url);
           if (!['https:','http:'].includes(target.protocol)) throw Error('Verwende eine HTTP- oder HTTPS-Adresse.');

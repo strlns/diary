@@ -1,3 +1,6 @@
+import { selectedDay } from './noteDates';
+import { DateInsert } from './DateInsert';
+import { useState } from 'preact/hooks';
 import type { RefObject } from 'preact';
 import {
   Heading1,
@@ -32,10 +35,16 @@ const tools = [
 ] as const;
 
 export function JournalTools({ input }: { input: RefObject<HTMLTextAreaElement> }) {
+  const [calendar,setCalendar]=useState<{from:number;to:number;label:string}>();
   function insert(prefix: string, suffix?: string) {
     const el = input.current!;
     el.focus();
     const { value, selectionStart: start, selectionEnd: end } = el;
+    const label=value.slice(start,end);
+    if (prefix==='[' && selectedDay(label)) {
+      setCalendar({from:start,to:end,label});
+      return;
+    }
     const line = value.lastIndexOf('\n', start - 1) + 1;
     const from = suffix === undefined ? Math.min(line, start) : start;
     const selected = value.slice(from, end);
@@ -55,7 +64,7 @@ export function JournalTools({ input }: { input: RefObject<HTMLTextAreaElement> 
     }
     if (suffix) el.setSelectionRange(from + prefix.length, from + prefix.length + selected.length);
   }
-  return (
+  return (<>
     <div
       class="tools journal-tools"
       role="group"
@@ -93,5 +102,19 @@ export function JournalTools({ input }: { input: RefObject<HTMLTextAreaElement> 
         </button>
       ))}
     </div>
+    {calendar && <DateInsert table={false} selected={calendar.label} linkByDefault
+      close={()=>{setCalendar(undefined);input.current?.focus();}}
+      insert={(dates,range)=>{
+        const el=input.current!;
+        if (el.value.slice(calendar.from,calendar.to)!==calendar.label) throw Error('Auswahl geändert. Markiere das Datum erneut.');
+        el.focus();
+        el.setSelectionRange(calendar.from,calendar.to);
+        const text=range?dates.join('\n'):dates[0];
+        if(!document.execCommand('insertText',false,text)){
+          el.setRangeText(text,calendar.from,calendar.to,'end');
+          el.dispatchEvent(new Event('input',{bubbles:true}));
+        }
+      }}/>}
+    </>
   );
 }

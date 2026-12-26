@@ -82,8 +82,8 @@ function EditorTopics({expanded=false}:{expanded?:boolean}) {
   return <>
         <Topic expanded={expanded} icon={CalendarDays} title="Datum und Wochentage">
           <p>Tippe <code>Montag</code>, <code>Mo,</code> oder <code>Montag, 21.</code> und wähle den Vorschlag oder drücke <kbd>Strg/⌘ + Enter</kbd>.
-            Schreib weiter oder drücke Esc, um ihn zu ignorieren.</p>
-          <p>Wähle am Kalendersymbol „Mit Tagebuch verlinken“ für ein Datum oder einen Zeitraum. In „Lesen“ öffnet der Link den Tag. Der Linktext ist frei wählbar, etwa <code>[Ausflug](diary-day:2026-12-24)</code>.</p>
+            Bestätigte Datumsangaben verlinken auf den Tag im Tagebuch. Schreib weiter oder drücke Esc, um den Vorschlag zu ignorieren.</p>
+          <p>Markiere ein Datum, um es beim Verlinken zu übernehmen. Wähle am Kalendersymbol „Mit Tagebuch verlinken“ für ein Datum oder einen Zeitraum. In „Lesen“ öffnet der Link den Tag. Der Linktext ist frei wählbar, etwa <code>[Ausflug](diary-day:2026-12-24)</code>.</p>
           <p>In Listen und Tabellenspalten zählt der nächste passende Wochentag nach dem vorherigen Datum. Nach dem 20. genügt auch <code>21.</code></p>
           <p>Bei <code>24.12.</code> erscheint nach dem zweiten Punkt die Jahreszahl. Listen und Tabellen übernehmen das Format des vorherigen Datums. Mit Esc schließt du die Vorschläge.</p>
           <p>Ohne vorheriges Datum schlägt <code>Montag</code> den nächsten Montag vor. Freitags in drei Tagen, montags in sieben.</p>

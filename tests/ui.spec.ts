@@ -117,6 +117,7 @@ test('nested folders and pins survive rename and reload, visual dates stay in pl
   await expect(page.locator('.visual-dates button')).toHaveCount(2);
   expect((await editor.boundingBox())!.y).toBe(y);
   await page.keyboard.press('ControlOrMeta+Enter');
+  await expect(editor.locator('[data-day]')).toHaveCount(1);
   await expect(editor).toHaveText(/Plan 1\.1\.\d{4}/);
 });
 
@@ -693,7 +694,7 @@ test('Markdown editor retains history across preview and completes local links, 
   await key.type('[[Ein');
   await expect(suggestion.first()).toHaveText('Einkauf');
   await key.press('Enter');
-  await expect(lines.last()).toHaveText(/^- Do, 24\.12\.: \[\[[a-f0-9-]+\]\]$/);
+  await expect(lines.last()).toHaveText(/^- \[Do, 24\.12\.\]\(diary-day:\d{4}-12-24\): \[\[[a-f0-9-]+\]\]$/);
   await key.press('Enter');
   await expect(suggestion).toHaveText('Fr, 25.12.:');
   await key.press('Enter');
@@ -717,7 +718,7 @@ test('Markdown editor retains history across preview and completes local links, 
   await key.type('@mor');
   await expect(suggestion).toHaveText('@morgen');
   await key.press('Enter');
-  await expect(lines.last()).toHaveText(/^[A-Z][a-z], \d\d\.\d\d\.\d{4}$/);
+  await expect(lines.last()).toHaveText(/^\[[A-Z][a-z], \d\d\.\d\d\.\d{4}\]\(diary-day:\d{4}-\d\d-\d\d\)$/);
   await button(page,'Tabelle einfügen').click();
   await button(page,'Datum einfügen').click();
   await page.getByLabel('Datum für die Notiz').fill('2024-02-29');
@@ -1087,7 +1088,7 @@ test('nested lists use sibling dates and unwind one level at a time', async ({pa
   await key.type('@24.12.2026');
   await expect(suggestion).toHaveText('@24.12.2026');
   await key.press('Enter');
-  await expect(last).toHaveText('Do, 24.12.2026');
+  await expect(last).toHaveText('[Do, 24.12.2026](diary-day:2026-12-24)');
   await key.press('Enter');
   await key.type('a@mo');
   await expect(suggestion).toHaveCount(0);
@@ -1115,7 +1116,7 @@ test('quiet date hints, mobile register and calendar tables', async ({page},info
   await key.type('@d+3');
   await expect(page.locator('.cm-completionLabel')).toHaveText('@d+3');
   await key.press('Enter');
-  await expect(editor).toHaveText(/^[A-Z][a-z], \d\d\.\d\d\.\d{4}$/);
+  await expect(editor).toHaveText(/^\[[A-Z][a-z], \d\d\.\d\d\.\d{4}\]\(diary-day:\d{4}-\d\d-\d\d\)$/);
   await key.press('ControlOrMeta+a');
   await key.type('- Montag, 21.12.2026: [Salatrezept](diary-note:example)');
   await key.press('Enter');
@@ -1126,7 +1127,7 @@ test('quiet date hints, mobile register and calendar tables', async ({page},info
   await key.type('22.');
   await expect(hint).toHaveText('Dienstag, 22.12.2026');
   await key.press('ControlOrMeta+Enter');
-  await expect(editor.locator('.cm-line').last()).toHaveText('- Dienstag, 22.12.2026');
+  await expect(editor.locator('.cm-line').last()).toHaveText('- [Dienstag, 22.12.2026](diary-day:2026-12-22)');
   await key.press('ControlOrMeta+a');
   await key.type('- So, 20.12.2026: Start');
   await key.press('Enter');
@@ -1134,7 +1135,7 @@ test('quiet date hints, mobile register and calendar tables', async ({page},info
   await expect(hint).toHaveText('Mo, 21.12.2026');
   await page.screenshot({path:info.outputPath('hint.png')});
   await key.press('ControlOrMeta+Enter');
-  await expect(editor.locator('.cm-line').last()).toHaveText('- Mo, 21.12.2026');
+  await expect(editor.locator('.cm-line').last()).toHaveText('- [Mo, 21.12.2026](diary-day:2026-12-21)');
   await key.press('ControlOrMeta+z');
   await expect(editor.locator('.cm-line').last()).toHaveText('- Mo, 21.');
   await key.type(' Termin');
@@ -2239,6 +2240,19 @@ test('date suggestions in both journal modes, preserving literal shortcuts',asyn
     const date=await hint.innerText();
     await editor.press('ControlOrMeta+Enter');
     await button(page,'MD bearbeiten').click();
-    await expect(raw).toHaveValue(date);
+    const [,d,m,y]=date.match(/(\d+)\.(\d+)\.(\d{4})/)!;
+    await expect(raw).toHaveValue('['+date+'](diary-day:'+y+'-'+m+'-'+d+')');
+    await raw.fill('');
   }
+  await raw.fill('29.02.2024');
+  await raw.selectText();
+  await button(page,'Link einfügen').click();
+  await expect(page.getByLabel('Datum für die Notiz')).toHaveValue('2024-02-29');
+  await button(page,'Abbrechen').click();
+  await button(page,'Visuell').click();
+  await visual.press('ControlOrMeta+a');
+  await button(page,'Link einfügen').click();
+  await expect(page.getByLabel('Kalendertag',{exact:true})).toHaveValue('2024-02-29');
+  await button(page,'Link speichern').click();
+  await expect(visual.locator('[data-day]')).toHaveText('29.02.2024');
 });

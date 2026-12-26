@@ -1,3 +1,4 @@
+import { selectedDay } from './noteDates';
 import { VisualLinkDialog } from './VisualLinkDialog';
 import type { VisualLink } from './VisualEditor';
 import { useState } from 'preact/hooks';
@@ -70,7 +71,15 @@ export function VisualDiaryTools({view,block,selection,book,focus,selectedLink,c
             return;
           }
           if (!linkRange) throw Error(useMarkdown);
-          setCalendar(undefined); search(''); setLink(link ? undefined : {doc,range:linkRange});
+          setCalendar(undefined);
+          const label=doc.sliceString(linkRange.from,linkRange.to);
+          const day=selectedDay(label);
+          if (day) {
+            setLink(undefined);
+            edit({doc,link:{...linkRange,label,target:'diary-day:'+day}});
+            return;
+          }
+          search(''); setLink(link ? undefined : {doc,range:linkRange});
         })}><Link2/></button>
       <button type="button" class="icon" title="Datum einfügen" aria-label="Datum einfügen" aria-expanded={!!calendar}
         onMouseDown={e=>e.preventDefault()} onClick={()=>{fail('');setLink(undefined);setCalendar(calendar ? undefined : {doc,range:inText});}}>
@@ -109,7 +118,7 @@ export function VisualDiaryTools({view,block,selection,book,focus,selectedLink,c
       </div>
       <button type="button" onClick={closeLink}>Linkauswahl schließen</button>
     </div>}
-    {calendar && <DateInsert table={false} close={closeCalendar} insert={(dates,range)=>{
+    {calendar && <DateInsert selected={calendar.range && calendar.doc.sliceString(calendar.range.from,calendar.range.to)} table={false} close={closeCalendar} insert={(dates,range)=>{
       valid(calendar);
       if (range) {
         const at=afterVisualBlock(view,block);

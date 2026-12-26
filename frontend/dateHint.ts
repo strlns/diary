@@ -1,7 +1,7 @@
 import { syntaxTree } from '@codemirror/language';
 import { StateEffect, StateField, type EditorState } from '@codemirror/state';
 import { EditorView, keymap, showTooltip, type Tooltip } from '@codemirror/view';
-import { dateChoices, dateOptions, dateFragment, listPrefix } from './noteDates';
+import { suggestedLink, dateChoices, dateOptions, dateFragment, listPrefix } from './noteDates';
 import { tableCell } from './noteTable';
 
 export function dateTrigger(prefix:string, shortcuts:boolean) {
@@ -36,7 +36,7 @@ export function dateHintAt(state: EditorState, shortcuts=false) {
   const options=fragment.startsWith('@') || /^(heute|gestern|morgen|übermorgen)$/i.test(fragment)
     ? dateChoices(fragment.replace(/^@/,'')).slice(0,3).map(choice=>choice.date)
     : dateOptions(fragment,previous);
-  if (options.length) return {pos:head,from:head-fragment.length,fragment,options};
+  if (options.length) return {pos:head,from:head-fragment.length,fragment,options,links:options.map(label=>suggestedLink(label,previous))};
 }
 
 const dismiss = StateEffect.define<null>();
@@ -52,7 +52,7 @@ const field = StateField.define<ReturnType<typeof dateHintAt>>({
 function accept(view: EditorView,index=0) {
   const item = view.state.field(field);
   if (!item || view.composing) return false;
-  const insert=item.options[index];
+  const insert=item.links[index];
   view.dispatch({changes:{from:item.from,to:item.pos,insert},selection:{anchor:item.from+insert.length},scrollIntoView:true});
   view.focus();
   return true;

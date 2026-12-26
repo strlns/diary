@@ -164,6 +164,10 @@ auf anderen Geräten nach dem erneuten Laden.
   Neue Notizlinks speichern die Ziel-ID als `[[…]]`. Die Vorschau zeigt den aktuellen Titel.
   Setze den Cursor in einen Link und öffne die Auswahl erneut, um den Titel zu
   aktualisieren oder das Ziel zu wechseln. Alte `[[Titel]]` bleiben lesbar.
+- Bestätigte Datumsvorschläge verlinken auf den passenden Tag im Tagebuch.
+  Das Ziel enthält immer das Jahr, auch wenn der sichtbare Text es auslässt.
+  Markiere ein Datum, um es beim Verlinken zu übernehmen. Ohne Bestätigung
+  bleibt der eingegebene Text unverändert.
 - Tippe `@heute`, `@morgen`, `@übermorgen` oder `@gestern` und bestätige mit
   Enter. Auch `@d+3` (in drei Tagen), `@d-2`, `@montag` (nächster Montag),
   `@24.12.` (laufendes Jahr) und `@24.12.2026` ergänzen das Datum samt
