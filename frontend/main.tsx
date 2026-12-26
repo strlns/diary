@@ -15,6 +15,7 @@ import { Artwork, ProfileButton, useProfile } from './Profile';
 import { HelpPage } from './EditorHelp';
 import './styles.css';
 import './workspace.css';
+import './appearance.css';
 
 function LockInfo() {
   const [visible, show] = useState(false);
@@ -169,7 +170,7 @@ function App() {
   return <main class={user ? 'auth' : 'auth login'}>
     <div class="welcome">
       {user && <div class="art">
-        <Artwork art={account.value.art} url={account.url}/>
+        <Artwork art={account.value.art} color={account.value.color} url={account.url}/>
         <Brand/>
         <ProfileButton account={account} edit/>
       </div>}

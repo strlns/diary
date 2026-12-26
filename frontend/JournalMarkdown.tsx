@@ -1,3 +1,5 @@
+import { ResizeHandle } from './ResizeHandle';
+import { iso } from './calendarDates';
 import { render } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { history } from '@codemirror/commands';
@@ -17,7 +19,7 @@ export function JournalMarkdown({book,day,openNote,openDay,tabMode}:{
   book:Book; day:string; openNote:(target:NoteTarget)=>void; openDay:(day:string)=>void; tabMode:'cursor'|'line';
 }) {
   const [revision,refresh]=useState(0);
-  const [mode,show]=useState<MarkdownMode>('source');
+  const [mode,show]=useState<MarkdownMode>(()=>day===iso()?'visual':'source');
   const raw=useRef<HTMLTextAreaElement>(null);
   const hidden=useRef<HTMLDivElement>(null);
   const source=useRef<EditorView>();
@@ -44,6 +46,7 @@ export function JournalMarkdown({book,day,openNote,openDay,tabMode}:{
       if (next==='source') requestAnimationFrame(()=>raw.current?.focus());
     }}/>
     <div hidden ref={hidden}/>
+    <div class="paper-content">
     {mode==='source' && <JournalSource raw={raw} body={body} save={value=>book.setEntry(day,value)} read={()=>book.entry(day)}/>}
     {mode==='read' && <NoteArticle book={book} body={body} open={openNote} openDay={openDay} empty="Kein Tagesrückblick."/>}
     {mode==='visual' && <div class="visual-note">
@@ -58,5 +61,7 @@ export function JournalMarkdown({book,day,openNote,openDay,tabMode}:{
           return ()=>render(null,host);
         }}/>
     </div>}
+    </div>
+    <ResizeHandle pane="paper"/>
   </section>;
 }

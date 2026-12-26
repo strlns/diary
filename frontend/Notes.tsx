@@ -1,3 +1,4 @@
+import { ResizeHandle } from './ResizeHandle';
 import { MarkdownTabs } from './MarkdownTabs';
 import { VisualEditor } from './VisualEditor';
 import { afterVisualBlock, standaloneImage, type VisualBlock } from './visualSource';
@@ -330,7 +331,8 @@ export function Notes({ book, focus, csrf, account, openDay, id, choose }: {
   const [renaming,renameFolder]=useState<string>();
   const [folded, fold] = useState(false);
   const [preview, setPreview] = useState(true);
-  const [visual, setVisual] = useState(false);
+  const [recent] = useState(()=>book.recentNote());
+  const [visual, setVisual] = useState(recent!==undefined && (id===undefined || id===recent));
   function show(read:boolean) { setVisual(false); setPreview(read); }
   const [edit, setEdit] = useState<NoteForm>();
   const moving = edit?.selection?.action === 'move' ? edit.selection : undefined;
@@ -338,7 +340,7 @@ export function Notes({ book, focus, csrf, account, openDay, id, choose }: {
   useLayoutEffect(() => { if (edit) titleField.current?.focus(); }, [edit]);
   const [folderChoice, setFolderChoice] = useState('');
   const [error, fail] = useState('');
-  const current = notes.find(n => n.id === id) ?? notes[0];
+  const current = notes.find(n => n.id === (id ?? recent)) ?? notes[0];
   const pins=book.pins();
   const matches = notes.filter(n => (folder === undefined || n.folder === folder || (folder && n.folder.startsWith(folder+'/'))) && (!query || lower(n.title+'\n'+n.body).includes(lower(query))))
     .sort((a,b)=>Number(pins.notes.has(b.id))-Number(pins.notes.has(a.id)) || titleOrder.compare(a.title,b.title) || a.id-b.id);
@@ -425,6 +427,7 @@ export function Notes({ book, focus, csrf, account, openDay, id, choose }: {
       </div>
       {!edit && error && <p role="alert">{error}</p>}
     </section>
+    <ResizeHandle pane="register"/>
     {edit && <form autoComplete="off" class="panel stack" key={edit.title} onInput={()=>fail('')}
       onKeyDown={e=>{ if (e.key === 'Escape') { setEdit(undefined); fail(''); } }} onSubmit={e => {
       e.preventDefault();

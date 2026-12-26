@@ -28,6 +28,64 @@ async function unlock(page: Page) {
   await button(page,'Entsperren').click();
   await synced(page);
 }
+test('visual defaults, desktop layout, full editor and saved appearance',async({page},info)=>{
+  await create(page,'layout');
+  const visual=page.getByRole('textbox',{name:'Visueller Text'});
+  await expect(visual).toBeVisible();
+  await expect(visual).not.toBeFocused();
+  await visual.click();
+  await page.keyboard.type('Winterspaziergang');
+  const pane=page.locator('.journal-rail');
+  const paper=page.locator('.paper-content');
+  const width=(await pane.boundingBox())!.width;
+  const height=(await paper.boundingBox())!.height;
+  await button(page,'Kalenderbreite ändern').press('ArrowRight');
+  await button(page,'Höhe des Tagesrückblicks ändern').press('ArrowDown');
+  await expect(pane).toHaveCSS('width',Math.round(width+16)+'px');
+  await expect(paper).toHaveCSS('height',Math.round(height+16)+'px');
+  await button(page,'Tagesrückblick vergrößern').click();
+  await expect(pane).toBeHidden();
+  await expect(page.locator('nav small')).toBeVisible();
+  await expect(visual).toHaveText('Winterspaziergang');
+  await page.screenshot({path:info.outputPath('large.png')});
+  await button(page,'Großansicht schließen').click();
+  await expect(pane).toBeVisible();
+  await expect(page.locator('nav small')).toHaveCount(0);
+  await button(page,'Profil und Farben').click();
+  await expect(page.locator('.scenes button')).toHaveCount(8);
+  await button(page,'Orbit').click();
+  await button(page,'Weitere Farbschemata').click();
+  await button(page,'Flieder').click();
+  await page.getByLabel('Hintergrundfarbe').fill('#665493');
+  await page.screenshot({path:info.outputPath('colors.png')});
+  await button(page,'Speichern').click();
+  await expect(page.locator('.avatar .color')).toHaveCSS('background-color','rgb(102, 84, 147)');
+  await button(page,'Notizen').click();
+  for(const name of ['Anfang','Ziel']){
+    await button(page,'Neue Notiz').click();
+    await page.getByLabel('Titel',{exact:true}).fill(name);
+    await button(page,'Speichern').click();
+    await page.getByLabel('Markdown',{exact:true}).fill('Inhalt '+name);
+  }
+  await synced(page);
+  await page.reload();
+  await expect(page.locator('.art .color')).toHaveCSS('background-color','rgb(102, 84, 147)');
+  await unlock(page);
+  await expect(page.locator('html')).toHaveAttribute('data-theme','lilac');
+  await expect(visual).toHaveText('Winterspaziergang');
+  await expect(paper).toHaveCSS('height',Math.round(height+16)+'px');
+  await expect(pane).toHaveCSS('width',Math.round(width+16)+'px');
+  await page.screenshot({path:info.outputPath('layout.png')});
+  await button(page,'Notizen').click();
+  await expect(visual).toHaveText('Inhalt Ziel');
+  await button(page,'Breite der Notizliste ändern').press('ArrowLeft');
+  await page.setViewportSize({width:375,height:812});
+  await expect(page.locator('.resize-handle:visible')).toHaveCount(0);
+  await button(page,'Tagebuch').click();
+  await expect(page.locator('.resize-handle:visible')).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
 test('calendar overview shares the selected day with both diary editors',async ({page},info)=>{
   await create(page,'calendarview');
   const input=page.getByLabel('Tagesrückblick',{exact:true});
@@ -126,7 +184,8 @@ test('password changes stay separate and survive login',async ({page})=>{
   const leaks:string[]=[];
   page.on('request',req=>{if(req.postDataBuffer()?.includes(pass) || req.url().includes(pass)) leaks.push(req.url());});
   await create(page,'accountchange');
-  await page.getByLabel('Tagesrückblick').fill('Historie');
+  await button(page,'MD bearbeiten').click();
+  await page.getByLabel('Tagesrückblick',{exact:true}).fill('Historie');
   await button(page,'Sicherung').click();
   async function change(kind:string,old:string,value:string) {
     await page.getByText(kind+'-Passwort ändern',{exact:true}).click();
@@ -153,7 +212,8 @@ test('password changes stay separate and survive login',async ({page})=>{
   await button(page,'Anmelden').click();
   await page.locator('#password').fill(next);
   await button(page,'Entsperren').click();
-  await expect(page.getByLabel('Tagesrückblick')).toHaveValue('Historie');
+  await button(page,'MD bearbeiten').click();
+  await expect(page.getByLabel('Tagesrückblick',{exact:true})).toHaveValue('Historie');
   expect(leaks).toEqual([]);
 });
 
@@ -161,7 +221,8 @@ test.describe('touch links',()=>{
   test.use({hasTouch:true,viewport:{width:390,height:844}});
   test('edit only the second identical calendar link',async ({page})=>{
     await create(page,'touchlinks');
-    const review=page.getByLabel('Tagesrückblick');
+    const review=page.getByLabel('Tagesrückblick',{exact:true});
+    await button(page,'MD bearbeiten').click();
     const link='[Termin](diary-day:2026-12-24)';
     await review.fill(link+' und '+link);
     await button(page,'Visuell').tap();
@@ -255,7 +316,8 @@ for (const user of ['desktop','mobile']) test(user,async ({page},info) => {
     await button(page,'Feld speichern').click();
   }
   await button(page,'Tagebuch').click();
-  await page.getByLabel('Tagesrückblick').fill('Privater Eintrag');
+  await button(page,'MD bearbeiten').click();
+  await page.getByLabel('Tagesrückblick',{exact:true}).fill('Privater Eintrag');
   await page.getByLabel('Detail').fill('Zeile 1\nZeile 2');
   const group = page.getByRole('group',{name:'Gezeichnet?'});
   const day = page.locator('.day[aria-pressed=true]');
@@ -264,7 +326,7 @@ for (const user of ['desktop','mobile']) test(user,async ({page},info) => {
     await expect(day.locator('small')).toHaveText(icon);
   }
   await button(page,'Nächster Monat').click();
-  await expect(page.getByLabel('Tagesrückblick')).toHaveValue('Privater Eintrag');
+  await expect(page.getByLabel('Tagesrückblick',{exact:true})).toHaveValue('Privater Eintrag');
   await button(page,'Nächster Tag').click();
   await expect(page.getByLabel('Detail')).toHaveValue('');
   await button(page,'Voriger Tag').click();
@@ -300,7 +362,8 @@ for (const user of ['desktop','mobile']) test(user,async ({page},info) => {
   await page.reload();
   await expect(page.locator('#password')).toBeFocused();
   await unlock(page);
-  await expect(page.getByLabel('Tagesrückblick')).toHaveValue('Privater Eintrag');
+  await button(page,'MD bearbeiten').click();
+  await expect(page.getByLabel('Tagesrückblick',{exact:true})).toHaveValue('Privater Eintrag');
   await page.keyboard.press('Control+k');
   await page.getByLabel('Notizen durchsuchen').fill('Inhalt');
   await page.locator('.list button').click();
@@ -314,7 +377,8 @@ for (const user of ['desktop','mobile']) test(user,async ({page},info) => {
 test('failed upload survives reload and can be recovered',async ({page}) => {
   await create(page,'offline');
   await page.route('**/api/vault', r => r.request().method()!=='GET' ? r.abort() : r.continue());
-  await page.getByLabel('Tagesrückblick').fill('offline body');
+  await button(page,'MD bearbeiten').click();
+  await page.getByLabel('Tagesrückblick',{exact:true}).fill('offline body');
   await expect(page.getByRole('status')).toHaveText('Lokal verschlüsselt');
   await expect(page.getByRole('alert')).toContainText('nicht erreichbar');
   await page.unroute('**/api/vault');
@@ -325,7 +389,8 @@ test('failed upload survives reload and can be recovered',async ({page}) => {
   await synced(page);
   await page.reload();
   await unlock(page);
-  await expect(page.getByLabel('Tagesrückblick')).toHaveValue('offline body');
+  await button(page,'MD bearbeiten').click();
+  await expect(page.getByLabel('Tagesrückblick',{exact:true})).toHaveValue('offline body');
 });
 
 test('delayed upload, missing acknowledgement and two tabs',async ({page,context}) => {
@@ -334,7 +399,8 @@ test('delayed upload, missing acknowledgement and two tabs',async ({page,context
   const second = await context.newPage();
   await second.goto('/');
   await unlock(second);
-  const review = page.getByLabel('Tagesrückblick');
+  await button(page,'MD bearbeiten').click();
+  const review = page.getByLabel('Tagesrückblick',{exact:true});
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   let count = 0;
@@ -358,7 +424,8 @@ test('delayed upload, missing acknowledgement and two tabs',async ({page,context
   release();
   await button(page,'Erneut versuchen').click();
   await synced(page);
-  await second.getByLabel('Tagesrückblick').fill('conflicting edit');
+  await button(second,'MD bearbeiten').click();
+  await second.getByLabel('Tagesrückblick',{exact:true}).fill('conflicting edit');
   await expect(second.getByRole('alert')).toContainText('anderen Gerät');
   const download = second.waitForEvent('download');
   await button(second,'Backup exportieren').click();
@@ -366,7 +433,8 @@ test('delayed upload, missing acknowledgement and two tabs',async ({page,context
   second.once('dialog', d => d.accept());
   await button(second,'Serverstand laden').click();
   await unlock(second);
-  await expect(second.getByLabel('Tagesrückblick')).toHaveValue('two');
+  await button(second,'MD bearbeiten').click();
+  await expect(second.getByLabel('Tagesrückblick',{exact:true})).toHaveValue('two');
 });
 
 test('logout in another tab requires fresh login and allows recovery',async ({ page, context }) => {
@@ -374,7 +442,8 @@ test('logout in another tab requires fresh login and allows recovery',async ({ p
   const second = await context.newPage();
   await second.goto('/');
   await page.route('**/api/vault', r => r.request().method()==='PATCH' ? r.abort() : r.continue());
-  await page.getByLabel('Tagesrückblick').fill('session recovery');
+  await button(page,'MD bearbeiten').click();
+  await page.getByLabel('Tagesrückblick',{exact:true}).fill('session recovery');
   await button(second,'Abmelden').click();
   await expect(button(second,'Anmelden')).toBeVisible();
   await expect(button(page,'Anmelden')).toBeVisible();
@@ -384,18 +453,21 @@ test('logout in another tab requires fresh login and allows recovery',async ({ p
   await page.locator('#password').fill(pass);
   await button(page,'Lokalen Stand öffnen').click();
   await synced(page);
-  await expect(page.getByLabel('Tagesrückblick')).toHaveValue('session recovery');
+  await button(page,'MD bearbeiten').click();
+  await expect(page.getByLabel('Tagesrückblick',{exact:true})).toHaveValue('session recovery');
 });
 
 test('restore only after password, SQLite checks and confirmation', async ({page}) => {
   await create(page,'restore');
-  const review = page.getByLabel('Tagesrückblick');
+  await button(page,'MD bearbeiten').click();
+  const review = page.getByLabel('Tagesrückblick',{exact:true});
   await review.fill('old content');
   await button(page,'Sicherung').click();
   const download = page.waitForEvent('download');
   await button(page,'Backup herunterladen').click();
   const path = await (await download).path();
   await button(page,'Tagebuch').click();
+  await button(page,'MD bearbeiten').click();
   await review.fill('new content');
   await synced(page);
   await button(page,'Sicherung').click();
@@ -413,6 +485,7 @@ test('restore only after password, SQLite checks and confirmation', async ({page
   page.once('dialog', d => d.dismiss());
   await submit(pass);
   await button(page,'Tagebuch').click();
+  await button(page,'MD bearbeiten').click();
   await expect(review).toHaveValue('new content');
   await button(page,'Sicherung').click();
   // Both older schemas must pass validation before migration.
@@ -423,6 +496,7 @@ test('restore only after password, SQLite checks and confirmation', async ({page
   const v2 = await seal(backup.secret, new Uint8Array(old.export()));
   page.once('dialog', d => d.accept());
   await submit(pass,Buffer.from(v2));
+  await button(page,'MD bearbeiten').click();
   await expect(review).toHaveValue('old content');
   await synced(page);
   await button(page,'Sicherung').click();
@@ -432,10 +506,12 @@ test('restore only after password, SQLite checks and confirmation', async ({page
   old.close();
   page.once('dialog', d => d.accept());
   await submit(pass,Buffer.from(migrated));
+  await button(page,'MD bearbeiten').click();
   await expect(review).toHaveValue('old content');
   await synced(page);
   await page.reload();
   await unlock(page);
+  await button(page,'MD bearbeiten').click();
   await expect(review).toHaveValue('old content');
   await button(page,'Notizen').click();
   await expect(page.locator('article')).toHaveText('Bestehende Notiz');
@@ -447,9 +523,9 @@ test('Markdown import, rename, export, delete, date shortcuts',async ({page}) =>
   await date.fill('2024-02-28');
   await button(page,'Nächster Tag').click();
   await expect(date).toHaveValue('2024-02-29');
-  await page.getByLabel('Tagesrückblick').press('ArrowRight');
+  await page.getByLabel('Tagesrückblick',{exact:true}).press('ArrowRight');
   await expect(date).toHaveValue('2024-02-29');
-  await page.getByLabel('Tagesrückblick').blur();
+  await page.getByLabel('Tagesrückblick',{exact:true}).blur();
   await page.keyboard.press('ArrowRight');
   await expect(date).toHaveValue('2024-03-01');
   for (let i=0; i<5; i++) await page.keyboard.press('ArrowLeft');
@@ -485,14 +561,15 @@ test('missing browser cache and failed upload block silent logout',async ({page}
   await page.addInitScript(() => { Object.defineProperty(window,'indexedDB',{value:undefined}); });
   await create(page,'private');
   await page.route('**/api/vault', r => r.request().method()!=='GET' ? r.abort() : r.continue());
-  await page.getByLabel('Tagesrückblick').fill('only in memory');
+  await button(page,'MD bearbeiten').click();
+  await page.getByLabel('Tagesrückblick',{exact:true}).fill('only in memory');
   await expect(page.getByRole('alert')).toContainText('Kein lokaler Speicher');
   await expect(page.getByRole('status')).toHaveText('Änderungen offen');
   page.once('dialog',d=>d.dismiss());
   const file = page.waitForEvent('download');
   await button(page,'Abmelden').click();
   expect((await file).suggestedFilename()).toMatch(/\.diary$/);
-  await expect(page.getByLabel('Tagesrückblick')).toHaveValue('only in memory');
+  await expect(page.getByLabel('Tagesrückblick',{exact:true})).toHaveValue('only in memory');
   await page.unroute('**/api/vault');
   await button(page,'Erneut versuchen').click();
   await synced(page);
@@ -501,9 +578,13 @@ test('missing browser cache and failed upload block silent logout',async ({page}
 test('idle timeout and explicit lock across tabs',async ({page,context}) => {
   await page.clock.install();
   await create(page,'idle');
+  await button(page,'Voriger Tag').click();
+  await button(page,'Notizen').click();
   await page.clock.fastForward(482000);
   await expect(button(page,'Entsperren')).toBeVisible();
   await unlock(page);
+  await expect(page.locator('.day[aria-current=date]')).toHaveAttribute('aria-pressed','true');
+  await expect(button(page,'Visuell')).toHaveAttribute('aria-pressed','true');
   const second = await context.newPage();
   await second.goto('/');
   await unlock(second);
@@ -546,7 +627,8 @@ test('resumed app detects a new release and reloads only after sync', async ({pa
     ? route.fulfill({status:200,headers:{'X-Diary-Release':'a'.repeat(64)}}) : route.continue());
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(reload).toBeVisible();
-  const review = page.getByLabel('Tagesrückblick');
+  await button(page,'MD bearbeiten').click();
+  const review = page.getByLabel('Tagesrückblick',{exact:true});
   await review.fill('Vor dem Update');
   await page.route('**/api/vault', r => r.abort());
   page.once('dialog',d=>d.accept());
@@ -557,6 +639,7 @@ test('resumed app detects a new release and reloads only after sync', async ({pa
   page.once('dialog',d=>d.accept());
   await reload.click();
   await unlock(page);
+  await button(page,'MD bearbeiten').click();
   await expect(review).toHaveValue('Vor dem Update');
   await button(page,'Sperren').click();
   await expect(button(page,'Entsperren')).toBeVisible();
@@ -569,7 +652,8 @@ test('resumed app detects a new release and reloads only after sync', async ({pa
 
 test('first login imports an encrypted backup without creating an empty vault', async ({page,context}) => {
   await create(page,'exporter');
-  await page.getByLabel('Tagesrückblick').fill('Aus meiner Sicherung');
+  await button(page,'MD bearbeiten').click();
+  await page.getByLabel('Tagesrückblick',{exact:true}).fill('Aus meiner Sicherung');
   await synced(page);
   await button(page,'Sicherung').click();
   const download = page.waitForEvent('download');
@@ -609,7 +693,8 @@ test('first login imports an encrypted backup without creating an empty vault', 
   page.once('dialog',d=>d.accept());
   await submit(page,pass);
   await synced(page);
-  await expect(page.getByLabel('Tagesrückblick')).toHaveValue('Aus meiner Sicherung');
+  await button(page,'MD bearbeiten').click();
+  await expect(page.getByLabel('Tagesrückblick',{exact:true})).toHaveValue('Aus meiner Sicherung');
   await stale.getByLabel('Backup-Datei').setInputFiles(file);
   stale.once('dialog',d=>d.accept());
   await submit(stale,pass);
@@ -618,7 +703,8 @@ test('first login imports an encrypted backup without creating an empty vault', 
   expect(writes).toEqual(['0']);
   await page.reload();
   await unlock(page);
-  await expect(page.getByLabel('Tagesrückblick')).toHaveValue('Aus meiner Sicherung');
+  await button(page,'MD bearbeiten').click();
+  await expect(page.getByLabel('Tagesrückblick',{exact:true})).toHaveValue('Aus meiner Sicherung');
   await expect(button(page,'Backup importieren')).toHaveCount(0);
 });
 
@@ -764,7 +850,8 @@ test('upload waits for a pause, has a deadline and flushes on lock', async ({pag
   page.on('request', r => {
     if (['PUT','PATCH'].includes(r.method())) uploads.push(r.headers()['if-match']);
   });
-  const review = page.getByLabel('Tagesrückblick');
+  await button(page,'MD bearbeiten').click();
+  const review = page.getByLabel('Tagesrückblick',{exact:true});
   await review.fill('one');
   await page.clock.runFor(1500);
   await expect(page.getByRole('status')).toHaveText('Lokal verschlüsselt');
@@ -802,6 +889,7 @@ test('upload waits for a pause, has a deadline and flushes on lock', async ({pag
   await review.fill('last edit');
   await button(page,'Sperren').click();
   await unlock(page);
+  await button(page,'MD bearbeiten').click();
   await expect(review).toHaveValue('last edit');
   await page.clock.runFor(11000);
   expect(uploads).toEqual(['1','2','3','4']);
@@ -812,7 +900,8 @@ test('full vault rejects growth and exports a restorable encrypted backup',async
   const {unseal,seal} = await import('../frontend/crypto');
   const {writeFile} = await import('node:fs/promises');
   await create(page,'fullvault');
-  const review = page.getByLabel('Tagesrückblick');
+  await button(page,'MD bearbeiten').click();
+  const review = page.getByLabel('Tagesrückblick',{exact:true});
   await review.fill('Letzter gültiger Stand');
   await button(page,'Sicherung').click();
   const download = page.waitForEvent('download');
@@ -834,6 +923,7 @@ test('full vault rejects growth and exports a restorable encrypted backup',async
     await page.locator('#password').fill(pass);
     page.once('dialog', d=>d.accept());
     await button(page,'Backup prüfen').click();
+    await button(page,'MD bearbeiten').click();
     await expect(review).toHaveValue('Letzter gültiger Stand',{timeout:15000});
   }
   await synced(page);
@@ -864,6 +954,7 @@ test('full vault rejects growth and exports a restorable encrypted backup',async
   await synced(page);
   await page.reload();
   await unlock(page);
+  await button(page,'MD bearbeiten').click();
   await expect(review).toHaveValue('Letzter gültiger Stand');
 });
 
@@ -892,7 +983,8 @@ test('note links retain their target, refresh their label and respect deletion',
   await button(page,'MD bearbeiten').click();
   await editor.fill('[[Ziel]]\n\n`[[Ziel]]`');
   await button(page,'Tagebuch').click();
-  await page.getByLabel('Tagesrückblick').fill('[[Ziel]]');
+  await button(page,'MD bearbeiten').click();
+  await page.getByLabel('Tagesrückblick',{exact:true}).fill('[[Ziel]]');
   await button(page,'Notizen').click();
   await page.locator('.note-list button').filter({hasText:'Ziel'}).click();
   await button(page,'Metadaten bearbeiten').click();
@@ -1332,6 +1424,7 @@ test('profile artwork, automatic palette, contrast and account isolation',async 
   await file.setInputFiles({name:'green.png',mimeType:'image/png',buffer:Buffer.from(green,'base64')});
   await expect(dialog).toHaveAttribute('data-theme','mint');
   await expect(dialog.locator('img')).toBeVisible();
+  await expect(button(page,'Speichern')).toBeInViewport({ratio:1});
   await page.screenshot({path:info.outputPath('phone.png')});
   expect(await dialog.evaluate(el=>el.scrollWidth <= el.clientWidth)).toBe(true);
   await button(page,'Speichern').click();
@@ -1345,7 +1438,9 @@ test('profile artwork, automatic palette, contrast and account isolation',async 
   await button(page,'Profil und Farben').click();
   await dialog.press('ArrowLeft');
   await expect(selected).toHaveAttribute('aria-label',day!);
-  for (const [name,theme] of Object.entries({Indigo:'indigo',Beere:'berry',Bernstein:'amber',Minze:'mint',Ozean:'ocean'})) {
+  await button(page,'Weitere Farbschemata').click();
+  for (const [name,theme] of Object.entries({Indigo:'indigo',Beere:'berry',Bernstein:'amber',Minze:'mint',
+    Flieder:'lilac',Koralle:'coral',Limette:'lime',Sand:'sand',Eis:'ice',Ozean:'ocean'})) {
     await button(page,name).click();
     await expect(dialog).toHaveAttribute('data-theme',theme);
     const ratios = await dialog.evaluate(el=>{
@@ -1372,6 +1467,7 @@ test('profile artwork, automatic palette, contrast and account isolation',async 
   expect((await page.request.get('/api/profile')).status()).toBe(403);
   const put=(data:object)=>page.request.put('/api/profile',{headers:{'X-CSRF-Token':csrf},data});
   expect((await put({art:'lake',scheme:'auto',revision:0})).status()).toBe(409);
+  expect((await put({art:'color',scheme:'auto',color:'url(unsafe)',revision:2})).status()).toBe(400);
   expect((await put({art:'photo',photo:'abc',scheme:'auto',revision:2})).status()).toBe(400);
   await edit.click();
   await button(page,'Abendrot').click();
@@ -1542,7 +1638,8 @@ test('image retention respects Undo and an older offline draft survives pruning 
     await unlock(old);
     expect(requests).toBe(0);
     await old.route('**/api/vault',r=>['PUT','PATCH'].includes(r.request().method())?r.abort():r.continue());
-    await old.getByLabel('Tagesrückblick').fill('Offline-Änderung');
+    await button(old,'MD bearbeiten').click();
+    await old.getByLabel('Tagesrückblick',{exact:true}).fill('Offline-Änderung');
     await expect(old.getByRole('status')).toHaveText('Lokal verschlüsselt');
     await editor.press('ControlOrMeta+a');
     await editor.press('Backspace');
@@ -1601,14 +1698,16 @@ test('session expiry in profile returns to login and open vault preserves a draf
   await login(page,'expiry');
   await unlock(page);
   await context.clearCookies();
-  await page.getByLabel('Tagesrückblick').fill('Entwurf nach Ablauf');
+  await button(page,'MD bearbeiten').click();
+  await page.getByLabel('Tagesrückblick',{exact:true}).fill('Entwurf nach Ablauf');
   await expect(button(page,'Anmelden')).toBeVisible();
   await login(page,'expiry');
   await page.locator('.drafts .row button').first().click();
   await page.locator('#password').fill(pass);
   await button(page,'Lokalen Stand öffnen').click();
   await synced(page);
-  await expect(page.getByLabel('Tagesrückblick')).toHaveValue('Entwurf nach Ablauf');
+  await button(page,'MD bearbeiten').click();
+  await expect(page.getByLabel('Tagesrückblick',{exact:true})).toHaveValue('Entwurf nach Ablauf');
 });
 
 test('desktop file drag over blank editor space and reading view',async ({page})=>{
@@ -1639,6 +1738,7 @@ test('desktop file drag over blank editor space and reading view',async ({page})
   await page.reload();
   await unlock(page);
   await button(page,'Notizen').click();
+  await button(page,'Lesen').click();
   await expect(page.locator('article img')).toHaveJSProperty('naturalWidth',192);
   // Simulate a tall image acquiring its intrinsic size after the first layout.
   const sheet=page.locator('.note-sheet');
@@ -1722,7 +1822,7 @@ test('visual table edits preserve Markdown, follow dates, undo and survive reloa
   await button(page,'Lesen').click();
   const open=button(page,'Tabelle bearbeiten');
   await expect(open).toBeVisible();
-  expect(loads).toBe(0);
+  expect(loads).toBe(1);
   await open.click();
   const pane=page.locator('.visual-table');
   const cell=(i:number,j:number)=>pane.locator('tr').nth(i).locator('td,th').nth(j);
@@ -1836,10 +1936,11 @@ test('visual table protects rich cells, rejects unsafe input and handles a missi
   await expect(page.locator('article table').nth(1)).toContainText('Obst');
   await expect(page.locator('article button[data-day]')).toHaveCount(2);
   await synced(page);
+  await page.route(milkdownModule,r=>r.abort());
   await page.reload();
   await unlock(page);
   await button(page,'Notizen').click();
-  await page.route(milkdownModule,r=>r.abort());
+  await button(page,'Lesen').click();
   await buttons.first().click();
   await expect(page.locator('article')).toContainText('Tabelleneditor nicht verfügbar');
   await page.getByText('Tabelleneditor nicht verfügbar',{exact:false}).first().click();
@@ -2189,7 +2290,8 @@ test('visual diary tools reuse link, date, image and note workflows',async ({pag
 test('calendar Markdown modes save the same daily entry',async ({page})=>{
   await create(page,'visualjournal');
   const body='# Rückblick\n\nHeute war **gut**.\n\n| Zeit | Plan |\n| --- | --- |\n| 9 Uhr | Lesen |\n\nBis morgen';
-  const review=page.getByLabel('Tagesrückblick');
+  await button(page,'MD bearbeiten').click();
+  const review=page.getByLabel('Tagesrückblick',{exact:true});
   await review.fill(body);
   await button(page,'Lesen').click();
   await expect(page.getByRole('heading',{name:'Rückblick'})).toBeVisible();
@@ -2206,11 +2308,13 @@ test('calendar Markdown modes save the same daily entry',async ({page})=>{
   await synced(page);
   await page.reload();
   await unlock(page);
+  await button(page,'MD bearbeiten').click();
   await expect(review).toHaveValue(body+' und gute Nacht.');
 });
 
 test('date suggestions in both journal modes, preserving literal shortcuts',async({page})=>{
   await create(page,'journalhints');
+  await button(page,'MD bearbeiten').click();
   const raw=page.getByLabel('Tagesrückblick',{exact:true});
   await button(page,'Visuell').click();
   const visual=page.getByRole('textbox',{name:'Visueller Text'});
@@ -2255,4 +2359,71 @@ test('date suggestions in both journal modes, preserving literal shortcuts',asyn
   await expect(page.getByLabel('Kalendertag',{exact:true})).toHaveValue('2024-02-29');
   await button(page,'Link speichern').click();
   await expect(visual.locator('[data-day]')).toHaveText('29.02.2024');
+});
+
+test('empty visual editor accepts clicks below the first line',async({page})=>{
+  await create(page,'emptyvisual');
+  const visual=page.getByRole('textbox',{name:'Visueller Text'});
+  const area=page.locator('article.visual-document');
+  async function clickBlankSpace() {
+    await expect(visual).toBeVisible();
+    await visual.blur();
+    await expect(visual).not.toBeFocused();
+    const box=(await area.boundingBox())!;
+    await area.click({position:{x:Math.floor(box.width/2),y:Math.floor(box.height*0.8)}});
+    await expect(visual).toBeFocused();
+  }
+  await clickBlankSpace();
+  await button(page,'Notizen').click();
+  await button(page,'Neue Notiz').click();
+  await page.getByLabel('Titel',{exact:true}).fill('Leere Notiz');
+  await button(page,'Speichern').click();
+  await button(page,'Visuell').click();
+  await clickBlankSpace();
+  await page.setViewportSize({width:390,height:844});
+  await clickBlankSpace();
+  await page.keyboard.type('Hallo');
+  await expect(visual).toHaveText('Hallo');
+});
+
+test.describe('mobile visual editor',()=>{
+  test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
+  test('touch editing, composition, nested tasks and image undo across modes',async({page})=>{
+    await create(page,'touchvisual');
+    await button(page,'Notizen').tap();
+    await button(page,'Neue Notiz').tap();
+    await page.getByLabel('Titel',{exact:true}).fill('Einkauf');
+    await button(page,'Speichern').tap();
+    const markdown=page.getByRole('textbox',{name:'Markdown',exact:true});
+    await markdown.fill('- [ ] Einkauf\n  - [ ] Brot\n\nFoto');
+    await button(page,'Visuell').tap();
+    const editor=page.getByRole('textbox',{name:'Visueller Text'});
+    const nested=editor.locator('ul ul');
+    await nested.getByRole('checkbox').tap();
+    await expect(nested.getByRole('checkbox')).toBeChecked();
+    const item=nested.locator('p');
+    await item.tap();
+    await item.evaluate(p=>getSelection()!.selectAllChildren(p));
+    const input=await page.context().newCDPSession(page);
+    await input.send('Input.imeSetComposition',{text:'Apfel',selectionStart:5,selectionEnd:5});
+    await input.send('Input.insertText',{text:'Äpfel'});
+    await expect(item).toHaveText('Äpfel');
+    await editor.getByText('Foto',{exact:true}).tap();
+    const picker=page.waitForEvent('filechooser');
+    await button(page,'Bild einfügen').tap();
+    await (await picker).setFiles('templates/icon-192.png');
+    const image=editor.locator('img');
+    await image.scrollIntoViewIfNeeded();
+    await expect(image).toHaveJSProperty('naturalWidth',192);
+    await button(page,'MD bearbeiten').tap();
+    await expect(markdown).toContainText('diary-image:');
+    await button(page,'Visuell').tap();
+    await button(page,'Rückgängig').tap();
+    await expect(image).toHaveCount(0);
+    await expect(item).toHaveText('Äpfel');
+    await expect(nested.getByRole('checkbox')).toBeChecked();
+    await button(page,'Wiederholen').tap();
+    await expect(image).toHaveCount(1);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  });
 });

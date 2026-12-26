@@ -49,7 +49,9 @@ const migrations = [
   "ALTER TABLE notes ADD COLUMN link_id TEXT NOT NULL DEFAULT '';",
   "CREATE TABLE images(id TEXT PRIMARY KEY, size INTEGER NOT NULL, digest TEXT NOT NULL, secret TEXT NOT NULL) STRICT;",
   `CREATE TABLE pinned_notes(note INTEGER PRIMARY KEY REFERENCES notes(id) ON DELETE CASCADE) STRICT;
-   CREATE TABLE pinned_folders(folder TEXT PRIMARY KEY) STRICT;`
+   CREATE TABLE pinned_folders(folder TEXT PRIMARY KEY) STRICT;`,
+  `CREATE TABLE recent_note(slot INTEGER PRIMARY KEY CHECK(slot=1),
+     note INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE) STRICT;`
 ];
 function migrate(db: Database, version: number, target = 4) {
   for (let i = version; i < target; i++) {
@@ -252,15 +254,34 @@ export class Book {
     return ok;
   }
   notes() { return this.read<Note>('SELECT * FROM notes ORDER BY title COLLATE NOCASE'); }
+  recentNote() {
+    if (Number(scalar(this.db,'PRAGMA user_version'))<7) return;
+    return this.read<{note:number}>('SELECT note FROM recent_note WHERE slot=1')[0]?.note;
+  }
+  private rememberNote(id:number) {
+    if (this.recentNote()===id) return;
+    for (let i=Number(scalar(this.db,'PRAGMA user_version'));i<7;i++) {
+      this.db.run(migrations[i]+' PRAGMA user_version='+(i+1));
+    }
+    this.db.run('INSERT OR REPLACE INTO recent_note VALUES (1,?)',[id]);
+  }
   saveBody(id:number,body:string) {
-    return this.write('UPDATE notes SET body=? WHERE id=?',[body,id]);
+    return this.transaction(()=>{
+      this.db.run('UPDATE notes SET body=? WHERE id=?',[body,id]);
+      this.rememberNote(id);
+    });
   }
   saveNote(title: string, folder: string, body: string, id?: number) {
-    const ok = id
-      ? this.write('UPDATE notes SET title=?,folder=?,body=? WHERE id=?', [title, folder, body, id])
-      : this.write('INSERT INTO notes(title,folder,body,link_id) VALUES (?,?,?,?)', [title, folder, body, crypto.randomUUID()]);
-    if (!ok) return;
-    return id ?? Number(scalar(this.db, 'SELECT last_insert_rowid()'));
+    let row=id;
+    const ok=this.transaction(()=>{
+      if (id) this.db.run('UPDATE notes SET title=?,folder=?,body=? WHERE id=?',[title,folder,body,id]);
+      else {
+        this.db.run('INSERT INTO notes(title,folder,body,link_id) VALUES (?,?,?,?)',[title,folder,body,crypto.randomUUID()]);
+        row=Number(scalar(this.db,'SELECT last_insert_rowid()'));
+      }
+      this.rememberNote(row!);
+    });
+    if (ok) return row;
   }
   ensureLinkId(note: Note) {
     const current = this.read<{link_id: string}>('SELECT link_id FROM notes WHERE id=?', [note.id])[0];
@@ -290,6 +311,7 @@ export class Book {
       this.db.run('UPDATE notes SET body=? WHERE id=?',[remaining,source.id]);
       this.db.run('INSERT INTO notes(title,folder,body,link_id) VALUES (?,?,?,?)',[title,folder,selected,id]);
       row = Number(scalar(this.db,'SELECT last_insert_rowid()'));
+      this.rememberNote(row);
     });
     if (ok) return row;
   }
@@ -338,6 +360,7 @@ export class Book {
         const body = upgradeLegacyLinks(note.body,target.title,id,ambiguous);
         if (note.id === target.id && rename) {
           this.db.run('UPDATE notes SET title=?,folder=?,body=?,link_id=? WHERE id=?',[rename.title,rename.folder,body,id,note.id]);
+          this.rememberNote(note.id);
         } else if (body !== note.body) {
           this.db.run('UPDATE notes SET body=? WHERE id=?',[body,note.id]);
         }

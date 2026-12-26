@@ -1,12 +1,23 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Check, ImagePlus, Palette, Pencil } from 'lucide-preact';
+import { Check, ImagePlus, Ellipsis, Pencil } from 'lucide-preact';
 import { profile, saveProfile, type Profile, type Scheme } from './api';
 import { message } from './common';
 import { resize } from './images';
 import { Landscape } from './Landscape';
 
 const colors = { indigo:'Indigo', mint:'Minze', berry:'Beere', amber:'Bernstein', ocean:'Ozean' };
-const scenes = { lake:'Mondsee', dawn:'Abendrot', aurora:'Nordlicht' };
+const moreColors = {lilac:'Flieder',coral:'Koralle',lime:'Limette',sand:'Sand',ice:'Eis'};
+const scenes = { lake:'Mondsee', dawn:'Abendrot', aurora:'Nordlicht', coast:'Küste', desert:'Dünen', forest:'Wald', peaks:'Gipfel', orbit:'Orbit' };
+const themes:Record<keyof typeof scenes,Scheme> = {lake:'indigo',dawn:'amber',aurora:'mint',coast:'ocean',desert:'coral',forest:'lime',peaks:'ice',orbit:'lilac'};
+function tone(r:number,g:number,b:number) {
+  const max=Math.max(r,g,b), chroma=max-Math.min(r,g,b);
+  if (!chroma) return 'indigo';
+  const hue = ((max===r ? (g-b)/chroma : max===g ? 2+(b-r)/chroma : 4+(r-g)/chroma)*60+360)%360;
+  return hue<14 || hue>=285 ? 'berry' : hue<80 ? 'amber' : hue<175 ? 'mint' : hue<225 ? 'ocean' : 'indigo';
+}
+function colorTheme(color='#464984') {
+  return tone(parseInt(color.slice(1,3),16),parseInt(color.slice(3,5),16),parseInt(color.slice(5,7),16));
+}
 const initial: Profile = { revision:0, tabMode:'cursor', art:'lake', photo:null, scheme:'auto' };
 
 function dominant(bitmap: ImageBitmap): Scheme {
@@ -21,11 +32,9 @@ function dominant(bitmap: ImageBitmap): Scheme {
     const r=pixels[i], g=pixels[i+1], b=pixels[i+2];
     const max=Math.max(r,g,b), chroma=max-Math.min(r,g,b);
     if (chroma < 20) continue;
-    const hue = ((max===r ? (g-b)/chroma : max===g ? 2+(b-r)/chroma : 4+(r-g)/chroma)*60+360)%360;
-    const key = hue<14 || hue>=285 ? 'berry' : hue<80 ? 'amber' : hue<175 ? 'mint' : hue<225 ? 'ocean' : 'indigo';
-    weights[key] += chroma;
+    weights[tone(r,g,b)] += chroma;
   }
-  return (Object.keys(weights) as Scheme[]).reduce((a,b)=>weights[b]>weights[a]?b:a);
+  return (Object.keys(weights) as (keyof typeof weights)[]).reduce((a,b)=>weights[b]>weights[a]?b:a);
 }
 
 function useAppearance(value: Profile) {
@@ -44,7 +53,7 @@ function useAppearance(value: Profile) {
     }).catch(()=>{ if (active) setSample('indigo'); });
     return ()=>{ active=false; URL.revokeObjectURL(src); };
   },[blob]);
-  const auto: Scheme = value.art==='photo' ? sample : value.art==='dawn' ? 'amber' : value.art==='aurora' ? 'mint' : 'indigo';
+  const auto: Scheme = value.art==='photo' ? sample : value.art==='color' ? colorTheme(value.color) : themes[value.art];
   return {url, auto, theme:value.scheme==='auto' ? auto : value.scheme};
 }
 
@@ -72,8 +81,8 @@ export function useProfile(csrf?: string) {
 }
 export type AccountProfile = ReturnType<typeof useProfile>;
 
-export function Artwork({art,url}:{art:Profile['art'];url?:string}) {
-  return <div class={'scene '+art}>
+export function Artwork({art,url,color}:{art:Profile['art'];url?:string;color?:string}) {
+  return <div class={'scene '+art} style={art==='color'?{backgroundColor:color ?? '#464984'}:undefined}>
     {art==='lake' && <Landscape/>}
     {art==='photo' && url && <img src={url} alt="Eigenes Willkommensbild"/>}
   </div>;
@@ -83,9 +92,9 @@ export function ProfileButton({account,edit=false}:{account:AccountProfile;edit?
   const [open,show] = useState(false);
   const title = account.failed ? 'Profil erneut laden' : edit ? 'Willkommensbild ändern' : 'Profil und Farben';
   return <>
-    <button type="button" class={edit?'icon edit-art':'icon'} disabled={!account.ready && !account.failed}
+    <button type="button" class={edit?'icon edit-art':'icon avatar'} disabled={!account.ready && !account.failed}
       aria-label={title} title={title} aria-haspopup="dialog" onClick={()=>account.failed ? account.reload() : show(true)}>
-      {edit ? <Pencil/> : <Palette/>}
+      {edit ? <Pencil/> : <span aria-hidden="true"><Artwork art={account.value.art} color={account.value.color} url={account.url}/></span>}
     </button>
     {open && <Preferences account={account} close={()=>show(false)}/>}
   </>;
@@ -94,6 +103,15 @@ export function ProfileButton({account,edit=false}:{account:AccountProfile;edit?
 function Preferences({account,close}:{account:AccountProfile;close:()=>void}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [draft,set] = useState(account.value);
+  const [more,expand]=useState(account.value.scheme in moreColors);
+  function palette(options:Record<string,string>) {
+    return <div class="swatches">
+      {(Object.keys(options) as Scheme[]).map(scheme=>
+        <button key={scheme} aria-pressed={draft.scheme===scheme} onClick={()=>set({...draft,scheme})}>
+          <span data-theme={scheme}>{draft.scheme===scheme && <Check/>}</span>{options[scheme]}
+        </button>)}
+    </div>;
+  }
   const [busy,block] = useState(false);
   const [error,fail] = useState('');
   const {url,auto,theme} = useAppearance(draft);
@@ -115,9 +133,17 @@ function Preferences({account,close}:{account:AccountProfile;close:()=>void}) {
       <legend>Willkommensbild</legend>
       <div class="scenes">
         {(Object.keys(scenes) as (keyof typeof scenes)[]).map(art=>
-          <button aria-pressed={draft.art===art} onClick={()=>set({...draft,art})}>
+          <button key={art} aria-pressed={draft.art===art} onClick={()=>set({...draft,art})}>
             <Artwork art={art}/>{scenes[art]}{draft.art===art && <Check/>}
           </button>)}
+      </div>
+      <div class="row custom-color">
+        <button aria-pressed={draft.art==='color'} onClick={()=>set({...draft,art:'color'})}>
+          {draft.art==='color' && <Check/>}Eigene Farbe
+        </button>
+        <input aria-label="Hintergrundfarbe" type="color" value={draft.color ?? '#464984'}
+          onInput={e=>set({...draft,art:'color',color:e.currentTarget.value})}/>
+        {draft.art==='color' && <Artwork art="color" color={draft.color}/>}
       </div>
       <div class="row">
         {draft.photo && <button class="photo-choice" aria-label="Eigenes Bild" aria-pressed={draft.art==='photo'}
@@ -134,15 +160,14 @@ function Preferences({account,close}:{account:AccountProfile;close:()=>void}) {
     </fieldset>
     <fieldset disabled={busy}>
       <legend>Farbschema</legend>
-      <button class="auto-color" aria-pressed={draft.scheme==='auto'} onClick={()=>set({...draft,scheme:'auto'})}>
-        {draft.scheme==='auto' && <Check/>}Aus Bild wählen · {colors[auto]}
-      </button>
-      <div class="swatches">
-        {(Object.keys(colors) as Scheme[]).map(scheme=>
-          <button aria-pressed={draft.scheme===scheme} onClick={()=>set({...draft,scheme})}>
-            <span data-theme={scheme}>{draft.scheme===scheme && <Check/>}</span>{colors[scheme]}
-          </button>)}
+      <div class="row">
+        <button class="auto-color grow" aria-pressed={draft.scheme==='auto'} onClick={()=>set({...draft,scheme:'auto'})}>
+          {draft.scheme==='auto' && <Check/>}{draft.art==='color'?'Automatisch':'Aus Bild wählen'} · {{...colors,...moreColors}[auto]}
+        </button>
+        <button class="icon" aria-label="Weitere Farbschemata" title="Weitere Farbschemata" aria-expanded={more} onClick={()=>expand(!more)}><Ellipsis/></button>
       </div>
+      {palette(colors)}
+      {more && palette(moreColors)}
     </fieldset>
     {error && <p role="alert">{error}</p>}
     <div class="row">

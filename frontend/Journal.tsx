@@ -1,5 +1,6 @@
+import { ResizeHandle } from './ResizeHandle';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { ChevronLeft, ChevronRight, AlignLeft, ListChecks, SlidersHorizontal } from 'lucide-preact';
+import { Expand, Shrink, ChevronLeft, ChevronRight, AlignLeft, ListChecks, SlidersHorizontal } from 'lucide-preact';
 import { type Book } from './database';
 import { JournalMarkdown } from './JournalMarkdown';
 import type { NoteTarget } from './noteLinks';
@@ -8,8 +9,8 @@ import { Calendar } from './Calendar';
 import { iso, offset, date, format } from './calendarDates';
 export { iso } from './calendarDates';
 
-type Props = { overview:boolean; showCalendar:()=>void; writeDay:()=>void; book: Book; day: string; select: (day: string) => void; notes: () => void; fields: () => void; openNote:(target:NoteTarget)=>void; tabMode:'cursor'|'line' };
-export function Journal({ overview, showCalendar,writeDay,book, day, select, notes, fields, openNote, tabMode }: Props) {
+type Props = { large:boolean; enlarge:(active:boolean)=>void; overview:boolean; showCalendar:()=>void; writeDay:()=>void; book: Book; day: string; select: (day: string) => void; notes: () => void; fields: () => void; openNote:(target:NoteTarget)=>void; tabMode:'cursor'|'line' };
+export function Journal({ large,enlarge,overview, showCalendar,writeDay,book, day, select, notes, fields, openNote, tabMode }: Props) {
   const [month, setMonth] = useState(day.slice(0,7));
   const heading = useRef<HTMLHeadingElement>(null);
   const focusDay = useRef(false);
@@ -55,13 +56,19 @@ export function Journal({ overview, showCalendar,writeDay,book, day, select, not
   const calendar=<Calendar book={book} month={month} day={day} jump={jump} shift={shift}
     overview={overview} expand={showCalendar} write={()=>{focusDay.current=true; jump(day); writeDay();}}/>;
   if (overview) return calendar;
-  return <div class="journal">
+  const toggleLabel=large?'Großansicht schließen':'Tagesrückblick vergrößern';
+  return <div class={large?'journal large':'journal'}>
     {calendar}
+    <ResizeHandle pane="calendar"/>
     <section class="entry" key={day}>
       <header class="row heading"><div class="grow">
         <h1 ref={heading} tabIndex={-1}>{format(day,{weekday:'short',day:'numeric',month:'long',year:'numeric'})}</h1>
         <small>{day===today?'Heute · ':''}<label htmlFor="journal-markdown">Tagesrückblick</label></small>
       </div>
+        <button class="icon enlarge" aria-label={toggleLabel} title={toggleLabel} aria-pressed={large}
+          onClick={()=>{enlarge(!large);heading.current?.scrollIntoView({block:'start'});}}>
+          {large?<Shrink/>:<Expand/>}
+        </button>
         <button class="icon" aria-label="Voriger Tag" onClick={() => jump(offset(day,-1))}><ChevronLeft/></button>
         <button class="icon" aria-label="Nächster Tag" onClick={() => jump(offset(day,1))}><ChevronRight/></button>
       </header>

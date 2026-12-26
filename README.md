@@ -87,20 +87,28 @@ beide Passwörter aufbewahren und den lokalen Stand exportieren.
 ## Profil und Farben
 
 Nach dem Login über den Stift am Willkommensbild oder in der App über die
-Palette beim Benutzernamen öffnen. Auf Touchscreens ist der Stift immer
-sichtbar. Drei Motive stehen bereit. Bei „Aus Bild wählen“ bestimmt der
-Browser eine passende der fünf Farbpaletten. Eine manuelle Auswahl bleibt
+Avatar beim Benutzernamen öffnen. Auf Touchscreens ist der Stift immer
+sichtbar. Zur Wahl stehen acht Motive, ein eigenes Bild oder eine eigene
+Hintergrundfarbe mit leichtem Verlauf. Der Browser schlägt ein passendes
+Farbschema vor. Über „…“ erscheinen fünf weitere Paletten. Eine manuelle Auswahl bleibt
 bei einem Bildwechsel erhalten. Erst „Speichern“ übernimmt die Änderungen.
 
 **Das Willkommensbild ist außerhalb des Tresors sichtbar.** Wähle dafür
 ein unempfindliches Bild. Der Browser verkleinert ein JPEG oder PNG (bis
 16 MiB, 32 Megapixel) auf höchstens 1200 Pixel Kantenlänge und kodiert es
 als JPEG neu. Der Server speichert diese Kopie unverschlüsselt im Konto.
-Ein Standardmotiv auswählen und speichern entfernt das eigene Bild aus
+Ein Standardmotiv oder eine Farbe auswählen und speichern entfernt das eigene Bild aus
 dem aktiven Profil. Das .diary-Backup enthält ausschließlich den Tresor
 und dessen Anhänge. Das Serverbackup umfasst auch die Profile.
 
 ## Bedienung
+
+Nach dem Entsperren öffnet sich der heutige Tagesrückblick im visuellen
+Editor. Das Symbol neben den Tagespfeilen vergrößert die Schreibfläche.
+Auf dem Desktop lässt sich die Breite des Kalenders und der Notizliste
+sowie die Höhe des Tagesrückblicks am Griff ändern. Ziehen oder Pfeiltasten
+ändern die Größe, Doppelklick oder Enter setzen sie zurück. Der Browser
+speichert nur die Maße lokal für alle Konten auf diesem Gerät.
 
 - Im „Tagebuch“ blätterst du mit den Pfeilen am Tagesformular von Tag zu Tag.
   Im kleinen Monatskalender bleibt beim Blättern der ausgewählte Tag erhalten.
@@ -141,7 +149,11 @@ Dateien anschließend nicht mehr öffnen.
 ### Schreiben in Notizen
 
 Das Fragezeichen rechts an der Werkzeugleiste öffnet die Schreibhilfe.
-Gespeicherte Notizen öffnen sich in „Lesen“, neue direkt in „MD bearbeiten“.
+Beim ersten Öffnen der Notizen nach dem Entsperren startet die zuletzt
+bearbeitete Notiz in „Visuell“. Die Auswahl einer anderen Notiz öffnet
+„Lesen“, neue Notizen starten in „MD bearbeiten“. Die App merkt sich die
+Notiz-ID ab der nächsten Bearbeitung im verschlüsselten Tresor (Schema 7).
+Vorherige App-Versionen können diesen Stand nicht mehr öffnen.
 „Visuell“ (Beta) zeigt Notizen in einer durchgehenden Schreibfläche.
 Der Tagesrückblick im Tagebuch bietet ebenfalls „Lesen“, „MD bearbeiten“
 und „Visuell“. Die App speichert weiterhin Markdown im vorhandenen Eintrag.
@@ -248,7 +260,8 @@ der zugehörigen Zeile oder Spalte entfernt auch diese Zellen. Für Bilder,
 Markdown-Formatierung, mehrzeilige Eingaben und komplexere Tabellen nutze
 „MD bearbeiten“. Beim Einfügen in Zellen übernimmt die App nur Klartext.
 
-Das Tabellenmodul wird erst beim Öffnen geladen. Fehlt es etwa offline,
+Der visuelle Editor und die Tabellen teilen sich ein Modul, das beim ersten
+visuellen Bearbeiten geladen wird. Fehlt es etwa offline,
 bleibt der Quelltext nutzbar. Es gibt keine Änderung am Backupformat.
 
 ### Bilder in Notizen
@@ -383,7 +396,10 @@ alle Einträge, Felder und Notizen.
 - `frontend/database.ts` migriert in Transaktionen über `PRAGMA user_version`.
   Version 1 legt entries, fields, answers und notes an. Version 2 ergänzt den
   Notizordner, Version 3 das optionale Zeichen für offene Fragen und Version 4
-  stabile Notiz-IDs. Ältere Sicherungen werden beim Öffnen migriert. Die Datenbank lebt in sql.js/WASM, die persistente Datei
+  stabile Notiz-IDs. Beim Öffnen werden ältere Sicherungen bis Version 4 migriert.
+  Weitere Versionen kommen bei Bedarf hinzu. Version 5 speichert den Bildkatalog,
+  Version 6 die Pins und Version 7 die zuletzt bearbeitete Notiz-ID.
+  Die Datenbank lebt in sql.js/WASM, die persistente Datei
   `server.sqlite` enthält Konten, unverschlüsselte Profile, Login-Limits, Metadaten und verschlüsselte
   Tresore. IndexedDB enthält verschlüsselte Dateien, Zuordnungs- und
   Versionsdaten sowie IDs, Größen und Prüfsummen der verschlüsselten Bilder. Die App persistiert keine Entschlüsselungsschlüssel.

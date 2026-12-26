@@ -497,8 +497,8 @@ article table[hidden] { display:none }
 }
 
 .visual-note,.visual-block-editor { min-width:0 }
-.visual-document .milkdown { margin:0; min-height:inherit }
-.visual-document .ProseMirror { min-height:inherit; font:inherit; white-space:pre-wrap; overflow-wrap:anywhere; outline:none }
+.visual-document,.visual-document .milkdown { display:grid; grid-template-columns:minmax(0,1fr); margin:0 }
+.visual-document .ProseMirror { padding:18px; font:inherit; white-space:pre-wrap; overflow-wrap:anywhere; outline:none }
 .visual-document:focus-within { border-color:var(--primary) }
 .visual-document .ProseMirror > * { margin-bottom:1em }
 .visual-document .preserved-markdown article {

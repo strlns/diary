@@ -127,9 +127,16 @@ schwache Mobilgeräte noch eine reale Internetverbindung.
 
 Der Playwright-Test „profile artwork“ prüft die Motivauswahl, Abbruch,
 Foto-Upload, automatische und manuelle Farbwahl, Neuladen und Kontowechsel.
-Er prüft die wichtigsten Textkontraste für alle fünf Paletten, blockierte
+Er prüft die wichtigsten Textkontraste für alle zehn Paletten, blockierte
 Kalendertasten im Dialog, CSRF, veraltete Revisionen und ungültige Bilder.
 Die Desktop- und Mobilansicht werden in Chrome mit Testkonten geprüft.
+
+Der Test „visual defaults“ prüft den Start ohne Tastaturfokus, das Umschalten
+der Großansicht, die Größenänderung mit Pfeiltasten und die Maße nach dem
+Neuladen. Er speichert eine eigene Hintergrundfarbe und eine zusätzliche
+Palette und öffnet anschließend die zuletzt geschriebene Notiz im visuellen
+Editor. Der Test „idle timeout“ wechselt vor dem Sperren zu einem anderen
+Tag und in die Notizen und prüft nach dem Entsperren die Rückkehr zu heute.
 
 ## Bildbereinigung
 
@@ -176,7 +183,7 @@ auf dem Apple M1 Pro in Chrome bei 49 ms. Zielwert unter 100 ms.
 
 ```sh
 composer build
-npx --no-install playwright test -g 'visual note edits|visual diary tools|visual table|calendar Markdown modes'
+npx --no-install playwright test -g 'visual note edits|visual diary tools|visual table|calendar Markdown modes|mobile visual editor|empty visual'
 ```
 
 Der Browserlauf prüft den unveränderten Export nach Moduswechseln,
@@ -192,6 +199,13 @@ Der Editor lädt Milkdown bei Bedarf mit 137,74 kB gzip. Bei 366 Tabellenzeilen 
 48,9 ms im 95. Perzentil. Vom Klick bis zum ersten Fokus im visuellen Texteditor vergingen lokal in Chrome 77 ms. Der Sperrtest hält die Bildverarbeitung bis zum Sperren an und prüft nach erneutem Entsperren den unveränderten Notiztext. Lokale Bild-URLs werden anhand ihres Ursprungs
 geprüft. Zur Kontrolle der Bildmaße scrollt der Test das Bild in den
 sichtbaren Bereich, damit der Browser es lädt.
+
+„mobile visual editor“ prüft in Chrome mit Touch-Emulation bei 390 Pixeln Breite
+eine verschachtelte Aufgabe, die Korrektur von markiertem Text und das Einfügen
+einer lokalen PNG-Datei mit Undo und Redo nach dem Moduswechsel. Der Test
+setzt die Auswahl per DOM und simuliert die Textkomposition über das Chrome
+DevTools Protocol. „empty visual“ prüft den Fokus beim Klick unter die erste
+Zeile im Tagesrückblick und in einer leeren Notiz.
 
 Auf iOS und Android mit der jeweiligen Bildschirmtastatur
 Text korrigieren, eine Auswahl verschieben, verschachtelte Aufgaben

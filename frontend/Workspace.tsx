@@ -1,3 +1,4 @@
+import { format } from './calendarDates';
 import { PasswordChange } from './PasswordChange';
 import { changeLoginPassword } from './api';
 import { Notifications, useNotifications } from './Notifications';
@@ -30,7 +31,9 @@ export function Workspace({ expired, account, vault, user, csrf, leave, replace,
   const [rescue, setRescue] = useState<Awaited<ReturnType<Sync['backup']>>>();
   const { book, secret } = vault;
   const [sync] = useState(() => new Sync(book,secret,owner(user),csrf,vault.revision,vault.draft,vault.initial,vault.previousImages));
-  const [page, navigate] = useState<Page>('Tagebuch');
+  const [page, setPage] = useState<Page>('Tagebuch');
+  const [large,enlarge]=useState(false);
+  function navigate(next:Page) { enlarge(false); setPage(next); }
   const [focus, search] = useState(0);
   const [noteId, chooseNote] = useState<number>();
   const [day, select] = useState(iso());
@@ -206,7 +209,9 @@ export function Workspace({ expired, account, vault, user, csrf, leave, replace,
     <aside><Brand/>
       <nav>{(Object.keys(pages) as Page[]).map(name => {
         const Icon = pages[name];
-        return <button aria-current={page === name ? 'page' : undefined} onClick={() => navigate(name)}><Icon/>{name}</button>;
+        return <button aria-current={page === name ? 'page' : undefined} onClick={() => navigate(name)}><Icon/>{name}
+          {name==='Tagebuch' && large && <small aria-hidden="true">{format(day,{day:'2-digit',month:'2-digit',year:'numeric'})}</small>}
+        </button>;
       })}</nav>
       <div class="account">
         <ProfileButton account={account}/>
@@ -227,7 +232,7 @@ export function Workspace({ expired, account, vault, user, csrf, leave, replace,
           {status.error && <button onClick={() => exit(false)}>{status.conflict ? 'Serverstand laden' : 'Zur Anmeldung'}</button>}
         </div>
       </div>}
-      {(page === 'Tagebuch' || page === 'Kalender') && <Journal overview={page==='Kalender'}
+      {(page === 'Tagebuch' || page === 'Kalender') && <Journal large={large} enlarge={enlarge} overview={page==='Kalender'}
         showCalendar={()=>navigate('Kalender')} writeDay={()=>navigate('Tagebuch')}
         book={book} day={day} select={select} tabMode={account.value.tabMode ?? 'cursor'} openNote={target=>{
         const note=linkedNote(book.notes(),target);

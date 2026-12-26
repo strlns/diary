@@ -348,13 +348,18 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
     const tr=view.state.tr.replaceWith(0,view.state.doc.content.size,doc.content);
     view.updateState(view.state.apply(tr.setSelection(TextSelection.atStart(tr.doc))));
     view.setProps({editable:()=>true});
-    view.focus();
+    if (document.activeElement?.matches('.note-tabs button[aria-pressed=true]')) view.focus();
   });
   function sourceRange() {
     check();
     if (!view || view.composing) return;
     const {state}=view;
     const {from,to,$from,$to}=state.selection;
+    // Select All may include the boundary positions outside the paragraph.
+    if (from===0 && to===state.doc.content.size && state.doc.childCount===1 &&
+        state.doc.firstChild?.isTextblock && current===state.doc.textContent) {
+      return {from:0,to:current.length};
+    }
     if (!$from.parent.isTextblock || !$to.parent.isTextblock) return;
 
     const marker='DiaryVisualSelectionProbe';

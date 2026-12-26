@@ -22,14 +22,17 @@
 - [x] Das Anlegen oder Löschen von Nutzeraccounts bleibt weiter erstmal der CLI vorbehalten.
 - [x] Warum exakt gibt es für "Tooling" ein eigenes npm-Projekt? Damit die Sachen nicht auf dem Server landen? Das ist dubios, dafür haben wir doch einen Bundler? Warum sind die nicht einfach devDependencies?
   - Schau dir in dem Zug bitte auch das Vendoring der Dependencies nochmal an. Ich verstehe nicht, warum in der package-lock nur "@milkdown/utils" einen lokalen Pfad hat. Das Projekt soll mit npm + composer installierbar sein, selbst wenn man keine Internetverbindung hätte, und nur das Repository cloned.
-- [ ] Kalender von heute, und die zuletzt bearbeite Notiz, starten im "Visuell"-Modus.
-- [ ] Die Nutzer-Menü-Sektion unten links ist etwas aufgehübscht (besser zentriert, kleiner
+- [x] Kalender von heute, und die zuletzt bearbeite Notiz, starten im "Visuell"-Modus.
+- [x] Nach Login oder, bei etwas längerer Inaktivität nach Entsperren des Tresors, startet die App am heutigen Tag im Tagebuchmodus.
+- [x] Die Nutzer-Menü-Sektion unten links ist etwas aufgehübscht (besser zentriert, kleiner
       Avatar mit dem gewählten Bild + dem Menü aus dem Tresor-Screen).
-- [ ] Es gibt noch ein paar mehr Standard-Themabilder (8 insgesamt), und für selbst hochgeladene Bilder auch noch mehr Farbschemata, die in der Auswahl aber hinter einem
+- [x] Es gibt noch ein paar mehr Standard-Themabilder (8 insgesamt), und für selbst hochgeladene Bilder auch noch mehr Farbschemata, die in der Auswahl aber hinter einem
       ...-Menü liegen, um es nicht zu überfüllen.
-- [ ] Der Nutzer kann auch selbst eine Farbe auswählen statt des Bilds, die mit einem subtilen, schwachen Gradien dargestellt wird.
-- [ ] Die Anwendung bekommt subtile Schatten an den Grenzlinien, wie im Mock (minimal, subtil)
-- [ ] wo es sinnvoll ist, kann der Nutzer selbst ein bisschen verschieben und die Größe der Bereiche ändern (nur Desktop). Textareas können das immer.
+- [x] Der Nutzer kann auch selbst eine Farbe auswählen statt des Bilds, die mit einem subtilen, schwachen Gradien dargestellt wird.
+- [x] Die Anwendung bekommt subtile Schatten an den Grenzlinien, wie im Mock (minimal, subtil)
+- [x] Wo es sinnvoll ist, kann der Nutzer selbst ein bisschen verschieben und die Größe der Bereiche ändern (nur Desktop). Textareas können das immer, ist ja schon nativ, aber würde sich
+      lohnen, Nutzeränderungen an der Größe des Tagebuch-Felds zu speichern.
+- [x] Ich mag den Calendar-Resize-Button im Tagebuch. Das gleiche könnte man natürlich auch für den WYSIWIG-Modus machen, auch wenn der nicht unbedingt einen permanenten Menüpunkt braucht. Ich könnte mir einen dynamischen Unterpunkt mit dem Datum unter "Tagebuch" vorstellen, der rein indikativ ist, und wieder verschwindet, wenn man die große Ansicht verlässt.
 
 ## Bugs 26.12. A
 
@@ -52,6 +55,9 @@ Die Ordnerauswahl zeigt vollständige Pfade wie `Archiv/2026`. Der Ordnerfilter 
 - [x] Ordnerumbenennung, Anzeige aktueller Notiztitel im Tagesrückblick und vom Standard abweichende Zeitlimits als gezielte Regressionstests ergänzen.
 
 ## Stand nach der Umsetzung
+
+- Der heutige Eintrag startet nach dem Entsperren visuell. Beim ersten Aufruf von „Notizen“ wird die zuletzt bearbeitete Notiz visuell geöffnet. Ihre ID liegt ab der nächsten Notizbearbeitung im verschlüsselten Tresor (Schema 7).
+- Die Größen für Kalender, Notizliste und Tagesrückblick bleiben pro Browser erhalten. Die Großansicht ist vorübergehend. Ziehen oder Pfeiltasten ändern die Maße, Doppelklick oder Enter setzen sie zurück.
 
 - Das Konzept liegt in `concepts-archive/WYSIWYG.md`. Die Tests verwenden weiterhin den dortigen Wochenplan.
 - ESLint und Prettier sind devDependencies. Die Offline-Installation nutzt 293 lokale npm-Archive. Der Build übernimmt keine npm-Archive ins Serverpaket.
