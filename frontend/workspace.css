@@ -189,3 +189,5 @@ main>.field-panel {max-width:none}
   .workspace .brand {font-size:1.25rem}
   .status {max-width:110px}
 }
+.visual-warning {display:grid;gap:12px;padding:16px;border-top:1px solid var(--edge);background:var(--side);border-radius:0 0 10px 10px}
+.visual-warning button {justify-self:start}

@@ -206,10 +206,10 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
       const kind=node.type.name;
       if (kind==='list_item' && node.attrs.checked!=null && node.childCount===1 && emptyParagraph(node.child(0)))
         return null;
-      // Markdown discards spaces at paragraph ends. Keep them in the live
+      // Markdown discards spaces and tabs at paragraph ends. Keep them in the live
       // view until the next character makes them part of the saved text.
       if (kind==='paragraph' || kind==='heading') {
-        const spaces=node.lastChild?.text?.match(/ +$/)?.[0].length ?? 0;
+        const spaces=node.lastChild?.text?.match(/[ \t]+$/)?.[0].length ?? 0;
         if (spaces) return node.cut(0,node.content.size-spaces);
       }
       if (node.isLeaf || node.isTextblock) return node;
@@ -268,7 +268,7 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
         proposed=next;
         const parsed=parse(next);
         if (!parsed || !sameContent(serializable(state.doc),parsed) || next.length>256000)
-          throw Error('Diese Eingabe lässt sich hier nicht eindeutig als Markdown speichern.');
+          throw Error('Die letzte Änderung wurde nicht gespeichert. Beim Umwandeln in Markdown würde sich der Inhalt ändern.');
         write(next,!structure && tr.steps.length===1 && state.doc.childCount===view.state.doc.childCount &&
           tr.steps[0].toJSON().stepType==='replace' && !tr.getMeta('paste'));
         fail('');
@@ -489,11 +489,11 @@ function VisualDocument({kit,source,write,tabMode,renderMarkdown,imageClipboard,
       if (files.length && imageClipboard) imageClipboard.insert(files);
       else active.current?.paste(e.clipboardData?.getData('text/plain') ?? '');
     }} onDropCapture={e=>{ e.preventDefault(); e.stopPropagation(); }}/>
-    {failure && <div>
+    {failure && <div class="visual-warning">
       <p role="alert">{failure.message}</p>
-      {failure.draft!==undefined && <label>Entwurf zum Kopieren<textarea readOnly rows={3} value={failure.draft}/></label>}
+      {failure.draft!==undefined && <label>Kopiere den Entwurf vor dem Wechsel zu Markdown.<textarea readOnly rows={3} value={failure.draft}/></label>}
+      <button type="button" onClick={write}>In Markdown weiterbearbeiten</button>
     </div>}
-    {failure && <button type="button" onClick={write}>In Markdown weiterbearbeiten</button>}
   </section>;
 }
 

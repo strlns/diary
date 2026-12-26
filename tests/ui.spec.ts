@@ -2216,6 +2216,7 @@ test('date suggestions in both journal modes, preserving literal shortcuts',asyn
   await visual.click();
   await page.keyboard.type('@+7');
   await expect(visual).toHaveText('@+7');
+  await visual.press('Tab');
   await expect(page.locator('.visual-block-editor [role=alert]')).toHaveCount(0);
   await page.keyboard.press('Enter');
   await expect(page.locator('.visual-block-editor [role=alert]')).toHaveCount(0);
