@@ -151,6 +151,11 @@ cd /diary.example.org/diary-app-data  # protected: /diary.example.org/httpdocs/d
 
 - Für die SSH-Wartungsskripte bei Bedarf das neuere PHP ausdrücklich aufrufen, etwa `/usr/local/php82/bin/php bin/check.php`.
 - Nur ohne vorhandenes Konto mit `./bin/user.php add NAME` eines anlegen. Mit `./bin/user.php password NAME` das Login-Passwort ändern. **Die Eingabe ist im Terminal sichtbar.** Das Skript benötigt weder `stty` noch `exec` oder FFI. Mit `--stdin` erwartet es das Passwort zweimal auf getrennten Zeilen. Das Tresor-Passwort bleibt unverändert.
+- Zum Löschen zuerst Backup prüfen und Zugriffe auf die App unterbrechen.
+  `./bin/user.php delete NAME` fragt den Kontonamen zur Bestätigung ab.
+  Entfernt werden Konto, Profil, Tresor und Bildanhänge auf dem Server.
+  Alte Backups und lokale Entwürfe bleiben bestehen. Die Konto-ID bleibt
+  gesperrt. Bei einem Dateifehler den gemeldeten Bildordner prüfen.
 - Ohne Tresor direkt „Backup importieren“ wählen. Datei und bisheriges Tresor-Passwort angeben, prüfen und bestätigen. Bei bestehendem Tresor ersetzt eine Wiederherstellung unter „Sicherung“ den aktuellen Inhalt.
 - `./bin/maintenance.php` regelmäßig als PHP-Benutzer ausführen. `./bin/backup.php ZIELORDNER` erstellt eine geprüfte SQLite-Kopie in einem privaten Ordner außerhalb von httpdocs (0700). Sie enthält Konten und Passwort-Hashes. Falls Bilder vorhanden sind, entsteht daneben `<Dateiname>.sqlite.attachments/`. Beide Teile zusammen aufbewahren. Beim Rückspielen auf eine leere Installation bei gestoppter App die Datei als `var/server.sqlite` und den Begleitordner als `var/attachments/` wiederherstellen (Ordner 0700, Dateien 0600, PHP-Benutzer). Eine isolierte SQLite-Kopie enthält keine Bilder. Zusätzlich verschlüsselt extern sichern.
 - D104 bedeutet fehlende Sperren oder falsche Ordnerstruktur. Bei D110 Upload und PHP-Fehlerlog der Domain prüfen. Das App-Log steht im privaten Ordner unter `var/diary.log` (UTC, 0600, Neustart bei 1 MiB). Vor erfolgreicher Validierung des Datenpfads protokolliert PHP im Fehlerlog der Domain. SSH-PHP und Web-PHP können unterschiedliche Einstellungen haben.

@@ -26,6 +26,7 @@ final class Api
         $this->csrf();
         if ($path === '/api/login' && $method === 'POST') $this->login();
         if (!isset($_SESSION['user'])) $this->json(['error' => 'Bitte erneut anmelden.'], 401);
+        if ($path === '/api/password' && $method === 'POST') $this->changePassword();
         if ($path === '/api/image-changes' && $method === 'POST') {
             $raw = file_get_contents('php://input',false,null,0,ImageCleanup::MAX_CHANGES+1);
             if (!$raw || !ImageCleanup::validChanges($raw)) $this->json(['error'=>'Ungültige Bildänderungen.'],400);
@@ -143,16 +144,8 @@ final class Api
         }
     }
 
-    private function login(): never
+    private function attempt(string $username): array
     {
-        if (isset($_SESSION['user'])) $this->json(['error' => 'Bereits angemeldet.'], 409);
-        $raw = file_get_contents('php://input', false, null, 0, 4097);
-        $input = $raw && strlen($raw) <= 4096 ? json_decode($raw, true) : null;
-        $username = is_array($input) && is_string($input['username'] ?? null) ? trim($input['username']) : '';
-        $password = is_array($input) && is_string($input['password'] ?? null) ? $input['password'] : '';
-        if (!preg_match('/^[a-zA-Z0-9._-]{3,64}$/D', $username) || strlen($password) > 72 || str_contains($password, "\0") || $password === '') {
-            $this->json(['error' => 'Benutzername und Passwort eingeben.'], 400);
-        }
         // Fixed-window limits for account and source address; no proxy headers are trusted.
         $buckets = [hash('sha256', 'ip:' . ($_SERVER['REMOTE_ADDR'] ?? 'local')), hash('sha256', 'user:' . $username)];
         foreach ($buckets as $bucket) {
@@ -168,6 +161,51 @@ final class Api
             }
         }
         $this->storage->query('DELETE FROM login_attempts WHERE window_start < ?', [time() - 86400]);
+        return $buckets;
+    }
+
+    private function accepted(array $buckets): void
+    {
+        $this->storage->query('DELETE FROM login_attempts WHERE bucket = ?', [$buckets[1]]);
+        $this->storage->query('UPDATE login_attempts SET attempts = max(0, attempts - 1) WHERE bucket = ?', [$buckets[0]]);
+    }
+
+    private function changePassword(): never
+    {
+        $raw = file_get_contents('php://input', false, null, 0, 4097);
+        $data = $raw && strlen($raw) <= 4096 ? json_decode($raw, true, 4) : null;
+        $old = $data['old'] ?? null;
+        $next = $data['next'] ?? null;
+        if (!is_string($old) || !is_string($next) || $old === $next || strlen($old) > 72 ||
+            strlen($next) < 12 || strlen($next) > 72 || str_contains($old . $next, "\0")) {
+            $this->json(['error'=>'Ein neues Login-Passwort mit 12–72 Bytes eingeben.'], 400);
+        }
+        $user = $_SESSION['user'];
+        $buckets = $this->attempt($user['username']);
+        $hash = $this->storage->query('SELECT password_hash FROM users WHERE id=?', [$user['id']])->fetchColumn();
+        if (!$hash || !hash_equals($_SESSION['auth'], hash('sha256', $hash)) || !password_verify($old, $hash)) {
+            $this->json(['error'=>'Bisheriges Login-Passwort stimmt nicht.'], 400);
+        }
+        $replacement = password_hash($next, PASSWORD_BCRYPT, ['cost'=>12]);
+        $saved = $this->storage->query('UPDATE users SET password_hash=? WHERE id=? AND password_hash=?',
+            [$replacement, $user['id'], $hash]);
+        if (!$saved->rowCount()) $this->json(['error'=>'Login wurde inzwischen geändert.'], 409);
+        $_SESSION['auth'] = hash('sha256', $replacement);
+        $this->accepted($buckets);
+        $this->json(['ok'=>true]);
+    }
+
+    private function login(): never
+    {
+        if (isset($_SESSION['user'])) $this->json(['error' => 'Bereits angemeldet.'], 409);
+        $raw = file_get_contents('php://input', false, null, 0, 4097);
+        $input = $raw && strlen($raw) <= 4096 ? json_decode($raw, true) : null;
+        $username = is_array($input) && is_string($input['username'] ?? null) ? trim($input['username']) : '';
+        $password = is_array($input) && is_string($input['password'] ?? null) ? $input['password'] : '';
+        if (!preg_match('/^[a-zA-Z0-9._-]{3,64}$/D', $username) || strlen($password) > 72 || str_contains($password, "\0") || $password === '') {
+            $this->json(['error' => 'Benutzername und Passwort eingeben.'], 400);
+        }
+        $buckets = $this->attempt($username);
         $user = $this->storage->query('SELECT * FROM users WHERE username = ?', [$username])->fetch();
         $dummy = '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.';
         $valid = password_verify($password, $user ? $user['password_hash'] : $dummy);
@@ -182,8 +220,7 @@ final class Api
             if (!$stmt->rowCount()) $this->json(['error' => 'Bitte erneut anmelden.'], 401);
             $user['password_hash'] = $hash;
         }
-        $this->storage->query('DELETE FROM login_attempts WHERE bucket = ?', [$buckets[1]]);
-        $this->storage->query('UPDATE login_attempts SET attempts = max(0, attempts - 1) WHERE bucket = ?', [$buckets[0]]);
+        $this->accepted($buckets);
         if (!session_regenerate_id(true)) throw new \RuntimeException();
         \diary_log('[diary] Anmeldung erfolgreich.');
         $_SESSION = ['user' => ['id' => (int)$user['id'], 'username' => $user['username']],

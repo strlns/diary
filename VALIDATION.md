@@ -18,6 +18,14 @@ Der Deployment-Test arbeitet mit temporären Daten. Er prüft DOCROOT, beide Spe
 
 Das Layout `protected` wurde lokal mit Apache, TLS, PHP-FPM und auf httpdocs begrenztem open_basedir durchgespielt. SSH und SCP wurden lokal simuliert. Die Testdateien lieferten 403. Nach der Migration funktionierten Login und Synchronisation. Der tatsächliche Hosting-Proxy und physische Mobilgeräte wurden nicht geprüft.
 
+## Ordner, Passwörter und Offline-Build
+
+- Die Browserprüfungen benennen einen übergeordneten Ordner bei offenem Editor um, schreiben anschließend weiter und prüfen beide Pins nach erneutem Entsperren. Der Test für Notizlinks prüft auch den aktuellen Titel im Tagesrückblick.
+- Die Datumstests prüfen die Grenze zwischen `1.1` und `1.1.`, die Position des visuellen Editors und die Auswahl der zweiten Variante im Markdown-Editor. Bei zwei identischen Kalenderlinks wird mit emuliertem Touch nur das zweite Ziel geändert. Die Textauswahl legt der Test programmatisch an.
+- Der Passworttest prüft ein falsches Tresor-Passwort, beide Wechsel, die erneute Anmeldung und den erhaltenen Tagesrückblick. Die Testseite überwacht Anfragen auf das Tresor-Passwort. Der API-Test prüft CSRF und die Mindestlänge beim Login-Passwortwechsel.
+- Der Testserver setzt 481 Sekunden für den Tresor. `python3 tests/password.py` prüft abweichende Login-Zeitlimits, den Abbruch vor dem Löschen, die Entfernung von Profil, Tresor und Bildordner sowie die Vergabe einer neuen Konto-ID.
+- Der Offline-Build mit leerem npm-Cache und leerem Composer-Verzeichnis erzeugte auf macOS mit Node 24 dieselben Assets. `tests/vendor.test.mjs` verifiziert alle Archive einschließlich der optionalen Plattformpakete. Andere Betriebssysteme wurden nicht ausgeführt.
+
 ## Markdown-Editor
 
 Der Playwright-Test „Markdown editor“ prüft in Chrome Überschrift und
@@ -144,7 +152,7 @@ des lokal gesicherten Entwurfs nach erneuter Anmeldung.
 
 ## Visuelle Tabellen
 
-Die Playwright-Tests „visual table“ verwenden den Wochenplan aus WYSIWYG.md
+Die Playwright-Tests „visual table“ verwenden den Wochenplan aus concepts-archive/WYSIWYG.md
 und zwei identische Tabellen. Sie vergleichen den Markdown-Export nach
 Textänderung, Zeileneinfügung, Folgetag, drei Undo- und Redo-Schritten,
 Abbruch und Reload. Geprüft werden Tab-Navigation, Ausrichtung, Entfernen

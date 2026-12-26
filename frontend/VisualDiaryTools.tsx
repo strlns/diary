@@ -9,8 +9,6 @@ import { message } from './common';
 import { DateCopy, datePlan } from './DateCopy';
 import { DateInsert } from './DateInsert';
 import { EditorHelp } from './EditorHelp';
-import { dateHintAt } from './dateHint';
-import { dateChoices } from './noteDates';
 import { linkChoices } from './noteCompletion';
 import type { LinkDraft } from './noteLinks';
 import { dateTable } from './noteTable';
@@ -42,14 +40,6 @@ export function VisualDiaryTools({view,block,selection,book,focus,selectedLink,c
   }
   const inText=plain ? selection : undefined;
   const linkRange=inText && !doc.sliceString(inText.from,inText.to).includes('\n') ? inText : undefined;
-  const point=inText && inText.from===inText.to ? inText.from : undefined;
-  const dateHint=point!==undefined ? dateHintAt(view.state.update({selection:{anchor:point}}).state) : undefined;
-  const shortcut=point!==undefined ? /(?:^|\s)@([\p{L}\d.+-]{1,14})$/u.exec(doc.lineAt(point).text.slice(0,point-doc.lineAt(point).from)) : null;
-  const literal=point===undefined ? undefined : /(?:^|[\s|(])(heute|gestern|morgen|übermorgen|\d{1,2}\.\d{1,2}\.?)$/i
-    .exec(doc.sliceString(doc.lineAt(point).from,point))?.[1];
-  const literalDate=literal && point!==undefined && !/[\p{L}\d.]/u.test(doc.sliceString(point,point+1))
-    ? dateChoices(literal)[0]?.date : undefined;
-  const choices=shortcut ? dateChoices(shortcut[1]).slice(0,3) : [];
   const plan=selection && exact ? (selection.from===selection.to
     ? datePlan(view.state,block.from,block.to,false)
     : datePlan(view.state,selection.from,selection.to,false)) : undefined;
@@ -67,9 +57,6 @@ export function VisualDiaryTools({view,block,selection,book,focus,selectedLink,c
   function run(action:()=>void) {
     fail('');
     try { action(); } catch (e) { fail(message(e)); }
-  }
-  function replaceDate(range:Range,insert:string) {
-    run(()=>change({doc},range,insert,close));
   }
   const options=link?.range && linkChoices(book.notes(),(n:Note)=>book.ensureLinkId(n),create,
     link.range.from,link.range.to,query).options;
@@ -133,18 +120,6 @@ export function VisualDiaryTools({view,block,selection,book,focus,selectedLink,c
         change(calendar,calendar.range,dates[0],close);
       }
     }}/>}
-    {!calendar && !link && dateHint && dateHint.insert && <button class="date-hint" type="button"
-      onMouseDown={e=>e.preventDefault()} onClick={()=>replaceDate({from:dateHint.pos,to:dateHint.pos},dateHint.insert)}>
-      {dateHint.date}
-    </button>}
-    {!calendar && !link && !dateHint?.insert && literal && literalDate && point!==undefined && <button class="date-hint" type="button"
-      onMouseDown={e=>e.preventDefault()} onClick={()=>replaceDate({from:point-literal.length,to:point},literalDate)}>
-      {literalDate}
-    </button>}
-    {!calendar && !link && shortcut && point!==undefined && choices.map(choice=><button type="button" class="date-hint" key={choice.name}
-      onMouseDown={e=>e.preventDefault()} onClick={()=>replaceDate({from:point-shortcut[1].length-1,to:point},choice.date)}>
-      {choice.date}
-    </button>)}
     {!calendar && !link && plan && plan.from>=block.from && plan.to<=block.to &&
       <DateCopy plan={plan} view={view} clear={()=>{}} focus={focus} applied={close}/>}
     {error && <p role="alert">{error}</p>}

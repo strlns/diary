@@ -7,7 +7,6 @@
 /dist/
 /experiments/
 .DS_Store
-/HANDOVER.md
 .env
 .env.*
 !.env.example

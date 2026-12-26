@@ -220,3 +220,25 @@ export function dateRange(from: string, to: string, linked = false) {
   }
   return dates;
 }
+
+// A bare day can continue a sequence. A month needs its closing dot.
+export function dateOptions(fragment:string, previous='', today=new Date()) {
+  const numeric=/^(\d{1,2})\.(\d{1,2})\.(\d{0,3})$/.exec(fragment);
+  if (!numeric) {
+    if (/^\d+\.\d+$/.test(fragment)) return [];
+    const result=completeDate(fragment,previous,today);
+    return result ? [result] : [];
+  }
+  const [,day,month,partial]=numeric;
+  const sample=readDate(previous,today);
+  const anchor=sample ? offsetDays(sample.date,1) : today;
+  const year=anchor.getFullYear();
+  const date=new Date(year,+month-1,+day,12);
+  if (year>9999 || date.getMonth()+1!==+month || date.getDate()!==+day || !String(year).startsWith(partial)) return [];
+  const plain=day+'.'+month+'.'+year;
+  if (sample && !partial && !/^\d{4}-/.test(sample.token)) {
+    const styled=sample.format(date);
+    return styled===fragment ? [] : [styled];
+  }
+  return partial ? [plain] : [plain,longDays[date.getDay()]+', '+plain];
+}

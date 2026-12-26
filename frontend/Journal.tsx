@@ -3,7 +3,6 @@ import { CalendarDays, ChevronLeft, ChevronRight, AlignLeft, ListChecks, Sliders
 import { type Book, type Field, indicator, icons } from './database';
 import { JournalMarkdown } from './JournalMarkdown';
 import type { NoteTarget } from './noteLinks';
-import { Landscape } from './Landscape';
 
 export function iso(date = new Date()) {
   return [String(date.getFullYear()).padStart(4,'0'), String(date.getMonth()+1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-');
@@ -61,7 +60,7 @@ export function Journal({ book, day, select, notes, fields, openNote, tabMode }:
 
   return <div class="journal">
     <section class="panel calendar" aria-label="Monatskalender">
-      <div class="banner"><Landscape/>
+      <div class="banner">
         <div class="row"><h2>{format(first, { month: 'long', year: 'numeric' })}</h2>
           <button class="icon" aria-label="Voriger Monat" onClick={() => shift(-1)}><ChevronLeft/></button>
           <button class="icon" aria-label="Nächster Monat" onClick={() => shift(1)}><ChevronRight/></button>

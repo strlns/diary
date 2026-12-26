@@ -95,3 +95,15 @@ test('Calendar links resolve shortcuts once and keep absolute local days', async
   assert.deepEqual(dateRange('2024-03-31','2024-04-01',true),
     ['[So, 31.03.2024](diary-day:2024-03-31)','[Mo, 01.04.2024](diary-day:2024-04-01)']);
 });
+
+test('numeric dates require two dots and respect sibling formatting', async ()=>{
+  const {dateOptions}=await import('../frontend/noteDates.ts');
+  const today=new Date(2026,11,1);
+  const choices=(text,previous='')=>dateOptions(text,previous,today);
+  assert.deepEqual(choices('1.1','31.12.2026'),[]);
+  assert.deepEqual(choices('31.02.'),[]);
+  assert.deepEqual(choices('24.12.'),['24.12.2026','Donnerstag, 24.12.2026']);
+  assert.deepEqual(choices('24.12.','Mi, 23.12.'),['Do, 24.12.']);
+  assert.deepEqual(choices('24.12.','23.12.'),[]);
+  assert.deepEqual(choices('01.01.','31.12.2031'),['01.01.2032']);
+});

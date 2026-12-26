@@ -28,6 +28,101 @@ async function unlock(page: Page) {
   await button(page,'Entsperren').click();
   await synced(page);
 }
+test('nested folders and pins survive rename and reload, visual dates stay in place',async ({page})=>{
+  await create(page,'newfeatures');
+  await button(page,'Notizen').click();
+  await button(page,'Neue Notiz').click();
+  await page.getByLabel('Titel').fill('Zugfahrt');
+  await page.getByRole('combobox',{name:'Ordner',exact:true}).selectOption('new');
+  await page.getByLabel('Ordnername').fill('Archiv/2026');
+  await button(page,'Speichern').click();
+  await button(page,'Notiz anheften').click();
+  const filter=page.getByLabel('Ordner filtern');
+  await filter.selectOption('fArchiv');
+  await button(page,'Ordner anheften').click();
+  await button(page,'Ordner umbenennen').click();
+  await page.getByLabel('Ordnername').fill('Unterwegs');
+  await button(page,'Umbenennen').click();
+  await page.getByLabel('Markdown',{exact:true}).fill('Anreise');
+  await expect(page.locator('.note-list')).toContainText('Unterwegs/2026');
+  await synced(page);
+  await page.reload();
+  await unlock(page);
+  await button(page,'Notizen').click();
+  await filter.selectOption('fUnterwegs');
+  for(const name of ['Notiz','Ordner']) await expect(button(page,name+' anheften')).toHaveAttribute('aria-pressed','true');
+  await button(page,'Visuell').click();
+  const editor=page.getByLabel('Visueller Text');
+  await editor.click();
+  await editor.press('End');
+  await page.keyboard.type(' Plan 1.1');
+  await expect(page.locator('.visual-dates')).toHaveCount(0);
+  const y=(await editor.boundingBox())!.y;
+  await page.keyboard.type('.');
+  await expect(page.locator('.visual-dates button')).toHaveCount(2);
+  expect((await editor.boundingBox())!.y).toBe(y);
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await expect(editor).toHaveText(/Plan 1\.1\.\d{4}/);
+});
+
+test('password changes stay separate and survive login',async ({page})=>{
+  const next=pass+'-changed';
+  const leaks:string[]=[];
+  page.on('request',req=>{if(req.postDataBuffer()?.includes(pass) || req.url().includes(pass)) leaks.push(req.url());});
+  await create(page,'accountchange');
+  await page.getByLabel('Tagesrückblick').fill('Historie');
+  await button(page,'Sicherung').click();
+  async function change(kind:string,old:string,value:string) {
+    await page.getByText(kind+'-Passwort ändern',{exact:true}).click();
+    await page.getByLabel('Bisheriges '+kind+'-Passwort',{exact:true}).fill(old);
+    await page.getByLabel('Neues '+kind+'-Passwort',{exact:true}).fill(value);
+    await page.getByLabel('Wiederholung für das neue '+kind+'-Passwort').fill(value);
+    page.once('dialog',d=>d.accept());
+    await button(page,kind+'-Passwort speichern').click();
+    await expect(page.getByText(kind+'-Passwort geändert',{exact:true})).toBeVisible();
+  }
+  await page.getByText('Tresor-Passwort ändern',{exact:true}).click();
+  await page.getByLabel('Bisheriges Tresor-Passwort',{exact:true}).fill('not-the-password');
+  await page.getByLabel('Neues Tresor-Passwort',{exact:true}).fill(next);
+  await page.getByLabel('Wiederholung für das neue Tresor-Passwort').fill(next);
+  page.once('dialog',d=>d.accept());
+  await button(page,'Tresor-Passwort speichern').click();
+  await expect(page.getByRole('alert')).toContainText('Tresor-Passwort falsch');
+  await page.getByText('Tresor-Passwort ändern',{exact:true}).click();
+  await change('Tresor',pass,next);
+  await change('Login','local-test-password','another-test-password');
+  await button(page,'Abmelden').click();
+  await page.getByLabel('Benutzername').fill('accountchange');
+  await page.getByLabel('Login-Passwort',{exact:true}).fill('another-test-password');
+  await button(page,'Anmelden').click();
+  await page.locator('#password').fill(next);
+  await button(page,'Entsperren').click();
+  await expect(page.getByLabel('Tagesrückblick')).toHaveValue('Historie');
+  expect(leaks).toEqual([]);
+});
+
+test.describe('touch links',()=>{
+  test.use({hasTouch:true,viewport:{width:390,height:844}});
+  test('edit only the second identical calendar link',async ({page})=>{
+    await create(page,'touchlinks');
+    const review=page.getByLabel('Tagesrückblick');
+    const link='[Termin](diary-day:2026-12-24)';
+    await review.fill(link+' und '+link);
+    await button(page,'Visuell').tap();
+    await page.locator('.visual-document [data-day]').nth(1).evaluate(element=>{
+      const range=document.createRange();
+      range.selectNodeContents(element);
+      getSelection()!.removeAllRanges();
+      getSelection()!.addRange(range);
+    });
+    await button(page,'Link einfügen').tap();
+    await page.getByLabel('Kalendertag',{exact:true}).fill('2026-12-25');
+    await button(page,'Link speichern').tap();
+    await button(page,'MD bearbeiten').tap();
+    await expect(review).toHaveValue(link+' und [Fr, 25.12.2026](diary-day:2026-12-25)');
+  });
+});
+
 for (const user of ['desktop','mobile']) test(user,async ({page},info) => {
   const issues: string[] = [];
   if (user === 'mobile') await page.setViewportSize({width:390,height:844});
@@ -350,7 +445,7 @@ test('missing browser cache and failed upload block silent logout',async ({page}
 test('idle timeout and explicit lock across tabs',async ({page,context}) => {
   await page.clock.install();
   await create(page,'idle');
-  await page.clock.fastForward(601000);
+  await page.clock.fastForward(482000);
   await expect(button(page,'Entsperren')).toBeVisible();
   await unlock(page);
   const second = await context.newPage();
@@ -740,12 +835,19 @@ test('note links retain their target, refresh their label and respect deletion',
   await filter.selectOption({label:'Alle Ordner'});
   await button(page,'MD bearbeiten').click();
   await editor.fill('[[Ziel]]\n\n`[[Ziel]]`');
+  await button(page,'Tagebuch').click();
+  await page.getByLabel('Tagesrückblick').fill('[[Ziel]]');
+  await button(page,'Notizen').click();
   await page.locator('.note-list button').filter({hasText:'Ziel'}).click();
   await button(page,'Metadaten bearbeiten').click();
   await page.getByLabel('Titel').fill('Neuer Titel');
   await expect(folder.locator('option:checked')).toHaveText('Archiv');
   await button(page,'Speichern').click();
   await expect(page.getByText('Rückverweise')).toBeVisible();
+  await button(page,'Tagebuch').click();
+  await button(page,'Lesen').click();
+  await expect(page.locator('.journal-markdown article button')).toHaveText('Neuer Titel');
+  await button(page,'Notizen').click();
   await page.locator('.note-list button').filter({hasText:'Quelle'}).click();
   await button(page,'MD bearbeiten').click();
   const lines = editor.locator('.cm-line');
@@ -948,6 +1050,13 @@ test('quiet date hints, mobile register and calendar tables', async ({page},info
   const key = page.keyboard;
   const hint = page.locator('.date-hint');
   await editor.click();
+  await key.type('1.1');
+  await expect(hint).toHaveCount(0);
+  await key.type('.');
+  await expect(hint).toHaveCount(2);
+  await hint.last().click();
+  await expect(editor).toHaveText(/tag, 1\.1\.\d{4}|Mittwoch, 1\.1\.\d{4}/);
+  await key.press('ControlOrMeta+a');
   await key.type('@d+3');
   await expect(page.locator('.cm-completionLabel')).toHaveText('@d+3');
   await key.press('Enter');
@@ -1541,7 +1650,7 @@ test('visual table edits preserve Markdown, follow dates, undo and survive reloa
     if(!req.url().startsWith('http://127.0.0.1:18746/')) errors.push(req.url());
   });
   await create(page,'visual');
-  const plan=(await readFile('WYSIWYG.md','utf8')).split('~~~md\n')[1].split('~~~')[0];
+  const plan=(await readFile('concepts-archive/WYSIWYG.md','utf8')).split('```md\n')[1].split('```')[0];
   await button(page,'Notizen').click();
   await page.getByLabel('Markdown importieren').setInputFiles({name:'Test.md',mimeType:'text/markdown',buffer:Buffer.from(plan)});
   await button(page,'Speichern').click();
@@ -1797,7 +1906,7 @@ test('visual note edits text and nested tasks through the Markdown history',asyn
     await page.keyboard.press('ControlOrMeta+ArrowRight');
     await page.keyboard.press('Enter');
     await page.keyboard.insertText(phrase);
-    await expect(page.locator('.visual-diary-tools button.date-hint')).toBeVisible();
+    await expect(page.locator('.visual-dates button.date-hint').first()).toBeVisible();
   }
   expect(errors).toEqual([]);
 });

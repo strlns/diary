@@ -3,7 +3,7 @@ import { imageChanges, publicRefs, publish, type ImageRef } from './images';
 import { download, upload, stageImages, HttpError } from './api';
 import { forget, keep, type Draft } from './cache';
 import { sealPages, type PageState } from './pages';
-import { seal, type Secret, type Bytes } from './crypto';
+import { derive, unseal, seal, type Secret, type Bytes } from './crypto';
 import type { Book } from './database';
 
 export type Status = { label: string; error: string; conflict: boolean; clean: boolean; local: boolean };
@@ -55,6 +55,23 @@ export class Sync {
       : initial ? current : [];
     this.previous = initial;
     this.server = initial?.bytes;
+  }
+
+  get currentSecret() { return this.secret; }
+
+  async changePassword(old:string,next:string) {
+    if (!(await this.flush(true)).clean) throw Error('Zuerst den aktuellen Stand synchronisieren.');
+    // Check the active key locally, including after opening a recovery copy.
+    await unseal(await seal(this.secret,new Uint8Array(4096)),old);
+    const secret=await derive(next);
+    if (this.closed || !this.status.clean) throw Error('Stand geändert. Bitte erneut versuchen.');
+    this.secret=secret;
+    this.previous=undefined;
+    this.server=undefined;
+    this.change();
+    if (!(await this.flush()).clean) {
+      throw Error('Wechsel nicht bestätigt. Dieser Tab verwendet bereits das neue Tresor-Passwort. Beide Passwörter aufbewahren und Backup exportieren.');
+    }
   }
 
   get base() { return this.revision; }

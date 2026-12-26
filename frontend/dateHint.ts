@@ -1,15 +1,16 @@
 import { syntaxTree } from '@codemirror/language';
 import { StateEffect, StateField, type EditorState } from '@codemirror/state';
 import { EditorView, keymap, showTooltip, type Tooltip } from '@codemirror/view';
-import { completeDate, dateFragment, listPrefix } from './noteDates';
+import { dateChoices, dateOptions, dateFragment, listPrefix } from './noteDates';
 import { tableCell } from './noteTable';
 
-export function dateHintAt(state: EditorState) {
+export function dateHintAt(state: EditorState, visual=false) {
   const {head,empty} = state.selection.main;
   if (!empty) return;
   const line = state.doc.lineAt(head);
   const prefix = state.sliceDoc(Math.max(line.from,head-36),head);
-  const match = dateFragment.exec(prefix);
+  const shortcut=visual && /(?:^|\s)(@[\p{L}\d.+-]{1,14})$/u.exec(prefix);
+  const match = shortcut || dateFragment.exec(prefix) || /(?:^|[\s|(])(heute|gestern|morgen|übermorgen)$/i.exec(prefix);
   if (!match || /[\p{L}\d.]/u.test(state.sliceDoc(head,head+1))) return;
   let previous = '';
   for (let node = syntaxTree(state).resolveInner(head,-1); node.parent; node = node.parent) {
@@ -27,8 +28,11 @@ export function dateHintAt(state: EditorState) {
       break;
     }
   }
-  const date = completeDate(match[1],previous);
-  if (date) return {pos:head,date,insert:date.slice(match[1].length)};
+  const fragment=match[1];
+  const options=shortcut || /^(heute|gestern|morgen|übermorgen)$/i.test(fragment)
+    ? dateChoices(fragment.replace(/^@/,'')).slice(0,3).map(choice=>choice.date)
+    : dateOptions(fragment,previous);
+  if (options.length) return {pos:head,from:head-fragment.length,fragment,options};
 }
 
 const dismiss = StateEffect.define<null>();
@@ -41,10 +45,11 @@ const field = StateField.define<ReturnType<typeof dateHintAt>>({
   }
 });
 
-function accept(view: EditorView) {
+function accept(view: EditorView,index=0) {
   const item = view.state.field(field);
   if (!item || view.composing) return false;
-  view.dispatch({changes:{from:item.pos,insert:item.insert},selection:{anchor:item.pos+item.insert.length},scrollIntoView:true});
+  const insert=item.options[index];
+  view.dispatch({changes:{from:item.from,to:item.pos,insert},selection:{anchor:item.from+insert.length},scrollIntoView:true});
   view.focus();
   return true;
 }
@@ -63,13 +68,17 @@ export const dateHint = [
     const item = state.field(field);
     if (!item) return null;
     return {pos:item.pos,create(view) {
-      const dom = document.createElement('button');
-      dom.type = 'button';
-      dom.className = 'date-hint';
-      dom.textContent = item.date;
-      dom.title = 'Datum ergänzen (Strg/⌘ + Enter)';
-      dom.onmousedown = e=>e.preventDefault();
-      dom.onclick = ()=>{ if (view.state.field(field) === item) accept(view); };
+      const dom = document.createElement('div');
+      dom.className='date-popup';
+      item.options.forEach((date,index)=>{
+        const button=document.createElement('button');
+        button.type='button';
+        button.className='date-hint';
+        button.textContent=date;
+        button.onmousedown=e=>e.preventDefault();
+        button.onclick=()=>{ if (view.state.field(field)===item) accept(view,index); };
+        dom.append(button);
+      });
       return {dom};
     }};
   })

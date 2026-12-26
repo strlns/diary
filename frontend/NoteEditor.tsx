@@ -201,7 +201,7 @@ export function NoteEditor({book,note,notes,preview,createLinked,move,account,ch
         if (updated && transactions.some(tr => tr.docChanged)) {
           const image = transactions[0]?.annotation(imageInsert);
           const saved = image ? book.saveImage(note,updated.sliceDoc(),image.meta,image.data)
-            : book.saveNote(note.title,note.folder,updated.sliceDoc(),note.id);
+            : book.saveBody(note.id,updated.sliceDoc());
           if (!saved) return;
         }
         view.update(transactions);
@@ -273,7 +273,7 @@ export function NoteEditor({book,note,notes,preview,createLinked,move,account,ch
     command(view);
   }
   function tool(label: string, Icon: typeof Bold, command: Command) {
-    return <button type="button" class="icon" title={label} aria-label={label} onClick={() => run(command)}><Icon/></button>;
+    return <button type="button" class="icon" title={label} aria-label={label} onMouseDown={e=>e.preventDefault()} onClick={() => run(command)}><Icon/></button>;
   }
   function fileDrag(event:DragEvent) {
     const data = event.dataTransfer;

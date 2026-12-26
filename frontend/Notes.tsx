@@ -11,7 +11,7 @@ import { tableSession } from './tableSession';
 import type { AccountProfile } from './Profile';
 import { decodeImage, loadImage } from './images';
 import { useEffect, useState, useRef, useLayoutEffect, useMemo } from 'preact/hooks';
-import { BookMarked, ChevronDown, Download, Scaling, Pencil, FileText, FileSliders, Plus, Search, Trash2, Upload } from 'lucide-preact';
+import { Pin, BookMarked, ChevronDown, Download, Scaling, Pencil, FileText, FileSliders, Plus, Search, Trash2, Upload } from 'lucide-preact';
 import type { Book, Note } from './database';
 import { NoteEditor, type EditorImages } from './NoteEditor';
 import { markdown } from './markdown';
@@ -286,6 +286,15 @@ function VisualNote(props:PreviewProps & {
   </section>;
 }
 
+function validPath(path:string) {
+  return path.split('/').every(part=>part.trim()!=='' && part.trim()===part);
+}
+function PinButton({book,target,pinned}:{book:Book;target:number|string;pinned:boolean}) {
+  const title=(typeof target==='number'?'Notiz':'Ordner')+' anheften';
+  return <button class="icon" title={title} aria-label={title} aria-pressed={pinned}
+    onClick={()=>book.pin(target,!pinned)}><Pin fill={pinned?'currentColor':'none'}/></button>;
+}
+
 function RenameFolder({name,folders,save,close}:{
   name:string; folders:string[]; save:(name:string)=>boolean; close:()=>void;
 }) {
@@ -296,7 +305,7 @@ function RenameFolder({name,folders,save,close}:{
     <form class="stack" onSubmit={e=>{
       e.preventDefault();
       const next=String(new FormData(e.currentTarget).get('name') ?? '').trim();
-      if (!next) return fail('Gib einen Ordnernamen ein.');
+      if (!validPath(next) || next.startsWith(name+'/')) return fail('Gültigen Pfad außerhalb des eigenen Unterordners eingeben.');
       if (next!==name && folders.includes(next)) return fail('Dieser Ordnername ist bereits vergeben.');
       if (next!==name && !save(next)) return fail('Der Ordner konnte nicht umbenannt werden.');
       dialog.current?.close();
@@ -330,11 +339,18 @@ export function Notes({ book, focus, csrf, account, openDay, id, choose }: {
   const [folderChoice, setFolderChoice] = useState('');
   const [error, fail] = useState('');
   const current = notes.find(n => n.id === id) ?? notes[0];
-  const matches = notes.filter(n => (folder === undefined || n.folder === folder) && (!query || lower(n.title+'\n'+n.body).includes(lower(query))))
-    .sort((a,b)=>titleOrder.compare(a.title,b.title) || a.id-b.id);
-  const folders = Array.from(new Set(notes.map(n => n.folder).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'de'));
+  const pins=book.pins();
+  const matches = notes.filter(n => (folder === undefined || n.folder === folder || (folder && n.folder.startsWith(folder+'/'))) && (!query || lower(n.title+'\n'+n.body).includes(lower(query))))
+    .sort((a,b)=>Number(pins.notes.has(b.id))-Number(pins.notes.has(a.id)) || titleOrder.compare(a.title,b.title) || a.id-b.id);
+  const paths=new Set<string>();
+  for (const {folder:path} of notes) {
+    paths.add(path);
+    for (let i=path.indexOf('/');i>=0;i=path.indexOf('/',i+1)) paths.add(path.slice(0,i));
+  }
+  const folders=[...paths].filter(Boolean).sort((a,b)=>
+    Number(pins.folders.has(b))-Number(pins.folders.has(a)) || titleOrder.compare(a,b));
   useEffect(() => {
-    if (folder !== undefined && !notes.some(note => note.folder === folder)) filter(undefined);
+    if (folder !== undefined && !paths.has(folder)) filter(undefined);
   },[folder,notes]);
   const links = current && notes.filter(n => n !== current && /\[\[|diary-note:/.test(n.body) &&
     markdown(n.body).targets.some(t => linkedNote(notes,t)?.id === current.id));
@@ -392,7 +408,8 @@ export function Notes({ book, focus, csrf, account, openDay, id, choose }: {
           onChange={e => filter(e.currentTarget.value ? e.currentTarget.value.slice(1) : undefined)}>
           <option value="">Alle Ordner</option>
           {notes.some(n => !n.folder) && <option value="f">Ohne Ordner</option>}
-          {folders.map(f => <option key={f} value={'f'+f}>{f}</option>)}</select>
+          {folders.map(f => <option key={f} value={'f'+f}>{pins.folders.has(f)?'★ ':''}{f}</option>)}</select>
+          {folder && <PinButton book={book} target={folder} pinned={pins.folders.has(folder)}/>}
           {folder && <button type="button" class="icon" title="Ordner umbenennen" aria-label="Ordner umbenennen"
             onClick={()=>renameFolder(folder)}><Pencil size={16}/></button>}
         </div>}
@@ -402,7 +419,7 @@ export function Notes({ book, focus, csrf, account, openDay, id, choose }: {
           return true;
         }}/>}
         <div class="list note-list">{matches.map(n => <button key={n.id} aria-pressed={current?.id===n.id && !edit} onClick={() => select(n.id)}>
-          {current?.id===n.id && !edit ? <BookMarked/> : <FileText/>}<span>{n.title}{n.folder && <small>{n.folder}</small>}</span>
+          {pins.notes.has(n.id) ? <Pin aria-label="Angeheftet"/> : current?.id===n.id && !edit ? <BookMarked/> : <FileText/>}<span>{n.title}{n.folder && <small>{n.folder}</small>}</span>
         </button>)}
         {!matches.length && <small>{notes.length ? 'Keine Treffer' : 'Noch keine Notizen'}</small>}</div>
       </div>
@@ -418,7 +435,7 @@ export function Notes({ book, focus, csrf, account, openDay, id, choose }: {
       const chosenFolder = String(form.get('folder'));
       const destination = chosenFolder === 'new' ? String(form.get('newFolder')).trim()
         : (chosenFolder === '' ? '' : folders[Number(chosenFolder)] ?? '');
-      if (chosenFolder === 'new' && !destination) return fail('Namen für den neuen Ordner eingeben.');
+      if (chosenFolder === 'new' && !validPath(destination)) return fail('Ordnerpfad ohne leere Abschnitte eingeben.');
       const original = notes.find(n => n.id === edit.id);
       let saved: number | undefined;
       if (edit.selection) {
@@ -444,7 +461,7 @@ export function Notes({ book, focus, csrf, account, openDay, id, choose }: {
         {folders.map((f,i) => <option key={f} value={String(i)}>{f}</option>)}
         <option value="new">Neuer Ordner …</option>
       </select></label>
-      {folderChoice === 'new' && <label>Ordnername<input name="newFolder" required maxLength={80}/></label>}
+      {folderChoice === 'new' && <label>Ordnername<input name="newFolder" required placeholder="Archiv/2026" maxLength={100}/></label>}
       {moving && <label class="row leave-link">
         <input type="checkbox" name="leaveLink"/>Link zur neuen Notiz hinterlassen
       </label>}
@@ -453,6 +470,7 @@ export function Notes({ book, focus, csrf, account, openDay, id, choose }: {
     </form>}
     {current && (!edit || moving) ? <section class="panel stack note-sheet" hidden={!!moving} key={current.id}>
       <div class="row wrap note-heading"><h2 class="grow">{current.title}</h2>
+        <PinButton book={book} target={current.id} pinned={pins.notes.has(current.id)}/>
         <button class="icon" aria-label="Metadaten bearbeiten" title="Metadaten bearbeiten" onClick={() => beginEdit(current)}><FileSliders/></button>
         <button class="icon" aria-label="Markdown exportieren" onClick={() =>
           saveFile(current.title.replace(/[^\p{L}\p{N} ._-]/gu,'_')+'.md',current.body)}><Download/></button>

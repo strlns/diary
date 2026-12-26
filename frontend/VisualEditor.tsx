@@ -1,3 +1,4 @@
+import { dateHintAt } from './dateHint';
 import { Bold, Italic, Strikethrough, CodeXml, Quote, List, ListOrdered, ListChecks,
   IndentIncrease, IndentDecrease, Minus, Undo2, Redo2, FileCode } from 'lucide-preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -397,7 +398,7 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
       if (match) return {...match,target:link.dataset.linkTarget?.slice(1) ?? '',label:link.textContent};
     }
   }
-  return {ready,act,sourceRange,selectedLink,sourceBlock:():VisualBlock=>({
+  return {ready,act,sourceRange,selectedLink,prose:()=>view,sourceBlock:():VisualBlock=>({
     from:0,to:current.length,text:current,locked:false
   }),focus:()=>view?.focus(),paste(text:string) {
     if (!view || view.composing || !text || text.includes('\0')) return;
@@ -467,6 +468,8 @@ function VisualDocument({kit,source,write,tabMode,renderMarkdown,imageClipboard,
         onClick={()=>{active.current?.act('codeBlock'); active.current?.focus();}}><FileCode/></button>
     </div>
     {ready && active.current && context && tools?.(context,selection,()=>active.current?.focus(),()=>active.current?.selectedLink())}
+    {selection && selection.from===selection.to && active.current?.prose() &&
+      <VisualDates prose={active.current.prose()!} source={source} point={selection.from}/>}
     <article class="visual-document" ref={host} onPasteCapture={e=>{
       e.preventDefault(); e.stopPropagation();
       const files=Array.from(e.clipboardData?.files ?? []);
@@ -501,4 +504,50 @@ export function VisualEditor({source,...props}: Omit<Parameters<typeof VisualDoc
   if (failed) return <p role="alert">Visueller Editor nicht verfügbar. Verwende MD bearbeiten.</p>;
   if (!kit || !initial.current) return <small>Editor wird geladen …</small>;
   return <VisualDocument {...props} source={initial.current} kit={kit}/>;
+}
+
+function VisualDates({prose,source,point}:{prose:EditorView;source:SourceView;point:number}) {
+  const state=prose.state;
+  const [dismissed,dismiss]=useState<typeof state>();
+  const popup=useRef<HTMLDivElement>(null);
+  const hint=state!==dismissed && prose.hasFocus()
+    ? dateHintAt(source.state.update({selection:{anchor:point}}).state,true) : undefined;
+  function accept(index:number) {
+    if (!hint || prose.state!==state || prose.composing) return;
+    const end=state.selection.from, start=end-hint.fragment.length;
+    if (start<state.selection.$from.start() || state.doc.textBetween(start,end)!==hint.fragment) return;
+    prose.dispatch(state.tr.insertText(hint.options[index],start,end).scrollIntoView());
+    prose.focus();
+  }
+  useLayoutEffect(()=>{
+    const box=popup.current;
+    if (!box || !hint) return;
+    function place() {
+      if (prose.isDestroyed || !box) return;
+      const rect=prose.coordsAtPos(prose.state.selection.from);
+      box.style.left=Math.max(6,Math.min(rect.left,innerWidth-box.offsetWidth-6))+'px';
+      box.style.top=Math.max(4,rect.bottom+box.offsetHeight+6<innerHeight ? rect.bottom+4 : rect.top-box.offsetHeight-4)+'px';
+    }
+    function key(e:KeyboardEvent) {
+      if (e.isComposing || prose.composing) return;
+      if (e.key==='Escape') dismiss(state);
+      else if (e.key==='Enter' && (e.ctrlKey || e.metaKey)) accept(0);
+      else return;
+      e.preventDefault(); e.stopPropagation();
+    }
+    const hide=()=>dismiss(state);
+    place();
+    window.addEventListener('scroll',place,true);
+    window.addEventListener('resize',place);
+    prose.dom.addEventListener('keydown',key,true);
+    prose.dom.addEventListener('blur',hide);
+    return ()=>{
+      window.removeEventListener('scroll',place,true);
+      window.removeEventListener('resize',place);
+      prose.dom.removeEventListener('keydown',key,true);
+      prose.dom.removeEventListener('blur',hide);
+    };
+  });
+  return hint ? <div ref={popup} class="date-popup visual-dates">{hint.options.map((date,i)=>
+    <button class="date-hint" type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>accept(i)}>{date}</button>)}</div> : null;
 }

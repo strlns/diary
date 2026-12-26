@@ -77,6 +77,13 @@ aufbewahren. **Bei Verlust sind die verschlüsselten Inhalte unzugänglich.**
 bestehende Sitzungen bei der nächsten API-Anfrage ungültig. Ein bereits
 entsperrtes Fenster auf einem anderen Gerät kann weiterhin Klartext zeigen.
 
+Unter „Sicherung“ lassen sich Login- und Tresor-Passwort getrennt ändern.
+Jeweils das bisherige Passwort eingeben, das neue zweimal eintragen und
+bestätigen. Der Wechsel des Tresor-Passworts betrifft den geöffneten Tresor.
+Vorher alle anderen Tabs synchronisieren und schließen. Alte Backups und
+lokale Entwürfe behalten ihr bisheriges Passwort. Bei unterbrochenem Upload
+beide Passwörter aufbewahren und den lokalen Stand exportieren.
+
 ## Profil und Farben
 
 Nach dem Login über den Stift am Willkommensbild oder in der App über die
@@ -120,7 +127,12 @@ und dessen Anhänge. Das Serverbackup umfasst auch die Profile.
 Notizen sind nach Titel sortiert. Wähle einen Ordner im Filter, um ihn über
 das Stiftsymbol umzubenennen. Alle darin enthaltenen Notizen ziehen gemeinsam
 um. Ein Ordner „Archiv“ kann wie jeder Ordner gezielt angezeigt werden.
-Ordner bilden eine flache Liste.
+Ein Pfad wie `Archiv/2026/Reisen` legt Unterordner an. Der Filter zeigt
+auch die darunterliegenden Notizen. Beim Umbenennen zieht der gesamte
+Teilbaum mit. Die Reißzwecke neben dem Ordnerfilter oder dem Notiztitel
+heftet einen Eintrag oben in der jeweiligen Liste an. Die erste solche
+Änderung aktiviert Schema 6 im Tresor. Ältere App-Versionen können diese
+Dateien anschließend nicht mehr öffnen.
 
 ### Schreiben in Notizen
 
@@ -154,6 +166,10 @@ auf anderen Geräten nach dem erneuten Laden.
   Wochentag. Mit `@` zählt immer der nächste Termin ab morgen. Freitags liegt
   `@montag` drei Tage in der Zukunft, montags sieben. Die früheren Kurzformen
   `@+3` und `@-2` bleiben als normaler Text stehen.
+- Im Markdown-Editor und unter „Visuell“ zeigt `24.12.` zuerst das Datum
+  mit Jahreszahl und danach eine Variante mit Wochentag. `1.1` bleibt
+  ohne Vorschlag. Bei einem vorangehenden Datum auf derselben Listenebene
+  oder in derselben Tabellenspalte übernimmt der Vorschlag dessen Format.
 - Schon bei `Montag` oder `Mo,` erscheint der nächste passende Wochentag
   nach dem vorherigen Datum, ohne Bezug ab morgen. Bei `Montag, 21.`
   oder `Mo, 21.` zählt das nächstgelegene passende Datum.
@@ -421,11 +437,24 @@ npm-Archive samt transitiven Paketen liegen in `vendor/`. Das Lockfile verweist
 auf die Dateien und enthält die Integritätswerte. Bei Updates diese Verweise,
 die Archive und THIRD_PARTY_NOTICES.md gemeinsam aktualisieren.
 
-Lokal Composer, PHP ab 8.2 und Node ab 22.12 verwenden. Für die Tests empfehlen sich Node 24 und Chrome.
+Lokal Composer, PHP ab 8.2 und Node 24 verwenden. Für die Browserprüfungen Chrome installieren.
+Mit diesen Voraussetzungen funktioniert die Installation auch ohne Netz.
+
+```sh
+npm ci --offline --no-audit
+COMPOSER_DISABLE_NETWORK=1 composer install
+COMPOSER_DISABLE_NETWORK=1 composer build
+```
+
+Alle npm-Archive einschließlich plattformspezifischer Pakete liegen in
+`vendor/`. Die Versionsnummern stehen in `package.json`, die lokalen
+Pfade in `package-lock.json`. `node --test tests/vendor.test.mjs` prüft
+die Vollständigkeit und Integrität. Composer braucht aktuell nur PHP und
+dessen Erweiterungen.
 Mit nvm im Projektordner `nvm use` ausführen, falls die Shell die Version
 aus `.nvmrc` beim Verzeichniswechsel nicht automatisch aktiviert.
-Für lokale Codeprüfungen installiert `npm ci --prefix tooling` Prettier und ESLint
-in einem eigenen Verzeichnis. Das Werkzeugverzeichnis setzt Node 24 voraus.
+Prettier und ESLint gehören zu den devDependencies. Der Build übernimmt
+nur die gebündelten Assets und die in `bin/build.mjs` ausgewählten Dateien.
 `npm run lint` prüft das Frontend, `npm run lint:php` die PHP-Syntax.
 Mit `npm run format:check -- <Datei>` und `npm run format -- <Datei>`
 lässt sich Prettier gezielt auf bearbeitete Dateien anwenden.

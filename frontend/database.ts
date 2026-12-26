@@ -47,7 +47,9 @@ const migrations = [
   "ALTER TABLE notes ADD COLUMN folder TEXT NOT NULL DEFAULT '';",
   "ALTER TABLE fields ADD COLUMN empty_icon TEXT NOT NULL DEFAULT '';",
   "ALTER TABLE notes ADD COLUMN link_id TEXT NOT NULL DEFAULT '';",
-  "CREATE TABLE images(id TEXT PRIMARY KEY, size INTEGER NOT NULL, digest TEXT NOT NULL, secret TEXT NOT NULL) STRICT;"
+  "CREATE TABLE images(id TEXT PRIMARY KEY, size INTEGER NOT NULL, digest TEXT NOT NULL, secret TEXT NOT NULL) STRICT;",
+  `CREATE TABLE pinned_notes(note INTEGER PRIMARY KEY REFERENCES notes(id) ON DELETE CASCADE) STRICT;
+   CREATE TABLE pinned_folders(folder TEXT PRIMARY KEY) STRICT;`
 ];
 function migrate(db: Database, version: number, target = 4) {
   for (let i = version; i < target; i++) {
@@ -245,6 +247,9 @@ export class Book {
     return ok;
   }
   notes() { return this.read<Note>('SELECT * FROM notes ORDER BY title COLLATE NOCASE'); }
+  saveBody(id:number,body:string) {
+    return this.write('UPDATE notes SET body=? WHERE id=?',[body,id]);
+  }
   saveNote(title: string, folder: string, body: string, id?: number) {
     const ok = id
       ? this.write('UPDATE notes SET title=?,folder=?,body=? WHERE id=?', [title, folder, body, id])
@@ -284,7 +289,28 @@ export class Book {
     if (ok) return row;
   }
   renameFolder(from:string,to:string) {
-    return this.write('UPDATE notes SET folder=? WHERE folder=?',[to,from]);
+    return this.transaction(()=>{
+      this.db.run("UPDATE notes SET folder=? || substr(folder,length(?)+1) WHERE folder=? OR instr(folder,? || '/')=1",[to,from,from,from]);
+      if (this.hasPins()) this.db.run("UPDATE OR REPLACE pinned_folders SET folder=? || substr(folder,length(?)+1) WHERE folder=? OR instr(folder,? || '/')=1",[to,from,from,from]);
+    });
+  }
+  private hasPins() { return Number(scalar(this.db,'PRAGMA user_version'))>=6; }
+  pins() {
+    return {
+      notes:new Set(this.hasPins() ? this.read<{note:number}>('SELECT note FROM pinned_notes').map(row=>row.note) : []),
+      folders:new Set(this.hasPins() ? this.read<{folder:string}>('SELECT folder FROM pinned_folders').map(row=>row.folder) : [])
+    };
+  }
+  pin(target:string|number,enabled:boolean) {
+    return this.transaction(()=>{
+      for (let i=Number(scalar(this.db,'PRAGMA user_version'));i<6;i++) {
+        this.db.run(migrations[i]+' PRAGMA user_version='+(i+1));
+      }
+      const note=typeof target==='number';
+      const insert=note ? 'INSERT INTO pinned_notes VALUES (?)' : 'INSERT INTO pinned_folders VALUES (?)';
+      const remove=note ? 'DELETE FROM pinned_notes WHERE note=?' : 'DELETE FROM pinned_folders WHERE folder=?';
+      this.db.run(enabled ? insert : remove,[target]);
+    });
   }
   renameNote(note: Note, title: string, folder: string) {
     if (note.title === title) return this.saveNote(title,folder,note.body,note.id);

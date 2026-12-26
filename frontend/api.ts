@@ -109,3 +109,10 @@ export async function saveProfile(csrf: string, value: Profile, previous: Profil
   });
   return {...value, revision:(await response.json()).revision};
 }
+
+export async function changeLoginPassword(csrf:string,old:string,next:string) {
+  const result=await request('password',csrf,{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({old,next})
+  });
+  if (!(await result.json()).ok) throw Error('Login-Änderung nicht bestätigt.');
+}

@@ -1,3 +1,5 @@
+import { PasswordChange } from './PasswordChange';
+import { changeLoginPassword } from './api';
 import { Notifications, useNotifications } from './Notifications';
 import { ProfileButton, type AccountProfile } from './Profile';
 import { publish, publicRefs, type ImageRef } from './images';
@@ -186,7 +188,7 @@ export function Workspace({ expired, account, vault, user, csrf, leave, replace,
         restored.pending = [];
         if (locking.current) return;
         adopted = true;
-        replace({ book: restored, secret, revision: sync.base, restored: true, previousImages:publicRefs(book.images()) });
+        replace({ book: restored, secret:sync.currentSecret, revision: sync.base, restored: true, previousImages:publicRefs(book.images()) });
       } finally { if (!adopted) restored.close(); }
     });
   }
@@ -250,6 +252,15 @@ export function Workspace({ expired, account, vault, user, csrf, leave, replace,
           <Password label="Passwort des Backups"/>
           <button><Upload/>Backup prüfen</button>
         </form>
+        <h2>Passwörter</h2>
+        <PasswordChange kind="Login" change={(old,next)=>run(async()=>{
+          await changeLoginPassword(csrf,old,next);
+          notices.show({kind:'success',title:'Login-Passwort geändert'});
+        })}/>
+        <PasswordChange kind="Tresor" change={(old,next)=>run(async()=>{
+          await sync.changePassword(old,next);
+          notices.show({kind:'success',title:'Tresor-Passwort geändert'});
+        })}/>
         <LicenseLinks/>
       </section>}
       {page === 'Tagebuch' && <footer>← → Tag wechseln · ↑ ↓ Woche wechseln &nbsp; · &nbsp; Umschalt + ← → Monat wechseln &nbsp; · &nbsp; H Heute &nbsp; · &nbsp; Strg / ⌘ + K Suche</footer>}

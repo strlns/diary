@@ -22,6 +22,9 @@ test('session, CSRF, size, revision, isolation, logout and rate limit', async ({
     expect((await request.get(path)).status()).toBe(404);
   }
   const headers = await start(request,'alice');
+  const replacement={old:'local-test-password',next:'new-account-password'};
+  expect((await request.post('/api/password',{data:replacement})).status()).toBe(403);
+  expect((await request.post('/api/password',{headers,data:{...replacement,next:'short'}})).status()).toBe(400);
   expect((await request.post('/api/upload-limit')).status()).toBe(403);
   expect((await request.post('/api/upload-limit',{headers})).status()).toBe(204);
   expect((await request.get('/api/vault',{headers})).status()).toBe(204);

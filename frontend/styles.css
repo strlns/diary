@@ -87,8 +87,7 @@ label input,label textarea,label select { font-weight: 400; font-size: .97rem }
 .welcome { display: grid; grid-template-columns: 54% 46%; width: min(100%, 1100px); min-height: 520px;
   background: var(--surface); border: 1px solid var(--edge); border-radius: 24px; overflow: hidden;
   box-shadow: 0 30px 90px #0004 }
-.art,.banner { position: relative; overflow: hidden }
-.art { display: grid; align-items: center; min-width: 0; container-type: inline-size; background: var(--well) }
+.art { position: relative; overflow: hidden; display: grid; align-items: center; min-width: 0; container-type: inline-size; background: var(--well) }
 .art .brand { position: absolute; top: 0; margin: 3cqw 4.5cqw; font-size: clamp(1.45rem, 6cqw, 2.15rem); text-shadow: 0 2px 6px black }
 .art .brand svg { width: .94em; height: .94em }
 @media (prefers-reduced-motion: no-preference) {
@@ -142,16 +141,25 @@ header { margin-bottom: 28px }
 .alert { border-radius: 12px; background: #352922; border: 1px solid #735441; margin-bottom: 20px; padding: 16px }
 .alert .row { margin-top: 12px }
 .update-notice { justify-content: space-between; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid var(--edge) }
-.panel { background: var(--surface); border: 1px solid var(--edge); border-radius: 17px; overflow-wrap: anywhere;
+.panel { background: var(--surface); border: 1px solid var(--edge); border-radius: 12px; overflow-wrap: anywhere;
   padding: clamp(18px,2.1vw,30px); min-width: 0 }
 main > .panel { max-width: 780px }
 .journal,.notes { display: grid; gap: 24px; grid-template-columns: minmax(336px,.9fr) minmax(0,1.1fr); align-items: start }
 .calendar { padding: 0; overflow: hidden }
-.banner { height: 132px; background: #363f7a }
-.banner .landscape { height: 230%; top: -56% }
-.banner .row { position: relative; padding: 18px 20px 50px; background: linear-gradient(#16183ece,transparent) }
-.banner h2 { flex: 1; font-size: clamp(1.48rem,2vw,2rem); text-shadow: 0 2px 6px #0006 }
-.banner button { background: #17193585; border-color: #ffffff42 }
+.banner .row { padding: 10px 12px 0 18px; gap:4px }
+.banner h2 { flex:1; font-size:1.16rem }
+.banner button { border-color:var(--edge) }
+@media (min-width:781px) {
+  .workspace main { padding:22px clamp(14px,2.2vw,36px); width:min(100%,1600px) }
+  .workspace header { margin-bottom:18px }
+  .workspace h1 { font-size:2rem }
+  .workspace .journal { grid-template-columns:clamp(332px,28vw,410px) minmax(0,1fr); gap:18px }
+  .workspace .entry { padding:20px; gap:16px }
+  .heading h2 { font-size:1.65rem }
+  .workspace .day { min-height:44px }
+  .journal-markdown textarea { min-height:13rem }
+  .workspace .grid { padding:8px; gap:1px }
+}
 .grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 3px; padding: 15px 16px 12px }
 .grid b { text-align: center; font-size: .8rem; font-weight: 600; color: var(--soft); padding: 4px 0 7px }
 .day { display: grid; grid-template-rows: 1fr 15px; padding: 5px 0 1px; min-height: clamp(45px,4.2vw,61px);
@@ -230,8 +238,6 @@ footer { margin-top: 24px; font-size: .8rem }
   header button span,footer { display: none }
   header button { padding: 10px }
   .status { font-size: .79rem; margin: 0 }
-  .banner { height: 86px }
-  .banner .row { padding: 12px 15px 30px }
   .grid { padding: 8px; gap: 1px }
   .day { min-height: 43px; padding-top: 3px }
   .dates,details { padding: 8px 15px }
@@ -333,11 +339,11 @@ main:has(> .notes) header { margin-bottom: 18px }
 .note-sheet > .row:last-child { margin-top: 14px }
 .editor .cm-editor,.note-sheet article { min-height: max(47vh,calc(100dvh - 360px)) }
 .editor .cm-scroller { max-height: max(54vh,calc(100dvh - 360px)) }
-.editor button.cm-tooltip.date-hint {
+.date-popup button.date-hint {
   color: var(--accent); background: var(--selected); border: 1px solid var(--line); min-height: 32px;
   padding: 4px 10px; border-radius: 8px; font: 550 .88rem system-ui; box-shadow: 0 3px 10px #0003
 }
-.editor button.date-hint::after { content: '⌘/Ctrl ↵'; font-size: .73rem; color: var(--soft) }
+.date-popup button.date-hint:first-child::after { content: '⌘/Ctrl ↵'; font-size: .73rem; color: var(--soft) }
 .cm-editor:not(.cm-focused) .date-hint { display: none }
 .composer .date-insert { display: grid; grid-template-columns: minmax(0,1fr); padding: 12px; gap: 9px }
 .date-insert div.row { align-items: end }
@@ -359,8 +365,8 @@ main:has(> .notes) header { margin-bottom: 18px }
   .note-sheet article { padding: 12px }
 }
 @media (max-width: 780px), (pointer: coarse) {
-  .editor button.cm-tooltip.date-hint { min-height: 44px }
-  .editor button.date-hint::after { content: none }
+  .date-popup button.date-hint { min-height: 44px }
+  .date-popup button.date-hint:first-child::after { content: none }
 }
 
 .editor-bar { display: flex; align-items: center; border-bottom: 1px solid var(--edge); background: color-mix(in srgb,var(--primary) 4%,transparent) }
@@ -552,7 +558,8 @@ article .image-resize {
 .visual-diary-tools { display:grid; gap:.3rem }
 .visual-diary-tools > .row { gap:4px }
 
-.visual-diary-tools .date-hint { justify-self:start }
+.date-popup { display:grid; background:var(--surface); max-width:calc(100vw - 12px); border-radius:8px; overflow:hidden }
+.visual-dates { position:fixed; z-index:50 }
 .visual-links { padding:.65rem; border:1px solid var(--line); border-radius:.6rem }
 .visual-links .list { max-height:15rem; overflow:auto }
 .visual-image-size { margin-top:.5rem }
