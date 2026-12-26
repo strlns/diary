@@ -1,32 +1,26 @@
-import { useLayoutEffect, useState } from 'preact/hooks';
-import { CalendarDays, ChevronLeft, ChevronRight, AlignLeft, ListChecks, SlidersHorizontal } from 'lucide-preact';
-import { type Book, type Field, indicator, icons } from './database';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { ChevronLeft, ChevronRight, AlignLeft, ListChecks, SlidersHorizontal } from 'lucide-preact';
+import { type Book } from './database';
 import { JournalMarkdown } from './JournalMarkdown';
 import type { NoteTarget } from './noteLinks';
 
-export function iso(date = new Date()) {
-  return [String(date.getFullYear()).padStart(4,'0'), String(date.getMonth()+1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-');
-}
-function date(value: string) { return new Date((value.length === 11 ? '+0' : '') + value + 'T12:00:00'); }
-function offset(value: string, days: number) {
-  const d = date(value);
-  d.setDate(d.getDate() + days);
-  return iso(d);
-}
-const longDate = new Intl.DateTimeFormat('de-DE',{dateStyle:'long'});
-function format(value: string, options: Intl.DateTimeFormatOptions) {
-  return date(value).toLocaleDateString('de-DE', options);
-}
-function meaning(f: Field, yes?: boolean) {
-  return f.name + ' · ' + (f.kind === 'text' ? 'Text vorhanden' : yes === undefined ? 'Offen' : yes ? 'Ja' : 'Nein');
-}
-type Props = { book: Book; day: string; select: (day: string) => void; notes: () => void; fields: () => void; openNote:(target:NoteTarget)=>void; tabMode:'cursor'|'line' };
-export function Journal({ book, day, select, notes, fields, openNote, tabMode }: Props) {
+import { Calendar } from './Calendar';
+import { iso, offset, date, format } from './calendarDates';
+export { iso } from './calendarDates';
+
+type Props = { overview:boolean; showCalendar:()=>void; writeDay:()=>void; book: Book; day: string; select: (day: string) => void; notes: () => void; fields: () => void; openNote:(target:NoteTarget)=>void; tabMode:'cursor'|'line' };
+export function Journal({ overview, showCalendar,writeDay,book, day, select, notes, fields, openNote, tabMode }: Props) {
   const [month, setMonth] = useState(day.slice(0,7));
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focusDay = useRef(false);
+  useLayoutEffect(() => {
+    if (!overview && focusDay.current) {
+      focusDay.current = false;
+      heading.current?.focus();
+    }
+  }, [overview]);
   const first = month + '-01';
-  const start = offset(first, -((date(first).getDay()+6)%7));
   const config = book.fields();
-  const answers = book.markers(start, offset(start,41));
   const values = new Map(book.answers(day).map(a => [a.field, a.value]));
   const today = iso();
   const jump = (value: string) => {
@@ -58,49 +52,19 @@ export function Journal({ book, day, select, notes, fields, openNote, tabMode }:
     return () => window.removeEventListener('keydown', key);
   }, [day, month]);
 
+  const calendar=<Calendar book={book} month={month} day={day} jump={jump} shift={shift}
+    overview={overview} expand={showCalendar} write={()=>{focusDay.current=true; jump(day); writeDay();}}/>;
+  if (overview) return calendar;
   return <div class="journal">
-    <section class="panel calendar" aria-label="Monatskalender">
-      <div class="banner">
-        <div class="row"><h2>{format(first, { month: 'long', year: 'numeric' })}</h2>
-          <button class="icon" aria-label="Voriger Monat" onClick={() => shift(-1)}><ChevronLeft/></button>
-          <button class="icon" aria-label="Nächster Monat" onClick={() => shift(1)}><ChevronRight/></button>
-        </div>
-      </div>
-      <div class="grid">
-        {['Mo','Di','Mi','Do','Fr','Sa','So'].map(d => <b>{d}</b>)}
-        {Array.from({ length: 42 }, (_, i) => {
-          const key = offset(start, i);
-          const markers = config.flatMap(f => {
-            const value = answers.get(key + '/' + f.id);
-            const symbol = indicator(f, value);
-            return symbol ? [{ symbol, label: meaning(f, value ? value !== 'no' : undefined) }] : [];
-          });
-          const label = [longDate.format(date(key)), ...markers.map(m => m.label)].join(', ');
-          return <button class={'day' + (key.startsWith(month) ? '' : ' outside')} title={label} aria-label={label}
-            aria-pressed={key === day} aria-current={key === today ? 'date' : undefined} onClick={() => jump(key)}>
-            <span>{date(key).getDate()}</span>
-            <small>{markers.slice(0,3).map(m => m.symbol).join('')}{markers.length > 3 && '+'}</small>
-          </button>;
-        })}
-      </div>
-      <div class="dates row"><CalendarDays/>
-        <input aria-label="Datum auswählen" type="date" value={day} min="1000-01-01" max="9999-12-31"
-          onChange={e => jump(e.currentTarget.value)}/>
-        <button onClick={() => jump(iso())}>Heute</button>
-      </div>
-      <details><summary>Kalenderzeichen</summary>
-        <p>Der Ring markiert heute, die gefüllte Fläche den gewählten Tag. Ein + zeigt weitere Zeichen an.</p>
-        {config.flatMap(f => [f.yes, f.no, f.archived ? '' : f.empty_icon].map((icon,i) => icon && <p><strong>{icon} {icons[icon]}</strong> · {meaning(f,i === 2 ? undefined : i === 0)}</p>))}
-      </details>
-    </section>
-    <section class="panel entry" key={day}>
-      <div class="row heading"><div class="grow">
-        <small>{day === today ? 'Heute · ' : ''}{format(day, { weekday:'long' })}</small>
-        <h2>{format(day, { day:'numeric', month:'long', year:'numeric' })}</h2>
+    {calendar}
+    <section class="entry" key={day}>
+      <header class="row heading"><div class="grow">
+        <h1 ref={heading} tabIndex={-1}>{format(day,{weekday:'short',day:'numeric',month:'long',year:'numeric'})}</h1>
+        <small>{day===today?'Heute · ':''}<label htmlFor="journal-markdown">Tagesrückblick</label></small>
       </div>
         <button class="icon" aria-label="Voriger Tag" onClick={() => jump(offset(day,-1))}><ChevronLeft/></button>
         <button class="icon" aria-label="Nächster Tag" onClick={() => jump(offset(day,1))}><ChevronRight/></button>
-      </div>
+      </header>
       <JournalMarkdown book={book} day={day} openNote={openNote} openDay={jump} tabMode={tabMode}/>
       {config.filter(f => !f.archived).map(f => {
         const value = values.get(f.id) ?? '';

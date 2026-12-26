@@ -14,6 +14,7 @@ import { backupFile, Brand, LicenseLinks, message, password, Password, UpdateNot
 import { Artwork, ProfileButton, useProfile } from './Profile';
 import { HelpPage } from './EditorHelp';
 import './styles.css';
+import './workspace.css';
 
 function LockInfo() {
   const [visible, show] = useState(false);

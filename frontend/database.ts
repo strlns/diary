@@ -170,6 +170,11 @@ export class Book {
   answers(day: string) {
     return this.read<Answer>('SELECT * FROM answers WHERE day=?', [day]);
   }
+  excerpts(start:string,end:string) {
+    const rows=this.read<{day:string;body:string}>(
+      'SELECT day,substr(body,1,280) AS body FROM entries WHERE day BETWEEN ? AND ?', [start,end]);
+    return new Map(rows.map(row=>[row.day,row.body.trim()]));
+  }
   markers(start: string, end: string) {
     const rows = this.read<Answer>(`SELECT day,field,
       CASE WHEN kind='text' THEN substr(trim(value, char(9,10,13,32)),1,1) ELSE value END AS value

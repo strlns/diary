@@ -5,7 +5,7 @@ import { EditorView } from '@codemirror/view';
 import { markdown } from '@codemirror/lang-markdown';
 import { GFM } from '@lezer/markdown';
 import { legacyWiki } from './noteLinks';
-import { Feather } from 'lucide-preact';
+import { JournalTools } from './JournalTools';
 import type { Book } from './database';
 import { MarkdownTabs, type MarkdownMode } from './MarkdownTabs';
 import { NoteArticle } from './Notes';
@@ -39,16 +39,15 @@ export function JournalMarkdown({book,day,openNote,openDay,tabMode}:{
   },[mode,book,day]);
 
   return <section class="journal-markdown">
-    <label htmlFor="journal-markdown"><span><Feather/>Tagesrückblick</span></label>
     <MarkdownTabs mode={mode} change={next=>{
       show(next);
       if (next==='source') requestAnimationFrame(()=>raw.current?.focus());
     }}/>
     <div hidden ref={hidden}/>
-    {mode==='source' && <textarea ref={raw} id="journal-markdown" autoComplete="off" rows={4} value={body}
+    {mode==='source' && <div class="source-paper"><JournalTools input={raw}/><textarea ref={raw} id="journal-markdown" autoComplete="off" rows={4} value={body}
       placeholder="Was möchtest du festhalten?" onInput={e=>{
         if (!book.setEntry(day,e.currentTarget.value)) e.currentTarget.value=book.entry(day);
-      }}/>}
+      }}/></div>}
     {mode==='read' && <NoteArticle book={book} body={body} open={openNote} openDay={openDay} empty="Kein Tagesrückblick."/>}
     {mode==='visual' && <div class="visual-note">
       <VisualEditor key={revision} source={()=>source.current} write={()=>show('source')} tabMode={tabMode}

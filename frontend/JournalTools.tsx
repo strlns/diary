@@ -1,0 +1,97 @@
+import type { RefObject } from 'preact';
+import {
+  Heading1,
+  Heading2,
+  Bold,
+  Italic,
+  Strikethrough,
+  CodeXml,
+  Quote,
+  List,
+  ListOrdered,
+  ListChecks,
+  Link2,
+  Table2,
+  Undo2,
+  Redo2,
+} from 'lucide-preact';
+
+const tools = [
+  ['Überschrift 1', Heading1, '# '],
+  ['Überschrift 2', Heading2, '## '],
+  ['Fett', Bold, '**', '**'],
+  ['Kursiv', Italic, '*', '*'],
+  ['Durchstreichen', Strikethrough, '~~', '~~'],
+  ['Inline-Code', CodeXml, '`', '`'],
+  ['Zitat', Quote, '> '],
+  ['Liste', List, '- '],
+  ['Nummerierte Liste', ListOrdered, '1. '],
+  ['Aufgabenliste', ListChecks, '- [ ] '],
+  ['Link einfügen', Link2, '[', '](https://)'],
+  ['Tabelle einfügen', Table2, '| ', ' | Spalte |\n| --- | --- |\n|  |  |\n'],
+] as const;
+
+export function JournalTools({ input }: { input: RefObject<HTMLTextAreaElement> }) {
+  function insert(prefix: string, suffix?: string) {
+    const el = input.current!;
+    el.focus();
+    const { value, selectionStart: start, selectionEnd: end } = el;
+    const line = value.lastIndexOf('\n', start - 1) + 1;
+    const from = suffix === undefined ? Math.min(line, start) : start;
+    const selected = value.slice(from, end);
+    if (prefix === '| ' && start > line) prefix = '\n' + prefix;
+    const text =
+      suffix === undefined
+        ? selected
+            .split('\n')
+            .map((part, i) => (prefix === '1. ' ? String(i + 1) + '. ' : prefix) + part)
+            .join('\n')
+        : prefix + selected + suffix;
+    el.setSelectionRange(from, end);
+    // Keep the browser's textarea undo history when supported.
+    if (!document.execCommand('insertText', false, text)) {
+      el.setRangeText(text, from, end, 'end');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    if (suffix) el.setSelectionRange(from + prefix.length, from + prefix.length + selected.length);
+  }
+  return (
+    <div
+      class="tools journal-tools"
+      role="group"
+      aria-label="Markdown-Werkzeuge"
+      onMouseDown={(e) => e.preventDefault()}
+    >
+      {tools.map(([label, Icon, before, after]) => (
+        <button
+          type="button"
+          class="icon"
+          title={label}
+          aria-label={label}
+          onClick={() => insert(before, after)}
+        >
+          <Icon />
+        </button>
+      ))}
+      {(
+        [
+          ['Rückgängig', Undo2, 'undo'],
+          ['Wiederholen', Redo2, 'redo'],
+        ] as const
+      ).map(([label, Icon, command]) => (
+        <button
+          type="button"
+          class="icon"
+          title={label}
+          aria-label={label}
+          onClick={() => {
+            input.current?.focus();
+            document.execCommand(command);
+          }}
+        >
+          <Icon />
+        </button>
+      ))}
+    </div>
+  );
+}

@@ -4,7 +4,7 @@ import { Notifications, useNotifications } from './Notifications';
 import { ProfileButton, type AccountProfile } from './Profile';
 import { publish, publicRefs, type ImageRef } from './images';
 import { useLayoutEffect, useState, useRef } from 'preact/hooks';
-import { BookOpen, CloudCheck, CloudUpload, Download, FileText, HardDrive, LockKeyhole, LogOut, SlidersHorizontal, Upload } from 'lucide-preact';
+import { BookOpen, CalendarDays, CloudCheck, CloudUpload, Download, FileText, HardDrive, LockKeyhole, LogOut, SlidersHorizontal, Upload } from 'lucide-preact';
 import type { Book } from './database';
 import { readBackup } from './backup';
 import type { Secret } from './crypto';
@@ -19,7 +19,7 @@ import { backupFile, Brand, LicenseLinks, message, Password, password, UpdateNot
 
 export type Vault = { book: Book; secret: Secret; revision: number; draft?: Draft; restored?: boolean; scan?:boolean; previousImages?: ImageRef[]; initial?: PageState };
 type Props = { expired:boolean; account: AccountProfile; vault: Vault; user: User; csrf: string; updateAvailable: boolean; leave: (logout: boolean, broadcast?: boolean) => void; replace: (v: Vault) => void };
-const pages = { Tagebuch: BookOpen, Notizen: FileText, Felder: SlidersHorizontal, Sicherung: HardDrive };
+const pages = { Tagebuch: BookOpen, Notizen: FileText, Kalender: CalendarDays, Felder: SlidersHorizontal, Sicherung: HardDrive };
 type Page = keyof typeof pages;
 
 export function Workspace({ expired, account, vault, user, csrf, leave, replace, updateAvailable }: Props) {
@@ -213,12 +213,11 @@ export function Workspace({ expired, account, vault, user, csrf, leave, replace,
         <span class="grow" title={user.username}>{user.username}</span>
         <button class="icon" aria-label="Abmelden" title="Abmelden" onClick={() => exit(true)}><LogOut/></button>
       </div>
+      <span class="status" role="status">{status.clean ? <CloudCheck/> : <CloudUpload/>}{status.label}</span>
+      <button class="lock" onClick={() => exit(false)} aria-label="Sperren"><LockKeyhole/><span>Sperren</span></button>
     </aside>
     <main>
-      <header class="row"><h1 class="grow">{page}</h1>
-        <span class="status" role="status">{status.clean ? <CloudCheck/> : <CloudUpload/>}{status.label}</span>
-        <button onClick={() => exit(false)} aria-label="Sperren"><LockKeyhole/><span>Sperren</span></button>
-      </header>
+      {page!=='Tagebuch' && page!=='Kalender' && <header class="row"><h1>{page}</h1></header>}
       {updateAvailable && <UpdateNotice reload={reload}/>}
       {(error || status.error) && <div role="alert" class="alert">
         {error || status.error}
@@ -228,7 +227,9 @@ export function Workspace({ expired, account, vault, user, csrf, leave, replace,
           {status.error && <button onClick={() => exit(false)}>{status.conflict ? 'Serverstand laden' : 'Zur Anmeldung'}</button>}
         </div>
       </div>}
-      {page === 'Tagebuch' && <Journal book={book} day={day} select={select} tabMode={account.value.tabMode ?? 'cursor'} openNote={target=>{
+      {(page === 'Tagebuch' || page === 'Kalender') && <Journal overview={page==='Kalender'}
+        showCalendar={()=>navigate('Kalender')} writeDay={()=>navigate('Tagebuch')}
+        book={book} day={day} select={select} tabMode={account.value.tabMode ?? 'cursor'} openNote={target=>{
         const note=linkedNote(book.notes(),target);
         if (note) { navigate('Notizen'); chooseNote(note.id); }
       }} notes={() => navigate('Notizen')} fields={() => navigate('Felder')}/>}

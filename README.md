@@ -102,9 +102,13 @@ und dessen Anhänge. Das Serverbackup umfasst auch die Profile.
 
 ## Bedienung
 
-- Monat rechts oder links wechseln, dann einen Tag wählen. Die Pfeile am
-  Tagesformular wechseln direkt das Datum. Der Ring markiert heute, die
-  ausgefüllte Kachel die Auswahl. „Kalenderzeichen“ erklärt die eigenen Symbole.
+- Im „Tagebuch“ blätterst du mit den Pfeilen am Tagesformular von Tag zu Tag.
+  Im kleinen Monatskalender bleibt beim Blättern der ausgewählte Tag erhalten.
+  Der Rahmen markiert heute, die ausgefüllte Kachel die Auswahl.
+  „Kalenderzeichen“ erklärt die eigenen Symbole.
+- Unter „Kalender“ kannst du den Monat, eine Woche oder eine Liste der Tage
+  mit Einträgen ansehen. Wähle einen Tag für die Vorschau und wechsle mit
+  „Im Tagebuch öffnen“ direkt zum Tagesformular.
 - Unter „Felder“ die sechs Startfelder anpassen, sortieren, ergänzen oder
   archivieren. „Falls leer“ zeigt bei unbeantworteten aktiven Ja/Nein-Fragen das gewählte Zeichen, auch an Tagen ohne Eintrag. Es wird keine Antwort angelegt. Unter „Alle Emojis“ stehen die lokalen Unicode-18-Daten mit Suche und Kategorien bereit. Die Darstellung hängt von den installierten Schriften ab. „Offen“ entfernt die Antwort, „Nein“ ist eine eigene Antwort.
   Zeichen drücken die eigene Konfiguration aus. Es gibt keine Gesundheitswertung.
@@ -139,7 +143,7 @@ Dateien anschließend nicht mehr öffnen.
 Das Fragezeichen rechts an der Werkzeugleiste öffnet die Schreibhilfe.
 Gespeicherte Notizen öffnen sich in „Lesen“, neue direkt in „MD bearbeiten“.
 „Visuell“ (Beta) zeigt Notizen in einer durchgehenden Schreibfläche.
-Der Tagesrückblick im Kalender bietet ebenfalls „Lesen“, „MD bearbeiten“
+Der Tagesrückblick im Tagebuch bietet ebenfalls „Lesen“, „MD bearbeiten“
 und „Visuell“. Die App speichert weiterhin Markdown im vorhandenen Eintrag.
 Auf dem Handy klappt die Liste nach der Auswahl ein. Mit „Liste“ oder
 Strg/⌘ + K kommst du zurück zur Suche.

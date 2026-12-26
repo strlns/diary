@@ -1,0 +1,191 @@
+.workspace {
+  --raised: linear-gradient(#ffffff08, transparent), var(--selected);
+  --relief: inset 0 1px #ffffff0f, 0 2px 5px #0003;
+  --gutter: clamp(16px, 1.8vw, 32px);
+  --card: linear-gradient(140deg, #ffffff04, transparent 70%), var(--surface);
+  grid-template-columns: clamp(174px, 16vw, 232px) minmax(0, 1fr);
+}
+.workspace aside {background:var(--card)}
+.workspace nav button {font-weight:450;border-radius:7px}
+.workspace nav button[aria-current],.lock,.heading button,.overview .calendar-controls button,.dates button {
+  background:var(--raised); box-shadow:var(--relief); color:var(--ink);
+  border:1px solid var(--edge); border-radius:7px;
+}
+@media(min-width:941px){
+  .workspace aside {padding:0 15px 20px;overflow:auto}
+  aside::before {content:"";position:absolute;right:24px;top:0;width:17px;height:26px;
+    background:linear-gradient(90deg,#ffffff22,transparent 35% 85%,#ffffff22), var(--line);
+    clip-path:polygon(0 0,100% 0,100% 100%,50% 75%,0 100%)}
+  aside .brand {font-size:1.9rem;margin:0 0 16px;padding:27px 10px;border-bottom:1px solid var(--edge)}
+  .workspace nav button,.lock {justify-content:start;padding:7px 10px;min-height:40px}
+  .workspace nav {padding-bottom:32px}
+  .account {padding:14px 0 0}
+  .status {margin:8px 0 16px 10px;overflow-wrap:anywhere}
+  .lock {flex:none}
+}
+.workspace main:has(>.field-panel) {max-width:1020px}
+main>.field-panel {max-width:none}
+.field-panel>.row:first-child {justify-content:end}
+.workspace main:has(>.journal) {width:100%;padding:0}
+.journal {display:grid;grid-template-columns:clamp(314px,27vw,400px) minmax(0,1fr);align-items:start}
+.journal-rail {padding:var(--gutter) clamp(12px,1.5vw,24px);background:var(--side);border-right:1px solid var(--edge);min-height:100dvh}
+@media(min-width:941px){
+  .journal-rail {position:sticky;top:0;max-height:100dvh;overflow:auto;scrollbar-width:thin}
+}
+.journal .calendar,.entry-list,.day-detail,.source-paper,.visual-block-editor,.journal-markdown>article {
+  background:var(--card);border:1px solid var(--edge);border-radius:10px;box-shadow:0 4px 12px #0002;
+}
+.calendar-controls {gap:4px}
+.calendar .calendar-controls {padding:10px 8px 0 16px}
+.calendar-controls h2 {font-size:1.22rem;letter-spacing:-.02em}
+.calendar .calendar-controls h2 {font-size:1.05rem}
+.calendar-controls button,.dates button,.heading button {min-height:34px;padding:4px 10px}
+.calendar-controls .icon,.dates .icon,.heading .icon {width:34px;padding:0}
+.calendar-controls .icon {border:none;color:var(--soft)}
+.calendar .grid {padding:6px 9px 10px;gap:2px}
+.day {position:relative;display:grid;gap:0;min-height:40px;padding:3px 0 0;
+  border:1px solid transparent;border-radius:7px;font-size:.95rem;font-weight:450;font-variant-numeric:tabular-nums}
+.calendar .day {grid-template-rows:1fr 12px}
+.day small {color:var(--accent);line-height:1;overflow:hidden}
+.day i {position:absolute;width:13px;height:3px;bottom:6px;left:50%;transform:translateX(-50%);border-radius:5px;background:var(--primary)}
+.calendar small:not(:empty)+i {left:auto;right:2px;top:3px;width:4px;height:4px}
+.day i.field-dot {width:5px;height:5px}
+.day.outside {color:color-mix(in srgb,var(--soft) 72%,transparent)}
+.day[aria-current] span:first-child {text-decoration:underline;text-underline-offset:3px}
+.day[aria-current] {border-color:var(--accent)}
+.day[aria-pressed=true],.day[aria-pressed=true]:hover:not(:disabled) {
+  background:var(--raised);box-shadow:var(--relief);font-weight:700;color:var(--ink);
+}
+.day[aria-pressed=true]:not([aria-current]) {border-color:var(--line)}
+.calendar .dates,.calendar details {padding:6px 12px;font-size:.83rem}
+.dates {gap:6px}
+.dates input {padding:4px;min-height:36px;font-size:.9rem}
+.dates .icon {margin-left:0;background:none;box-shadow:none;border:0;color:var(--soft)}
+.calendar summary {padding-block:5px}
+.month-entries {margin-top:22px}
+.month-entries h3 {display:flex;align-items:center;justify-content:space-between;margin:0 4px 10px;color:var(--soft)}
+.month-entries h3 span {background:var(--selected);padding:3px 8px;border-radius:6px;font-size:.8rem}
+.entry-list {overflow:hidden}
+.entry-list button,.entry-list p {display:grid;gap:4px;text-align:left;width:100%;padding:14px;justify-content:stretch;border:0;border-radius:0}
+.entry-list button+button {border-top:1px solid var(--edge)}
+.entry-list strong {color:var(--ink)}
+.entry-list span,.day-preview>* {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;color:var(--soft);font-weight:400;font-size:.88rem}
+.entry-list button:focus-visible {outline-offset:-3px}
+.entry {padding:var(--gutter);grid-template-columns:minmax(0,1fr);min-width:0;max-width:1150px;width:100%;margin-inline:auto}
+.heading h1 {scroll-margin-top:24px}
+.workspace .heading {margin:0;gap:8px;border-bottom:1px solid var(--edge);padding:5px 0 17px}
+.workspace .heading h1 {font-size:clamp(1.45rem,1.9vw,1.85rem);margin-bottom:4px}
+.heading label {display:inline;font:inherit}
+.entry>label textarea {background:var(--surface);border-color:var(--edge)}
+.workspace footer {margin:0 var(--gutter) 18px;text-align:right}
+.workspace .options {background:var(--side);border-color:var(--edge);gap:3px;border-radius:8px;box-shadow:inset 0 2px 4px #0002}
+.workspace .options button {font-weight:450;min-height:32px}
+.workspace .options button[aria-pressed=true] {background:var(--raised);color:var(--ink);box-shadow:var(--relief);font-weight:600}
+.note-tabs.options {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;margin-bottom:15px}
+.note-tabs.options button {padding:4px}
+.source-paper,.visual-block-editor {min-width:0}
+.source-paper:focus-within,.visual-block-editor:focus-within {border-color:var(--line)}
+.source-paper textarea,.visual-note .visual-document,.journal-markdown>article {padding:18px;min-height:clamp(260px,39vh,490px)}
+.source-paper textarea,.visual-note .visual-document {background:none;border:none;box-shadow:none;border-radius:0 0 10px 10px}
+.visual-note .visual-document {margin:0}
+.visual-bar {display:grid;grid-template-columns:minmax(0,1fr) auto}
+.visual-diary-tools {display:contents}
+.visual-diary-tools>:not(.row) {grid-column:1/-1}
+.visual-bar,.tools.journal-tools {background:transparent;border-bottom:1px solid var(--edge)}
+.visual-tools.row,.visual-diary-tools>.row,.tools.journal-tools,.editor-bar .tools {
+  padding:6px;gap:1px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;
+}
+.visual-diary-tools>.row {border-left:1px solid var(--edge)}
+.visual-tools select {background:transparent;border:0;width:82px;flex:none;min-height:34px;padding:3px;color:var(--soft);font-size:.92rem}
+.visual-tools select option {background:var(--surface)}
+.visual-bar .row>.icon,.workspace .tools .icon {border:0;width:34px;min-height:34px;color:var(--soft);border-radius:5px}
+.visual-bar :focus-visible {outline-offset:-2px}
+.visual-bar .icon:hover:not(:disabled),.workspace .tools .icon:hover:not(:disabled) {background:var(--selected);color:var(--ink)}
+.visual-bar .icon[aria-pressed=true] {background:var(--selected);color:var(--ink);box-shadow:var(--relief)}
+.journal-tools button:is(:nth-child(3),:nth-child(8),:nth-child(11),:nth-child(13)),
+.visual-tools button:is(:nth-of-type(6),:nth-of-type(11)) {
+  margin-left:10px;position:relative;
+  &::before {content:"";position:absolute;left:-6px;height:18px;border-left:1px solid var(--edge)}
+}
+
+/* Kalenderübersicht */
+.overview {display:grid;grid-template-columns:minmax(0,1fr) clamp(225px,22vw,324px);gap:20px}
+.overview .calendar-controls {gap:8px;margin:26px 0}
+.overview .calendar-controls h2 {order:1;margin-left:8px}
+.overview .grid {padding:0;gap:8px}
+.overview .day {
+  padding:9px;min-height:clamp(100px,12vh,155px);background:var(--card);border-color:var(--edge);
+  grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto 1fr;align-items:start;text-align:left;
+}
+.overview .day.outside {background:var(--well)}
+.overview .day:hover {border-color:var(--line)}
+.overview .day[aria-pressed=true] {border-color:var(--primary);background:var(--raised);outline:2px solid var(--edge);outline-offset:1px}
+.overview .day:focus-visible {outline:2px solid var(--contrast)}
+.overview .day[aria-current] span:first-child {color:var(--accent)}
+.overview .day small {text-align:right;padding-top:4px}
+.overview .day i {display:none}
+.day-preview {grid-column:1/-1;margin-top:6px;min-width:0}
+.day-preview>* {font-size:.77rem;line-height:1.35}
+.day-preview span:only-child {-webkit-line-clamp:4}
+.day-preview strong {color:var(--ink);font-weight:550;margin-bottom:3px}
+.day-detail {padding:18px;align-content:start;margin-top:86px;display:grid;gap:12px}
+.day-detail>div:first-child {padding-bottom:14px;border-bottom:1px solid var(--edge)}
+.day-detail h2 {font-size:1.36rem;margin-bottom:4px}
+.review-snippet,.detail-field {padding:12px;border:1px solid var(--edge);background:#ffffff08;box-shadow:var(--relief);border-radius:8px;font-size:.92rem}
+.detail-field p {color:var(--ink);white-space:pre-wrap}
+.day-detail button {justify-content:start;padding-left:4px;border:none}
+.overview .weekly {grid-template-columns:1fr}
+.weekly b {display:none}
+.overview .weekly .day {grid-template-columns:60px 1fr auto;grid-template-rows:auto;min-height:80px;padding:14px}
+.weekly .day-preview {grid-area:1/2;margin:0}
+@media(max-width:1100px){
+  .overview {grid-template-columns:minmax(0,1fr)}
+  .day-detail {margin:0}
+}
+@media(max-width:940px){
+  .workspace aside {display:grid;grid-template-columns:1fr auto auto auto;gap:5px;padding:6px 12px}
+  .workspace nav {grid-row:2;grid-column:1/-1;justify-content:space-around}
+  .workspace nav button {justify-content:center;flex:1}
+  .lock {border:0;background:none;box-shadow:none;padding:0;width:42px}
+  .lock span {display:none}
+  .status {grid-column:2;grid-row:1;margin:0 6px;overflow-wrap:anywhere;line-height:1.2}
+  .account {grid-column:3;gap:0}
+}
+@media(max-width:780px),(pointer:coarse) {
+  .workspace .tools .icon,.visual-bar .row>.icon,.calendar-controls .icon,.heading .icon,.dates .icon {width:42px;min-height:42px}
+  .workspace .options button,.calendar-controls button,.dates button,.visual-tools select {min-height:40px}
+  .day {min-height:43px}
+}
+@media(max-width:780px){
+  .journal {display:block}
+  .journal-rail {min-height:0;border:0;background:none;padding:12px 12px 0}
+  .month-entries {display:none}
+  .entry {padding:18px 12px;gap:14px}
+  .workspace .heading {padding:0 0 12px}
+  .workspace .heading h1 {font-size:1.27rem}
+  .note-tabs.options {margin-bottom:10px;font-size:.88rem}
+  .note-tabs.options button {font-size:inherit;padding:2px}
+  .workspace nav button {font-size:.75rem}
+  .workspace aside {padding:5px 6px}
+  .workspace aside .brand {font-size:1.4rem;gap:5px}
+  .workspace .brand svg {width:24px}
+  .status {font-size:.74rem;gap:4px}
+  .calendar-page header h1 {flex-basis:100%}
+  .calendar-modes {width:100%}
+  .calendar-modes button {flex:1;padding-inline:4px}
+  .overview .calendar-controls {margin:12px 0;gap:4px}
+  .overview .calendar-controls h2 {font-size:1rem}
+  .overview .grid:not(.weekly) {gap:3px}
+  .overview .grid:not(.weekly) .day {min-height:66px;display:flex;flex-direction:column;justify-content:start;align-items:center;padding:5px 0}
+  .grid:not(.weekly) .day-preview {display:none}
+  .overview .grid:not(.weekly) .day i {display:block}
+  .overview .day small {max-width:100%;font-size:10px}
+  .visual-bar {grid-template-columns:minmax(0,1fr)}
+  .visual-diary-tools>.row {border:0;border-top:1px solid var(--edge);padding-block:1px}
+}
+@media(max-width:365px){
+  .workspace .brand svg {display:none}
+  .workspace aside {gap:1px}
+  .workspace .brand {font-size:1.25rem}
+  .status {max-width:110px}
+}

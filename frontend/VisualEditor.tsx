@@ -449,25 +449,37 @@ function VisualDocument({kit,source,write,tabMode,renderMarkdown,imageClipboard,
     const part=visualBlocks(context.text).find(b=>start+b.from<=selection!.from && start+b.to>=selection!.to);
     if (part) context={...part,from:start+part.from,to:start+part.to};
   }
+  const state=active.current?.prose()?.state;
+  function pressed(action:Action) {
+    if (!state) return;
+    const mark={bold:'strong',italic:'emphasis',strike:'strike_through',code:'inlineCode'} as Partial<Record<Action,string>>;
+    const name=mark[action];
+    if (!name) return;
+    const {from,to,empty,$from}=state.selection;
+    return empty ? (state.storedMarks ?? $from.marks()).some(m=>m.type.name===name)
+      : state.doc.rangeHasMark(from,to,state.schema.marks[name]);
+  }
   return <section class="visual-block-editor" aria-label="Visuelle Bearbeitung">
-    <div class="row wrap visual-tools" role="group" aria-label="Formatierung">
-      <select aria-label="Absatzformat" disabled={!ready} value="" onChange={e=>{
-        const level=Number(e.currentTarget.value);
-        active.current?.act(level?'heading':'paragraph',level);
-        e.currentTarget.value=''; active.current?.focus();
-      }}>
-        <option value="" disabled>Absatzformat</option>
-        <option value="0">Absatz</option>
-        {[1,2,3,4,5,6].map(level=><option key={level} value={level}>Überschrift {level}</option>)}
-      </select>
-      {actions.map(([action,label,Icon])=><button type="button" class="icon" title={label} aria-label={label}
-        disabled={!ready} key={action} onMouseDown={e=>e.preventDefault()}
-        onClick={()=>{active.current?.act(action); active.current?.focus();}}><Icon/></button>)}
-      <button type="button" class="icon" title="Codeblock" aria-label="Codeblock"
-        disabled={!ready} onMouseDown={e=>e.preventDefault()}
-        onClick={()=>{active.current?.act('codeBlock'); active.current?.focus();}}><FileCode/></button>
+    <div class="visual-bar">
+      <div class="row visual-tools" role="group" aria-label="Formatierung">
+        <select aria-label="Absatzformat" disabled={!ready} value="" onChange={e=>{
+          const level=Number(e.currentTarget.value);
+          active.current?.act(level?'heading':'paragraph',level);
+          e.currentTarget.value=''; active.current?.focus();
+        }}>
+          <option value="" disabled>Format</option>
+          <option value="0">Absatz</option>
+          {[1,2,3,4,5,6].map(level=><option key={level} value={level}>Überschrift {level}</option>)}
+        </select>
+        {actions.map(([action,label,Icon])=><button type="button" class="icon" title={label} aria-label={label}
+          disabled={!ready} key={action} aria-pressed={pressed(action)} onMouseDown={e=>e.preventDefault()}
+          onClick={()=>{active.current?.act(action); active.current?.focus();}}><Icon/></button>)}
+        <button type="button" class="icon" title="Codeblock" aria-label="Codeblock"
+          disabled={!ready} onMouseDown={e=>e.preventDefault()}
+          onClick={()=>{active.current?.act('codeBlock'); active.current?.focus();}}><FileCode/></button>
+      </div>
+      {ready && active.current && context && tools?.(context,selection,()=>active.current?.focus(),()=>active.current?.selectedLink())}
     </div>
-    {ready && active.current && context && tools?.(context,selection,()=>active.current?.focus(),()=>active.current?.selectedLink())}
     {selection && selection.from===selection.to && active.current?.prose() &&
       <VisualDates prose={active.current.prose()!} source={source} point={selection.from}/>}
     <article class="visual-document" ref={host} onPasteCapture={e=>{

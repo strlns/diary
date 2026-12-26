@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { BookOpen, Eye, EyeOff, KeyRound, RefreshCw } from 'lucide-preact';
+import { Eye, EyeOff, KeyRound, RefreshCw } from 'lucide-preact';
 import type { Bytes } from './crypto';
 
 export function LicenseLinks() {
@@ -14,7 +14,10 @@ export function LicenseLinks() {
 }
 
 export function Brand() {
-  return <div class="brand"><BookOpen size={29} strokeWidth={1.7}/>diary</div>;
+  return <div class="brand"><svg viewBox="0 0 34 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+    <path d="M17 8Q11 3 2 5v21q9-2 15 3 6-5 15-3V5Q23 3 17 8Zm0 0v21"/>
+    <path d="M22 6v11l3-2.5 3 2.5V4.5Z" fill="currentColor" stroke="none"/>
+  </svg>diary</div>;
 }
 
 export function UpdateNotice({reload}: {reload: () => void}) {

@@ -28,9 +28,13 @@
   --line:color-mix(in srgb,var(--primary) 52%,#202532);
   --soft:color-mix(in srgb,var(--primary) 22%,#c9ced6);
 }
+/* Classic scrollbars take up space, overlay scrollbars keep the full width. */
+html, .workspace aside, .journal-rail, .note-list, .editor .cm-scroller {
+  scrollbar-gutter: stable;
+}
 * { box-sizing: border-box }
 body,h1,h2,h3,p { margin: 0 }
-body { min-width: 320px }
+body { min-width: min(320px, 100%) }
 h1,h2,h3,.brand { font-family: 'Space Grotesk', system-ui, sans-serif; font-weight: 600; letter-spacing: -.035em; line-height: 1.15 }
 h1 { font-size: 2.45rem }
 h2 { font-size: 1.9rem }
@@ -144,32 +148,15 @@ header { margin-bottom: 28px }
 .panel { background: var(--surface); border: 1px solid var(--edge); border-radius: 12px; overflow-wrap: anywhere;
   padding: clamp(18px,2.1vw,30px); min-width: 0 }
 main > .panel { max-width: 780px }
-.journal,.notes { display: grid; gap: 24px; grid-template-columns: minmax(336px,.9fr) minmax(0,1.1fr); align-items: start }
+.notes { display: grid; gap: 24px; grid-template-columns: minmax(336px,.9fr) minmax(0,1.1fr); align-items: start }
 .calendar { padding: 0; overflow: hidden }
-.banner .row { padding: 10px 12px 0 18px; gap:4px }
-.banner h2 { flex:1; font-size:1.16rem }
-.banner button { border-color:var(--edge) }
 @media (min-width:781px) {
   .workspace main { padding:22px clamp(14px,2.2vw,36px); width:min(100%,1600px) }
   .workspace header { margin-bottom:18px }
   .workspace h1 { font-size:2rem }
-  .workspace .journal { grid-template-columns:clamp(332px,28vw,410px) minmax(0,1fr); gap:18px }
-  .workspace .entry { padding:20px; gap:16px }
-  .heading h2 { font-size:1.65rem }
-  .workspace .day { min-height:44px }
-  .journal-markdown textarea { min-height:13rem }
-  .workspace .grid { padding:8px; gap:1px }
 }
 .grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 3px; padding: 15px 16px 12px }
 .grid b { text-align: center; font-size: .8rem; font-weight: 600; color: var(--soft); padding: 4px 0 7px }
-.day { display: grid; grid-template-rows: 1fr 15px; padding: 5px 0 1px; min-height: clamp(45px,4.2vw,61px);
-  border: 1px solid transparent; font-size: 1rem; font-weight: 460; gap: 0; font-variant-numeric: tabular-nums }
-.day small { font-size: .78rem; color: var(--accent); line-height: 1 }
-.day.outside { color: var(--soft) }
-.day[aria-current] { border-color: var(--contrast); color: var(--contrast) }
-.day[aria-pressed=true],.day[aria-pressed=true] small,.day[aria-pressed=true]:hover:not(:disabled) {
-  background: var(--primary); color: var(--on-primary); font-weight: 700 }
-.day[aria-current][aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--surface) }
 .dates,details { border-top: 1px solid var(--edge); padding: 14px 20px }
 .dates input { flex: 1; width: 0; background: transparent; padding-left: 0; border: 0; max-width: 168px }
 .dates button { margin-left: auto }
@@ -177,9 +164,6 @@ details { font-size: .9rem }
 summary { cursor: pointer }
 details p { margin-top: 8px }
 .entry { display: grid; gap: 20px }
-.heading { padding-bottom: 20px; border-bottom: 1px solid var(--edge) }
-.heading small { color: var(--accent); font-weight: 550 }
-.heading h2 { margin-top: 4px }
 .question { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between }
 .options { display: inline-flex; width: fit-content; border: 1px solid var(--line); padding: 3px; background: var(--well); border-radius: 10px }
 .options button { min-height: 35px; border: 0; padding: 5px 12px; color: var(--soft); border-radius: 6px }
@@ -204,8 +188,7 @@ footer { margin-top: 24px; font-size: .8rem }
   .workspace { grid-template-columns: 164px minmax(0,1fr) }
   aside { padding-inline: 9px }
   .workspace main { padding-inline: 20px }
-  .journal,.notes { gap: 15px }
-  .heading h2 { font-size: 1.6rem }
+  .notes { gap: 15px }
 }
 @media (max-width: 940px) {
   .workspace { display: block }
@@ -227,7 +210,7 @@ footer { margin-top: 24px; font-size: .8rem }
   .gate { padding: 24px 23px 14px }
   .gate h1 { font-size: 2.1rem }
   .workspace main { max-width: 590px; padding: 22px 12px }
-  .journal,.notes { grid-template-columns: minmax(0,1fr) }
+  .notes { grid-template-columns: minmax(0,1fr) }
   aside { display: grid; grid-template-columns: 1fr auto; padding: 7px 12px; gap: 5px }
   aside .brand { padding: 4px; font-size: 1.7rem }
   nav { grid-row: 2; grid-column: 1/-1; justify-content: space-around; gap: 0 }
@@ -239,12 +222,10 @@ footer { margin-top: 24px; font-size: .8rem }
   header button { padding: 10px }
   .status { font-size: .79rem; margin: 0 }
   .grid { padding: 8px; gap: 1px }
-  .day { min-height: 43px; padding-top: 3px }
   .dates,details { padding: 8px 15px }
   .field { flex-wrap: wrap; gap: 1px }
   .field .grow { flex-basis: 100% }
   .list { max-height: 23vh; overflow-y: auto }
-  .heading h2 { font-size: 1.46rem }
   input,textarea,select,label input,label textarea,label select { font-size: 16px }
 }
 
@@ -332,9 +313,6 @@ main:has(> .notes) header { margin-bottom: 18px }
 .note-heading { margin-bottom: 8px; gap: 4px }
 .note-heading h2 { font-size: clamp(1.35rem,2vw,1.9rem) }
 .note-heading .icon { color: var(--soft); border: none }
-.note-tabs.options { background: none; padding: 0; border: 0; gap: 3px; margin: 0 0 -1px 12px; z-index: 1 }
-.note-tabs.options button { border: 1px solid var(--edge); border-radius: 10px 10px 0 0; padding: 7px 15px; background: var(--side) }
-.note-tabs.options button[aria-pressed=true] { background: var(--well); border-color: var(--line); border-bottom-color: var(--well); box-shadow: inset 0 2px var(--primary); color: var(--ink) }
 .note-sheet article { background: var(--well); padding: 18px; border: 1px solid var(--line); border-radius: 14px }
 .note-sheet > .row:last-child { margin-top: 14px }
 .editor .cm-editor,.note-sheet article { min-height: max(47vh,calc(100dvh - 360px)) }
@@ -361,7 +339,6 @@ main:has(> .notes) header { margin-bottom: 18px }
   .notes .note-sheet { padding: 10px }
   .note-heading { margin-bottom: 8px }
   .note-heading h2 { min-width: 6em; font-size: 1.4rem }
-  .note-tabs.options { margin-left: 8px }
   .note-sheet article { padding: 12px }
 }
 @media (max-width: 780px), (pointer: coarse) {
@@ -520,13 +497,7 @@ article table[hidden] { display:none }
 }
 
 .visual-note,.visual-block-editor { min-width:0 }
-.visual-note .visual-tools,.visual-note .visual-diary-tools { border-inline:1px solid var(--line); background:var(--well); padding:3px 6px }
-.visual-note .visual-tools { border-top:1px solid var(--line); border-radius:14px 14px 0 0 }
-.visual-note .visual-document { border-radius:0 0 14px 14px }
-.visual-tools.row { gap:3px; flex-wrap:wrap }
-.visual-tools .icon,.visual-diary-tools .icon { width:34px; min-height:34px; padding:4px }
-.visual-tools select { width:auto; min-height:34px; padding:4px }
-.visual-document .milkdown { margin:0 }
+.visual-document .milkdown { margin:0; min-height:inherit }
 .visual-document .ProseMirror { min-height:inherit; font:inherit; white-space:pre-wrap; overflow-wrap:anywhere; outline:none }
 .visual-document:focus-within { border-color:var(--primary) }
 .visual-document .ProseMirror > * { margin-bottom:1em }
@@ -545,8 +516,6 @@ article .image-resize {
   article .image-resize { width:44px; min-height:44px; opacity:.65 }
 }
 .journal-markdown textarea { display:block }
-.journal-markdown article { background:var(--well); padding:12px; border:1px solid var(--line); border-radius:12px; min-height:8rem }
-@media (max-width:520px) { .note-tabs.options button { padding-inline:8px } }
 .visual-block-editor li[data-item-type="task"] { position:relative; list-style:none; padding-inline-start:1.9rem }
 .visual-block-editor li[data-item-type="task"] > input {
   position:absolute; inset-inline-start:0; inset-block-start:0; width:24px; height:24px; min-height:0;
@@ -555,9 +524,6 @@ article .image-resize {
 .visual-block-editor li[data-item-type="task"] > p { min-height:24px; margin-block:.3rem }
 
 .visual-note.visual-drop { outline:2px dashed var(--primary); outline-offset:3px }
-.visual-diary-tools { display:grid; gap:.3rem }
-.visual-diary-tools > .row { gap:4px }
-
 .date-popup { display:grid; background:var(--surface); max-width:calc(100vw - 12px); border-radius:8px; overflow:hidden }
 .visual-dates { position:fixed; z-index:50 }
 .visual-links { padding:.65rem; border:1px solid var(--line); border-radius:.6rem }

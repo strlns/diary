@@ -28,6 +28,61 @@ async function unlock(page: Page) {
   await button(page,'Entsperren').click();
   await synced(page);
 }
+test('calendar overview shares the selected day with both diary editors',async ({page},info)=>{
+  await create(page,'calendarview');
+  const input=page.getByLabel('Tagesrückblick',{exact:true});
+  await page.getByLabel('Datum auswählen').fill('2026-12-22');
+  await page.getByRole('group',{name:'Gelesen?'}).getByText('Ja',{exact:true}).click();
+  await page.getByLabel('Datum auswählen').fill('2026-12-28');
+  await input.fill('Ein klarer Winterabend');
+  await input.selectText();
+  await button(page,'Überschrift 1').click();
+  await expect(input).toHaveValue('# Ein klarer Winterabend');
+  await input.press('ControlOrMeta+End');
+  await input.press('Enter');
+  await input.press('Enter');
+  await page.keyboard.insertText('Am Fluss entlang bis zur alten Brücke. Auf dem Rückweg waren schon die ersten Sterne zu sehen.');
+  await page.getByRole('group',{name:'Gelesen?'}).getByText('Nein',{exact:true}).click();
+  await synced(page);
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await page.screenshot({path:info.outputPath('journal.png')});
+  await button(page,'Visuell').click();
+  await expect(page.locator('.ProseMirror h1')).toHaveText('Ein klarer Winterabend');
+  await page.screenshot({path:info.outputPath('visual.png')});
+  await button(page,'Nächster Monat').click();
+  await button(page,'Kalender öffnen').click();
+  await expect(page.locator('.calendar-controls h2')).toHaveText('Januar 2027');
+  await button(page,'Voriger Monat').click();
+  await expect(page.locator('.day-detail')).toContainText('Nein');
+  await expect(page.locator('.day-detail')).toContainText('Winterabend');
+  await button(page,'Nächster Monat').click();
+  await expect(page.locator('.day-detail')).toContainText('28. Dezember 2026');
+  await button(page,'Voriger Monat').click();
+  await expect(page.locator('.day[aria-pressed=true] strong')).toHaveText('Ein klarer Winterabend');
+  await page.screenshot({path:info.outputPath('calendar.png')});
+  await button(page,'Woche').click();
+  await expect(page.locator('.day')).toHaveCount(7);
+  await button(page,'Liste').click();
+  await expect(page.locator('.entry-list button')).toHaveCount(2);
+  await page.locator('.entry-list button').filter({hasText:'22.12.2026'}).click();
+  await expect(page.locator('.day-detail')).toContainText('Ja');
+  await page.locator('.entry-list button').filter({hasText:'28.12.2026'}).click();
+  await button(page,'Monat').click();
+  for (const width of [1024,780,390,320]) {
+    await page.setViewportSize({width,height:844});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.screenshot({path:info.outputPath('calendar-mobile.png')});
+  await page.locator('.day[aria-pressed=true]').click();
+  await button(page,'Im Tagebuch öffnen').click();
+  await expect(input).toHaveValue(/Winterabend/);
+  await expect(page.getByLabel('Datum auswählen')).toHaveValue('2026-12-28');
+  await expect(page.locator('.entry h1')).toBeInViewport();
+  await page.screenshot({path:info.outputPath('journal-mobile.png'),fullPage:true});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
+
 test('nested folders and pins survive rename and reload, visual dates stay in place',async ({page})=>{
   await create(page,'newfeatures');
   await button(page,'Notizen').click();
@@ -1584,6 +1639,15 @@ test('desktop file drag over blank editor space and reading view',async ({page})
   await unlock(page);
   await button(page,'Notizen').click();
   await expect(page.locator('article img')).toHaveJSProperty('naturalWidth',192);
+  // Simulate a tall image acquiring its intrinsic size after the first layout.
+  const sheet=page.locator('.note-sheet');
+  const picture=page.locator('article img');
+  const before=await sheet.boundingBox();
+  await picture.evaluate(img=>img.style.height='150vh');
+  expect(await page.evaluate(()=>document.documentElement.scrollHeight>innerHeight)).toBe(true);
+  expect((await sheet.boundingBox())!.width).toBe(before!.width);
+  expect((await sheet.boundingBox())!.x).toBe(before!.x);
+  await picture.evaluate(img=>img.style.removeProperty('height'));
   await drop('article');
   await expect(editor).toHaveText(/diary-image:.*diary-image:/s);
   await editor.press('ControlOrMeta+z');

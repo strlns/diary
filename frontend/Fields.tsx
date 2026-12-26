@@ -35,8 +35,8 @@ export function Fields({ book }: { book: Book }) {
   const all = book.fields();
   const active = all.filter(f => !f.archived);
   if (edit) return <Edit book={book} field={edit === 'new' ? undefined : edit} done={() => setEdit(undefined)}/>;
-  return <section class="panel stack">
-    <div class="row wrap"><h2 class="grow">Deine Tagesfelder</h2>
+  return <section class="panel stack field-panel">
+    <div class="row wrap">
       <button class="primary" onClick={() => setEdit('new')}><Plus/>Neues Feld</button></div>
     <p>Du legst fest, welche Zeichen im Kalender erscheinen. „Falls leer“ zeigt ein Zeichen für offene Fragen, ohne eine Antwort zu speichern. Archivierte Felder behalten ihre früheren Antworten.</p>
     {[...active, ...all.filter(f => f.archived)].map((f,i) => <div class="row field" key={f.id}>

@@ -47,6 +47,6 @@ Die Ordnerauswahl zeigt vollständige Pfade wie `Archiv/2026`. Der Ordnerfilter 
 
 - Das Konzept liegt in `concepts-archive/WYSIWYG.md`. Die Tests verwenden weiterhin den dortigen Wochenplan.
 - ESLint und Prettier sind devDependencies. Die Offline-Installation nutzt 293 lokale npm-Archive. Der Build übernimmt keine npm-Archive ins Serverpaket.
-- Der Kalender ist kompakter. Die Suche in Tagesrückblicken bleibt deaktiviert.
+- „Tagebuch“ zeigt einen kompakten Monatskalender und auf dem Desktop die Einträge des Monats. „Kalender“ hat eine eigene Monats-, Wochen- und Listenansicht mit Tagesvorschau. Die Suche in Tagesrückblicken bleibt deaktiviert.
 - [ ] Visuellen Editor auf echten iOS- und Android-Geräten mit Bildschirmtastatur, Auswahl, Fotos, verschachtelten Aufgaben und Undo prüfen.
 - [ ] Offen, niedrigste Priorität — Bringt ein Tagfilter für Kalendereinträge und Notizen zusätzlich zu Ordnern genug Nutzen? Falls ja, Tags separat pflegen. Keine Tags aus Text oder Markdown-Überschriften ableiten.
