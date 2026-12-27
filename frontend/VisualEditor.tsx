@@ -12,8 +12,23 @@ import { calendarDate, dayLink, readDate } from './noteDates';
 import type { MarkdownNode } from '@milkdown/transformer';
 import { imageSize } from './imageMarkdown';
 import { dateHintAt } from './dateHint';
-import { Bold, Italic, Strikethrough, CodeXml, Quote, List, ListOrdered, ListChecks,
-  IndentIncrease, IndentDecrease, Minus, Undo2, Redo2, FileCode, Table2 } from 'lucide-preact';
+import {
+  Bold,
+  Italic,
+  Strikethrough,
+  CodeXml,
+  Quote,
+  List,
+  ListOrdered,
+  ListChecks,
+  IndentIncrease,
+  IndentDecrease,
+  Minus,
+  Undo2,
+  Redo2,
+  FileCode,
+  Table2,
+} from 'lucide-preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { undo, redo, isolateHistory } from '@codemirror/commands';
 import { Transaction as SourceTransaction } from '@codemirror/state';
@@ -25,907 +40,1555 @@ import type { VisualBlock } from './visualSource';
 import { syntaxTree } from '@codemirror/language';
 import { markdown } from './markdown';
 import { render, type ComponentChildren } from 'preact';
-import { visualBlocks, markdownRuns, standaloneImage, wikiPieces, afterVisualBlock } from './visualSource';
+import {
+  visualBlocks,
+  markdownRuns,
+  standaloneImage,
+  wikiPieces,
+  afterVisualBlock,
+} from './visualSource';
 
-type Kit=typeof import('./milkdownVisual');
-type RenderMarkdown = (host:HTMLElement, raw:string, locate:()=>VisualBlock|undefined,inline?:boolean)=>()=>void;
-type RenderImage = (host:HTMLElement, raw:string, save:(raw:string)=>void)=>()=>void;
+type Kit = typeof import('./milkdownVisual');
+type RenderMarkdown = (
+  host: HTMLElement,
+  raw: string,
+  locate: () => VisualBlock | undefined,
+  inline?: boolean,
+) => () => void;
+type RenderImage = (host: HTMLElement, raw: string, save: (raw: string) => void) => () => void;
 type ImageClipboard = {
-  accepts:(id:string)=>boolean;
-  insert:(files:File[])=>void;
+  accepts: (id: string) => boolean;
+  insert: (files: File[]) => void;
 };
-const imageReference=(raw:string)=>standaloneImage({text:raw,from:0,to:raw.length,locked:true});
+const imageReference = (raw: string) =>
+  standaloneImage({ text: raw, from: 0, to: raw.length, locked: true });
 
-export type VisualLink={from:number;to:number;target:string;label:string};
+export type VisualLink = { from: number; to: number; target: string; label: string };
 
-type Action='paragraph'|'heading'|'bold'|'italic'|'strike'|'code'|'codeBlock'|'quote'|'bullet'|'ordered'|'task'|'indent'|'outdent'|'rule'|'undo'|'redo';
-const unavailable='Dieser Text lässt sich visuell nicht sicher öffnen. Verwende MD bearbeiten.';
-const stale='Der Markdown-Text hat sich geändert. Wechsle erneut zu Visuell.';
-const emptyParagraph=(node:Node)=>node.type.name==='paragraph' && !node.childCount;
+type Action =
+  | 'paragraph'
+  | 'heading'
+  | 'bold'
+  | 'italic'
+  | 'strike'
+  | 'code'
+  | 'codeBlock'
+  | 'quote'
+  | 'bullet'
+  | 'ordered'
+  | 'task'
+  | 'indent'
+  | 'outdent'
+  | 'rule'
+  | 'undo'
+  | 'redo';
+const unavailable = 'Dieser Text lässt sich visuell nicht sicher öffnen. Verwende MD bearbeiten.';
+const stale = 'Der Markdown-Text hat sich geändert. Wechsle erneut zu Visuell.';
+const emptyParagraph = (node: Node) => node.type.name === 'paragraph' && !node.childCount;
 
-function sameNode(left:Node,right:Node):boolean {
-  if (left.type!==right.type || left.childCount!==right.childCount) return false;
-  const kind=left.type.name;
+function sameNode(left: Node, right: Node): boolean {
+  if (left.type !== right.type || left.childCount !== right.childCount) return false;
+  const kind = left.type.name;
   // List commands create the structural nodes before their Markdown-only
   // marker, spacing and item-number attributes have been derived.
-  if (kind==='list_item') {
-    if (left.attrs.checked!==right.attrs.checked) return false;
-  } else if (kind==='ordered_list') {
-    if (left.attrs.order!==right.attrs.order) return false;
-  } else if (kind!=='bullet_list' && !left.sameMarkup(right)) return false;
+  if (kind === 'list_item') {
+    if (left.attrs.checked !== right.attrs.checked) return false;
+  } else if (kind === 'ordered_list') {
+    if (left.attrs.order !== right.attrs.order) return false;
+  } else if (kind !== 'bullet_list' && !left.sameMarkup(right)) return false;
   if (left.isText) return left.eq(right);
-  for (let i=0;i<left.childCount;i++) {
-    if (!sameNode(left.child(i),right.child(i))) return false;
+  for (let i = 0; i < left.childCount; i++) {
+    if (!sameNode(left.child(i), right.child(i))) return false;
   }
   return true;
 }
 
-function sameContent(left:Node,right:Node) {
+function sameContent(left: Node, right: Node) {
   // A new top-level empty paragraph is a cursor position until text is entered.
-  const children=(node:Node)=>Array.from({length:node.childCount},(_,i)=>node.child(i)).filter(n=>!emptyParagraph(n));
-  const a=children(left), b=children(right);
-  return a.length===b.length && a.every((node,i)=>sameNode(node,b[i]));
+  const children = (node: Node) =>
+    Array.from({ length: node.childCount }, (_, i) => node.child(i)).filter(
+      (n) => !emptyParagraph(n),
+    );
+  const a = children(left),
+    b = children(right);
+  return a.length === b.length && a.every((node, i) => sameNode(node, b[i]));
 }
 
-function controller(kit:Kit,host:HTMLElement,source:SourceView,
-    fail:(message:string,draft?:string)=>void, selectionChanged:()=>void,tabMode:'cursor'|'line',renderMarkdown:RenderMarkdown,imageClipboard?:ImageClipboard,renderImage?:RenderImage) {
+function controller(
+  kit: Kit,
+  host: HTMLElement,
+  source: SourceView,
+  fail: (message: string, draft?: string) => void,
+  selectionChanged: () => void,
+  tabMode: 'cursor' | 'line',
+  renderMarkdown: RenderMarkdown,
+  imageClipboard?: ImageClipboard,
+  renderImage?: RenderImage,
+) {
   const {
-    Editor, rootCtx, editorViewCtx, editorViewOptionsCtx, defaultValueCtx, parserCtx, serializerCtx, commandsCtx,
-    docSchema, textSchema, paragraphAttr, paragraphSchema, headingIdGenerator, headingAttr, headingSchema,
-    hardbreakAttr, hardbreakSchema, blockquoteAttr, blockquoteSchema, codeBlockAttr, codeBlockSchema, hrAttr, hrSchema,
-    bulletListAttr, bulletListSchema, orderedListAttr, orderedListSchema, listItemAttr, listItemSchema,
-    emphasisAttr, emphasisSchema, strongAttr, strongSchema, inlineCodeAttr, inlineCodeSchema,
-    extendListItemSchemaForTask, strikethroughAttr, strikethroughSchema, remarkGFMPlugin, commonmarkRemark,
-    remarkPreserveEmptyLinePlugin, splitListItemCommand, syncListOrderPlugin,
-    taskCheckboxPlugin, toggleBlockquoteCommand, toggleBulletListCommand, toggleOrderedListCommand, toggleTaskListCommand,
-    baseKeymap, setBlockType, toggleMark, liftListItem, sinkListItem, NodeSelection, TextSelection, Fragment, $nodeSchema, $markSchema, $remark
-  }=kit;
+    Editor,
+    rootCtx,
+    editorViewCtx,
+    editorViewOptionsCtx,
+    defaultValueCtx,
+    parserCtx,
+    serializerCtx,
+    commandsCtx,
+    docSchema,
+    textSchema,
+    paragraphAttr,
+    paragraphSchema,
+    headingIdGenerator,
+    headingAttr,
+    headingSchema,
+    hardbreakAttr,
+    hardbreakSchema,
+    blockquoteAttr,
+    blockquoteSchema,
+    codeBlockAttr,
+    codeBlockSchema,
+    hrAttr,
+    hrSchema,
+    bulletListAttr,
+    bulletListSchema,
+    orderedListAttr,
+    orderedListSchema,
+    listItemAttr,
+    listItemSchema,
+    emphasisAttr,
+    emphasisSchema,
+    strongAttr,
+    strongSchema,
+    inlineCodeAttr,
+    inlineCodeSchema,
+    extendListItemSchemaForTask,
+    strikethroughAttr,
+    strikethroughSchema,
+    remarkGFMPlugin,
+    commonmarkRemark,
+    remarkPreserveEmptyLinePlugin,
+    splitListItemCommand,
+    syncListOrderPlugin,
+    taskCheckboxPlugin,
+    toggleBlockquoteCommand,
+    toggleBulletListCommand,
+    toggleOrderedListCommand,
+    toggleTaskListCommand,
+    baseKeymap,
+    setBlockType,
+    toggleMark,
+    liftListItem,
+    sinkListItem,
+    NodeSelection,
+    TextSelection,
+    Fragment,
+    $nodeSchema,
+    $markSchema,
+    $remark,
+  } = kit;
 
-  const locations=new WeakMap<HTMLElement,()=>VisualBlock|undefined>();
-  let snapshot=source.state.doc;
-  let current=source.state.sliceDoc();
-  let view:EditorView|undefined;
-  let live=true;
-  let escapeTab=false;
-  let structure=false;
-  let wrote=false;
-  let editingTable=false;
-  const check=()=>{
-    if (!live || !source.dom.isConnected || source.state.doc!==snapshot) throw Error(stale);
+  const locations = new WeakMap<HTMLElement, () => VisualBlock | undefined>();
+  let snapshot = source.state.doc;
+  let current = source.state.sliceDoc();
+  let view: EditorView | undefined;
+  let live = true;
+  let escapeTab = false;
+  let structure = false;
+  let wrote = false;
+  let editingTable = false;
+  const check = () => {
+    if (!live || !source.dom.isConnected || source.state.doc !== snapshot) throw Error(stale);
   };
-  const calendarLink=$markSchema('calendar_link',()=>({
-    attrs:{href:{},title:{default:null}},
-    inclusive:false,
-    toDOM:mark=>['span',{'data-day':mark.attrs.href.slice(10),class:'visual-day-link'},0],
-    parseMarkdown:{
-      match:node=>node.type==='link' && typeof node.url==='string' &&
-        node.url.startsWith('diary-day:') && !!calendarDate(node.url.slice(10)),
-      runner:(state,node,type)=>{
-        state.openMark(type,{href:node.url,title:node.title ?? null});
+  const calendarLink = $markSchema('calendar_link', () => ({
+    attrs: { href: {}, title: { default: null } },
+    inclusive: false,
+    toDOM: (mark) => [
+      'span',
+      { 'data-day': mark.attrs.href.slice(10), class: 'visual-day-link' },
+      0,
+    ],
+    parseMarkdown: {
+      match: (node) =>
+        node.type === 'link' &&
+        typeof node.url === 'string' &&
+        node.url.startsWith('diary-day:') &&
+        !!calendarDate(node.url.slice(10)),
+      runner: (state, node, type) => {
+        state.openMark(type, { href: node.url, title: node.title ?? null });
         state.next(node.children);
         state.closeMark(type);
-      }
+      },
     },
-    toMarkdown:{
-      match:mark=>mark.type.name==='calendar_link',
-      runner:(state,mark)=>{state.withMark(mark,'link',undefined,{url:mark.attrs.href,title:mark.attrs.title});}
-    }
+    toMarkdown: {
+      match: (mark) => mark.type.name === 'calendar_link',
+      runner: (state, mark) => {
+        state.withMark(mark, 'link', undefined, { url: mark.attrs.href, title: mark.attrs.title });
+      },
+    },
   }));
-  const parseInline=$remark('diary-inline',()=>()=> (root,file)=>{
-    const source=String(file.value);
-    function walk(parent:MarkdownNode) {
-      const children=parent.children ?? [];
-      for (let i=0;i<children.length;i++) {
-        const node=children[i];
-        const start=node.position?.start.offset, end=node.position?.end.offset;
-        const rawSource=start===undefined || end===undefined ? undefined : source.slice(start,end);
-        if (node.type==='text' && rawSource===node.value && rawSource?.includes('[[') && parent.type!=='link') {
-          const pieces=wikiPieces(rawSource);
-          if (!pieces.some(piece=>piece.link)) continue;
-          children.splice(i,1,...pieces.map(({raw,link})=>({type:link?'diaryNoteLink':'text',value:raw})));
-          i+=pieces.length-1;
-        } else if (node.type==='link' && typeof node.url==='string' && linkId(node.url) && rawSource) {
-          children[i]={...node,type:'diaryNoteLink',value:rawSource};
-        } else if (node.type==='image' && renderImage) {
-          if (start===undefined || end===undefined) continue;
-          const next=children[i+1];
-          const size=next?.type==='text' && next.position?.start.offset===end ? imageSize(source.slice(end)) : undefined;
-          const suffix=size && typeof next.value==='string' && next.value.startsWith(size.raw) ? size.raw : '';
-          const raw=source.slice(start,end)+suffix;
+  const parseInline = $remark('diary-inline', () => () => (root, file) => {
+    const source = String(file.value);
+    function walk(parent: MarkdownNode) {
+      const children = parent.children ?? [];
+      for (let i = 0; i < children.length; i++) {
+        const node = children[i];
+        const start = node.position?.start.offset,
+          end = node.position?.end.offset;
+        const rawSource =
+          start === undefined || end === undefined ? undefined : source.slice(start, end);
+        if (
+          node.type === 'text' &&
+          rawSource === node.value &&
+          rawSource?.includes('[[') &&
+          parent.type !== 'link'
+        ) {
+          const pieces = wikiPieces(rawSource);
+          if (!pieces.some((piece) => piece.link)) continue;
+          children.splice(
+            i,
+            1,
+            ...pieces.map(({ raw, link }) => ({
+              type: link ? 'diaryNoteLink' : 'text',
+              value: raw,
+            })),
+          );
+          i += pieces.length - 1;
+        } else if (
+          node.type === 'link' &&
+          typeof node.url === 'string' &&
+          linkId(node.url) &&
+          rawSource
+        ) {
+          children[i] = { ...node, type: 'diaryNoteLink', value: rawSource };
+        } else if (node.type === 'image' && renderImage) {
+          if (start === undefined || end === undefined) continue;
+          const next = children[i + 1];
+          const size =
+            next?.type === 'text' && next.position?.start.offset === end
+              ? imageSize(source.slice(end))
+              : undefined;
+          const suffix =
+            size && typeof next.value === 'string' && next.value.startsWith(size.raw)
+              ? size.raw
+              : '';
+          const raw = source.slice(start, end) + suffix;
           if (!imageReference(raw)) continue;
-          children[i]={...node,type:'diaryImage',value:raw};
+          children[i] = { ...node, type: 'diaryImage', value: raw };
           if (suffix) {
-            next.value=String(next.value).slice(suffix.length);
-            if (!next.value) children.splice(i+1,1);
+            next.value = String(next.value).slice(suffix.length);
+            if (!next.value) children.splice(i + 1, 1);
           }
         } else walk(node);
       }
     }
     walk(root as unknown as MarkdownNode);
   });
-  const noteLink=$nodeSchema('diary_note_link',()=>({
-    inline:true,
-    group:'inline',
-    atom:true,
-    selectable:false,
-    attrs:{raw:{}},
-    toDOM:node=>['span',{},node.attrs.raw],
-    parseMarkdown:{
-      match:node=>node.type==='diaryNoteLink',
-      runner:(state,node,type)=>{state.addNode(type,{raw:node.value});}
+  const noteLink = $nodeSchema('diary_note_link', () => ({
+    inline: true,
+    group: 'inline',
+    atom: true,
+    selectable: false,
+    attrs: { raw: {} },
+    toDOM: (node) => ['span', {}, node.attrs.raw],
+    parseMarkdown: {
+      match: (node) => node.type === 'diaryNoteLink',
+      runner: (state, node, type) => {
+        state.addNode(type, { raw: node.value });
+      },
     },
-    toMarkdown:{
-      match:node=>node.type.name==='diary_note_link',
-      runner:(state,node)=>{state.addNode('html',undefined,node.attrs.raw);}
-    }
-  }));
-  const diaryImage=$nodeSchema('diary_image',()=>({
-    inline:true,
-    group:'inline',
-    atom:true,
-    attrs:{raw:{}},
-    toDOM:()=>['span'],
-    parseMarkdown:{
-      match:node=>node.type==='diaryImage',
-      runner:(state,node,type)=>{state.addNode(type,{raw:node.value});}
+    toMarkdown: {
+      match: (node) => node.type.name === 'diary_note_link',
+      runner: (state, node) => {
+        state.addNode('html', undefined, node.attrs.raw);
+      },
     },
-    toMarkdown:{
-      match:node=>node.type.name==='diary_image',
-      runner:(state,node)=>{state.addNode('html',undefined,node.attrs.raw);}
-    }
   }));
-  const preservedMarkdown=$nodeSchema('preserved_markdown',()=>({
-    group:'block',
-    atom:true,
-    selectable:false,
-    isolating:true,
+  const diaryImage = $nodeSchema('diary_image', () => ({
+    inline: true,
+    group: 'inline',
+    atom: true,
+    attrs: { raw: {} },
+    toDOM: () => ['span'],
+    parseMarkdown: {
+      match: (node) => node.type === 'diaryImage',
+      runner: (state, node, type) => {
+        state.addNode(type, { raw: node.value });
+      },
+    },
+    toMarkdown: {
+      match: (node) => node.type.name === 'diary_image',
+      runner: (state, node) => {
+        state.addNode('html', undefined, node.attrs.raw);
+      },
+    },
+  }));
+  const preservedMarkdown = $nodeSchema('preserved_markdown', () => ({
+    group: 'block',
+    atom: true,
+    selectable: false,
+    isolating: true,
 
-    attrs:{raw:{}},
-    toDOM:()=>['div'],
-    parseMarkdown:{match:()=>false,runner:()=>{}},
-    toMarkdown:{
-      match:node=>node.type.name==='preserved_markdown',
-      runner:(state,node)=>{state.addNode('html',undefined,node.attrs.raw);}
-    }
+    attrs: { raw: {} },
+    toDOM: () => ['div'],
+    parseMarkdown: { match: () => false, runner: () => {} },
+    toMarkdown: {
+      match: (node) => node.type.name === 'preserved_markdown',
+      runner: (state, node) => {
+        state.addNode('html', undefined, node.attrs.raw);
+      },
+    },
   }));
-  const editor=Editor.make().config(ctx=>{
-    ctx.set(rootCtx,host);
-    // Keep editing disabled until the source has passed the round-trip check.
-    ctx.set(defaultValueCtx,'');
-    ctx.set(editorViewOptionsCtx,{
-      editable:()=>false,
-      attributes:{'aria-label':'Visueller Text',role:'textbox','aria-multiline':'true'},
-      dispatchTransaction:dispatch,
-      nodeViews:{
-        diary_note_link(node,_view,getPos) {
-          const dom=document.createElement('span');
-          dom.className='visual-note-link';
-          dom.contentEditable='false';
-          const locate=()=>{
-            const pos=getPos();
-            if (pos===undefined) return;
-            check();
-            const from=sourcePosition(pos), to=sourcePosition(pos+node.nodeSize);
-            if (from===undefined || to===undefined || current.slice(from,to)!==node.attrs.raw) return;
-            return {from,to,text:node.attrs.raw,locked:false};
-          };
-          locations.set(dom,locate);
-          const destroy=renderMarkdown(dom,node.attrs.raw,locate,true);
-          dom.addEventListener('mousedown',e=>e.preventDefault());
-          return {dom,destroy,ignoreMutation:()=>true,stopEvent:e=>e.type==='click' || e.type==='mousedown'};
-        },
-        diary_image(node,view,getPos) {
-          const dom=document.createElement('span');
-          dom.className='visual-image';
-          dom.contentEditable='false';
-          const destroy=renderImage?.(dom,node.attrs.raw,raw=>{
-            const pos=getPos();
-            if (pos===undefined || view.state.doc.nodeAt(pos)!==node || !imageReference(raw)) throw Error(stale);
-            if (raw===node.attrs.raw) return;
-            structure=true;
-            const prev=view.state.doc;
-            try { view.dispatch(view.state.tr.setNodeMarkup(pos,undefined,{raw})); }
-            finally { structure=false; }
-            if (view.state.doc===prev) throw Error('Anzeigegröße konnte nicht gespeichert werden.');
-            view.focus();
-          });
-          dom.addEventListener('mousedown',e=>{
-            if (e.button!==0 || !(e.target instanceof HTMLImageElement)) return;
-            const pos=getPos();
-            if (pos===undefined) return;
-            e.preventDefault();
-            view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc,pos)));
-            view.focus();
-          });
-          return {dom,destroy,ignoreMutation:()=>true,stopEvent:e=>e.target instanceof HTMLElement && e.target!==dom};
-        },
-        preserved_markdown(node,view,getPos) {
-          const dom=document.createElement('div');
-          dom.className='preserved-markdown';
-          dom.contentEditable='false';
-          const locate=()=>{
-            const position=getPos();
-            if (position===undefined) return;
-            let index=0;
-            view.state.doc.forEach((previous,offset)=>{
-              if (offset<position && previous.type===node.type && previous.attrs.raw===node.attrs.raw) index++;
+  const editor = Editor.make()
+    .config((ctx) => {
+      ctx.set(rootCtx, host);
+      // Keep editing disabled until the source has passed the round-trip check.
+      ctx.set(defaultValueCtx, '');
+      ctx.set(editorViewOptionsCtx, {
+        editable: () => false,
+        attributes: { 'aria-label': 'Visueller Text', role: 'textbox', 'aria-multiline': 'true' },
+        dispatchTransaction: dispatch,
+        nodeViews: {
+          diary_note_link(node, _view, getPos) {
+            const dom = document.createElement('span');
+            dom.className = 'visual-note-link';
+            dom.contentEditable = 'false';
+            const locate = () => {
+              const pos = getPos();
+              if (pos === undefined) return;
+              check();
+              const from = sourcePosition(pos),
+                to = sourcePosition(pos + node.nodeSize);
+              if (
+                from === undefined ||
+                to === undefined ||
+                current.slice(from, to) !== node.attrs.raw
+              )
+                return;
+              return { from, to, text: node.attrs.raw, locked: false };
+            };
+            locations.set(dom, locate);
+            const destroy = renderMarkdown(dom, node.attrs.raw, locate, true);
+            dom.addEventListener('mousedown', (e) => e.preventDefault());
+            return {
+              dom,
+              destroy,
+              ignoreMutation: () => true,
+              stopEvent: (e) => e.type === 'click' || e.type === 'mousedown',
+            };
+          },
+          diary_image(node, view, getPos) {
+            const dom = document.createElement('span');
+            dom.className = 'visual-image';
+            dom.contentEditable = 'false';
+            const destroy = renderImage?.(dom, node.attrs.raw, (raw) => {
+              const pos = getPos();
+              if (pos === undefined || view.state.doc.nodeAt(pos) !== node || !imageReference(raw))
+                throw Error(stale);
+              if (raw === node.attrs.raw) return;
+              structure = true;
+              const prev = view.state.doc;
+              try {
+                view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, { raw }));
+              } finally {
+                structure = false;
+              }
+              if (view.state.doc === prev)
+                throw Error('Anzeigegröße konnte nicht gespeichert werden.');
+              view.focus();
             });
-            return visualBlocks(current).filter(b=>b.locked && b.text===node.attrs.raw)[index];
-          };
-          locations.set(dom,locate);
-          const destroy=renderMarkdown(dom,node.attrs.raw,locate);
-          const article=dom.querySelector('article');
-          const table=article && tablesIn(node.attrs.raw,article).find(target=>target.valid && target.source===node.attrs.raw);
-          const controls=table ? document.createElement('div') : undefined;
-          if (table && controls) {
-            dom.prepend(controls);
-            render(<VisualTableBlock table={table.table} begin={()=>{
-              const block=locate();
-              if (!block) throw Error(stale);
-              return beginTable(block,table.table);
-            }}/>,controls);
-          }
-          dom.addEventListener('mousedown',e=>{
-            if (e.target instanceof Element && e.target.closest('[data-day],[data-wiki],a[data-link-source]')) e.preventDefault();
-          });
-          dom.addEventListener('mousedown',e=>{
-            if (e.button!==0 || !imageClipboard || !imageReference(node.attrs.raw) ||
-                !(e.target instanceof HTMLImageElement)) return;
-            const pos=getPos();
-            if (pos===undefined) return;
-            e.preventDefault();
-            view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc,pos)));
-            view.focus();
-          });
-          return {dom,destroy() {
-            if (controls) render(null,controls);
-            destroy();
-          },ignoreMutation:()=>true,stopEvent:e=>e.type==='click' || e.type==='mousedown' ||
-            e.target instanceof Element && !!e.target.closest('.visual-table')};
-        }
-      },
-      handleKeyDown(v,e) {
-        if (e.isComposing || v.composing) return false;
-        const key=e.key.toLowerCase(), leave=escapeTab;
-        escapeTab=key==='escape';
-        if ((e.metaKey || e.ctrlKey) && (key==='z' || key==='y')) {
-          act(e.shiftKey || key==='y' ? 'redo' : 'undo');
-          return true;
-        }
-        if ((e.metaKey || e.ctrlKey) && (key==='b' || key==='i')) {
-          act(key==='b'?'bold':'italic');
-          return true;
-        }
-        if (key==='tab') {
-          if (leave) return false;
-          if (act(e.shiftKey?'outdent':'indent')) return true;
-          if (e.shiftKey) return false;
-          const from=tabMode==='line' ? v.state.selection.$from.start() : undefined;
-          v.dispatch(v.state.tr.insertText(tabMode==='line'?'  ':'	',from)); return true;
-        }
-        if (e.metaKey || e.ctrlKey || e.altKey) return false;
-        const {$head,empty}=v.state.selection;
-        if (empty && $head.depth===1 && (key==='backspace' || key==='delete')) {
-          const backward=key==='backspace';
-          const atEdge=backward ? !$head.parentOffset : $head.parentOffset===$head.parent.content.size;
-          const index=$head.index(0)+(backward ? -1 : 1);
-          // Keep the caret in text beside an image or another protected block.
-          if (atEdge && v.state.doc.maybeChild(index)?.type.name==='preserved_markdown') return true;
-        }
-        if (key==='enter') {
-          structure=true;
-          try {
-            if (e.shiftKey && v.state.selection.$from.parent.type.name!=='code_block') {
-              v.dispatch(v.state.tr.replaceSelectionWith(v.state.schema.nodes.hardbreak.create())); return true;
+            dom.addEventListener('mousedown', (e) => {
+              if (e.button !== 0 || !(e.target instanceof HTMLImageElement)) return;
+              const pos = getPos();
+              if (pos === undefined) return;
+              e.preventDefault();
+              view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+              view.focus();
+            });
+            return {
+              dom,
+              destroy,
+              ignoreMutation: () => true,
+              stopEvent: (e) => e.target instanceof HTMLElement && e.target !== dom,
+            };
+          },
+          preserved_markdown(node, view, getPos) {
+            const dom = document.createElement('div');
+            dom.className = 'preserved-markdown';
+            dom.contentEditable = 'false';
+            const locate = () => {
+              const position = getPos();
+              if (position === undefined) return;
+              let index = 0;
+              view.state.doc.forEach((previous, offset) => {
+                if (
+                  offset < position &&
+                  previous.type === node.type &&
+                  previous.attrs.raw === node.attrs.raw
+                )
+                  index++;
+              });
+              return visualBlocks(current).filter((b) => b.locked && b.text === node.attrs.raw)[
+                index
+              ];
+            };
+            locations.set(dom, locate);
+            const destroy = renderMarkdown(dom, node.attrs.raw, locate);
+            const article = dom.querySelector('article');
+            const table =
+              article &&
+              tablesIn(node.attrs.raw, article).find(
+                (target) => target.valid && target.source === node.attrs.raw,
+              );
+            const controls = table ? document.createElement('div') : undefined;
+            if (table && controls) {
+              dom.prepend(controls);
+              render(
+                <VisualTableBlock
+                  table={table.table}
+                  begin={() => {
+                    const block = locate();
+                    if (!block) throw Error(stale);
+                    return beginTable(block, table.table);
+                  }}
+                />,
+                controls,
+              );
             }
-            if (editor.ctx.get(commandsCtx).call(splitListItemCommand.key)) return true;
-            return baseKeymap.Enter(v.state,v.dispatch,v);
-          } finally { structure=false; }
-        }
-        return baseKeymap[e.key]?.(v.state,v.dispatch,v) ?? false;
-      },
-      handleDOMEvents:{
-        copy: (v,e)=>copyImage(v,e,false),
-        cut: (v,e)=>copyImage(v,e,true),
-        beforeinput(_v,e) {
-          if (e.inputType!=='historyUndo' && e.inputType!=='historyRedo') return false;
-          e.preventDefault(); act(e.inputType==='historyUndo'?'undo':'redo'); return true;
-        }
-      }
-    });
-  }).use([preservedMarkdown,calendarLink,noteLink,parseInline,...(renderImage?[diaryImage]:[]),docSchema,textSchema,paragraphAttr,paragraphSchema,headingIdGenerator,headingAttr,headingSchema,
-    hardbreakAttr,hardbreakSchema,blockquoteAttr,blockquoteSchema,codeBlockAttr,codeBlockSchema,hrAttr,hrSchema,
-    bulletListAttr,bulletListSchema,orderedListAttr,orderedListSchema,listItemAttr,listItemSchema,
-    emphasisAttr,emphasisSchema,strongAttr,strongSchema,inlineCodeAttr,inlineCodeSchema,
-    extendListItemSchemaForTask,strikethroughAttr,strikethroughSchema,remarkGFMPlugin,
-    commonmarkRemark.filter(p=>!remarkPreserveEmptyLinePlugin.includes(p)),
-    splitListItemCommand,syncListOrderPlugin,taskCheckboxPlugin,toggleBlockquoteCommand,toggleBulletListCommand,
-    toggleOrderedListCommand,toggleTaskListCommand].flat());
-  const parseMarkdown=(text:string)=>editor.ctx.get(parserCtx)(text);
-  function parse(text:string) {
-    const schema=view!.state.schema;
-    const nodes:Node[]=[];
+            dom.addEventListener('mousedown', (e) => {
+              if (
+                e.target instanceof Element &&
+                e.target.closest('[data-day],[data-wiki],a[data-link-source]')
+              )
+                e.preventDefault();
+            });
+            dom.addEventListener('mousedown', (e) => {
+              if (
+                e.button !== 0 ||
+                !imageClipboard ||
+                !imageReference(node.attrs.raw) ||
+                !(e.target instanceof HTMLImageElement)
+              )
+                return;
+              const pos = getPos();
+              if (pos === undefined) return;
+              e.preventDefault();
+              view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+              view.focus();
+            });
+            return {
+              dom,
+              destroy() {
+                if (controls) render(null, controls);
+                destroy();
+              },
+              ignoreMutation: () => true,
+              stopEvent: (e) =>
+                e.type === 'click' ||
+                e.type === 'mousedown' ||
+                (e.target instanceof Element && !!e.target.closest('.visual-table')),
+            };
+          },
+        },
+        handleKeyDown(v, e) {
+          if (e.isComposing || v.composing) return false;
+          const key = e.key.toLowerCase(),
+            leave = escapeTab;
+          escapeTab = key === 'escape';
+          if ((e.metaKey || e.ctrlKey) && (key === 'z' || key === 'y')) {
+            act(e.shiftKey || key === 'y' ? 'redo' : 'undo');
+            return true;
+          }
+          if ((e.metaKey || e.ctrlKey) && (key === 'b' || key === 'i')) {
+            act(key === 'b' ? 'bold' : 'italic');
+            return true;
+          }
+          if (key === 'tab') {
+            if (leave) return false;
+            if (act(e.shiftKey ? 'outdent' : 'indent')) return true;
+            if (e.shiftKey) return false;
+            const from = tabMode === 'line' ? v.state.selection.$from.start() : undefined;
+            v.dispatch(v.state.tr.insertText(tabMode === 'line' ? '  ' : '	', from));
+            return true;
+          }
+          if (e.metaKey || e.ctrlKey || e.altKey) return false;
+          const { $head, empty } = v.state.selection;
+          if (empty && $head.depth === 1 && (key === 'backspace' || key === 'delete')) {
+            const backward = key === 'backspace';
+            const atEdge = backward
+              ? !$head.parentOffset
+              : $head.parentOffset === $head.parent.content.size;
+            const index = $head.index(0) + (backward ? -1 : 1);
+            // Keep the caret in text beside an image or another protected block.
+            if (atEdge && v.state.doc.maybeChild(index)?.type.name === 'preserved_markdown')
+              return true;
+          }
+          if (key === 'enter') {
+            structure = true;
+            try {
+              if (e.shiftKey && v.state.selection.$from.parent.type.name !== 'code_block') {
+                v.dispatch(
+                  v.state.tr.replaceSelectionWith(v.state.schema.nodes.hardbreak.create()),
+                );
+                return true;
+              }
+              if (editor.ctx.get(commandsCtx).call(splitListItemCommand.key)) return true;
+              return baseKeymap.Enter(v.state, v.dispatch, v);
+            } finally {
+              structure = false;
+            }
+          }
+          return baseKeymap[e.key]?.(v.state, v.dispatch, v) ?? false;
+        },
+        handleDOMEvents: {
+          copy: (v, e) => copyImage(v, e, false),
+          cut: (v, e) => copyImage(v, e, true),
+          beforeinput(_v, e) {
+            if (e.inputType !== 'historyUndo' && e.inputType !== 'historyRedo') return false;
+            e.preventDefault();
+            act(e.inputType === 'historyUndo' ? 'undo' : 'redo');
+            return true;
+          },
+        },
+      });
+    })
+    .use(
+      [
+        preservedMarkdown,
+        calendarLink,
+        noteLink,
+        parseInline,
+        ...(renderImage ? [diaryImage] : []),
+        docSchema,
+        textSchema,
+        paragraphAttr,
+        paragraphSchema,
+        headingIdGenerator,
+        headingAttr,
+        headingSchema,
+        hardbreakAttr,
+        hardbreakSchema,
+        blockquoteAttr,
+        blockquoteSchema,
+        codeBlockAttr,
+        codeBlockSchema,
+        hrAttr,
+        hrSchema,
+        bulletListAttr,
+        bulletListSchema,
+        orderedListAttr,
+        orderedListSchema,
+        listItemAttr,
+        listItemSchema,
+        emphasisAttr,
+        emphasisSchema,
+        strongAttr,
+        strongSchema,
+        inlineCodeAttr,
+        inlineCodeSchema,
+        extendListItemSchemaForTask,
+        strikethroughAttr,
+        strikethroughSchema,
+        remarkGFMPlugin,
+        commonmarkRemark.filter((p) => !remarkPreserveEmptyLinePlugin.includes(p)),
+        splitListItemCommand,
+        syncListOrderPlugin,
+        taskCheckboxPlugin,
+        toggleBlockquoteCommand,
+        toggleBulletListCommand,
+        toggleOrderedListCommand,
+        toggleTaskListCommand,
+      ].flat(),
+    );
+  const parseMarkdown = (text: string) => editor.ctx.get(parserCtx)(text);
+  function parse(text: string) {
+    const schema = view!.state.schema;
+    const nodes: Node[] = [];
     for (const part of markdownRuns(text)) {
       if (!part.text.trim()) continue;
       if (!part.locked) {
         try {
-          const parsed=parseMarkdown(part.text);
-          if (parsed && markdown(part.text).html===markdown(editor.ctx.get(serializerCtx)(parsed)).html) {
-            parsed.forEach(node=>nodes.push(node));
+          const parsed = parseMarkdown(part.text);
+          if (
+            parsed &&
+            markdown(part.text).html === markdown(editor.ctx.get(serializerCtx)(parsed)).html
+          ) {
+            parsed.forEach((node) => nodes.push(node));
             continue;
           }
-        } catch { /* Preserve Markdown outside the visual schema. */ }
+        } catch {
+          /* Preserve Markdown outside the visual schema. */
+        }
       }
-      nodes.push(schema.nodes.preserved_markdown.create({raw:part.text}));
+      nodes.push(schema.nodes.preserved_markdown.create({ raw: part.text }));
     }
-    if (nodes[0]?.type===schema.nodes.preserved_markdown)
+    if (nodes[0]?.type === schema.nodes.preserved_markdown)
       nodes.unshift(schema.nodes.paragraph.create());
-    const last=nodes.at(-1);
-    if (!last || last.type===schema.nodes.preserved_markdown) nodes.push(schema.nodes.paragraph.create());
-    return schema.nodes.doc.create(null,nodes);
+    const last = nodes.at(-1);
+    if (!last || last.type === schema.nodes.preserved_markdown)
+      nodes.push(schema.nodes.paragraph.create());
+    return schema.nodes.doc.create(null, nodes);
   }
-  function serializable(doc:Node) {
+  function serializable(doc: Node) {
     // An empty task item has no portable Markdown representation. Keep it
     // in the editor as a cursor position until the user enters its text.
-    function forMarkdown(node:Node):Node|null {
-      const kind=node.type.name;
-      if (kind==='list_item' && node.attrs.checked!=null && node.childCount===1 && emptyParagraph(node.child(0)))
+    function forMarkdown(node: Node): Node | null {
+      const kind = node.type.name;
+      if (
+        kind === 'list_item' &&
+        node.attrs.checked != null &&
+        node.childCount === 1 &&
+        emptyParagraph(node.child(0))
+      )
         return null;
       // Markdown discards spaces and tabs at paragraph ends. Keep them in the live
       // view until the next character makes them part of the saved text.
-      if (kind==='paragraph' || kind==='heading') {
-        const spaces=node.lastChild?.text?.match(/[ \t]+$/)?.[0].length ?? 0;
-        if (spaces) return node.cut(0,node.content.size-spaces);
+      if (kind === 'paragraph' || kind === 'heading') {
+        const spaces = node.lastChild?.text?.match(/[ \t]+$/)?.[0].length ?? 0;
+        if (spaces) return node.cut(0, node.content.size - spaces);
       }
       if (node.isLeaf || node.isTextblock) return node;
-      const children:Node[]=[];
-      node.forEach(child=>{
-        const retained=forMarkdown(child);
+      const children: Node[] = [];
+      node.forEach((child) => {
+        const retained = forMarkdown(child);
         if (retained) children.push(retained);
       });
-      if (!children.length && (kind==='bullet_list' || kind==='ordered_list')) return null;
+      if (!children.length && (kind === 'bullet_list' || kind === 'ordered_list')) return null;
       return node.copy(Fragment.fromArray(children));
     }
     return forMarkdown(doc)!;
   }
-  const serialize=(doc:Node)=>editor.ctx.get(serializerCtx)(serializable(doc)).replace(/\n+$/,'');
+  const serialize = (doc: Node) =>
+    editor.ctx.get(serializerCtx)(serializable(doc)).replace(/\n+$/, '');
 
-  function write(next:string,typing:boolean) {
+  function write(next: string, typing: boolean) {
     check();
-    if (next===current) return;
-    let left=0,right=0;
-    const limit=Math.min(current.length,next.length);
-    while (left<limit && current[left]===next[left]) left++;
-    while (right<limit-left && current[current.length-right-1]===next[next.length-right-1]) right++;
-    const from=left, insert=next.slice(left,next.length-right);
-    source.dispatch({changes:{from,to:current.length-right,insert},selection:{anchor:from+insert.length},
-      annotations:typing ? [SourceTransaction.userEvent.of('input.type'),...(!wrote?[isolateHistory.of('before')]:[])]
-        : isolateHistory.of('full')});
-    if (source.state.doc===snapshot) throw Error('Änderung nicht gespeichert. Bitte prüfe den Speicherplatz.');
-    snapshot=source.state.doc;
-    current=next;
-    wrote=true;
+    if (next === current) return;
+    let left = 0,
+      right = 0;
+    const limit = Math.min(current.length, next.length);
+    while (left < limit && current[left] === next[left]) left++;
+    while (
+      right < limit - left &&
+      current[current.length - right - 1] === next[next.length - right - 1]
+    )
+      right++;
+    const from = left,
+      insert = next.slice(left, next.length - right);
+    source.dispatch({
+      changes: { from, to: current.length - right, insert },
+      selection: { anchor: from + insert.length },
+      annotations: typing
+        ? [
+            SourceTransaction.userEvent.of('input.type'),
+            ...(!wrote ? [isolateHistory.of('before')] : []),
+          ]
+        : isolateHistory.of('full'),
+    });
+    if (source.state.doc === snapshot)
+      throw Error('Änderung nicht gespeichert. Bitte prüfe den Speicherplatz.');
+    snapshot = source.state.doc;
+    current = next;
+    wrote = true;
   }
 
-  function copyImage(view:EditorView,event:ClipboardEvent,cut:boolean) {
-    const {selection}=view.state;
-    if (!imageClipboard || !(selection instanceof NodeSelection) || !event.clipboardData ||
-        !['diary_image','preserved_markdown'].includes(selection.node.type.name) || !imageReference(selection.node.attrs.raw)) return false;
+  function copyImage(view: EditorView, event: ClipboardEvent, cut: boolean) {
+    const { selection } = view.state;
+    if (
+      !imageClipboard ||
+      !(selection instanceof NodeSelection) ||
+      !event.clipboardData ||
+      !['diary_image', 'preserved_markdown'].includes(selection.node.type.name) ||
+      !imageReference(selection.node.attrs.raw)
+    )
+      return false;
     event.preventDefault();
-    event.clipboardData.setData('text/plain',selection.node.attrs.raw);
+    event.clipboardData.setData('text/plain', selection.node.attrs.raw);
     if (cut) view.dispatch(view.state.tr.deleteSelection().scrollIntoView());
     return true;
   }
 
-  function dispatch(tr:Transaction) {
+  function dispatch(tr: Transaction) {
     if (!live || !view || editingTable) return;
-    let proposed:string|undefined;
+    let proposed: string | undefined;
     try {
       check();
       if (tr.docChanged) {
-        const {paragraph,preserved_markdown}=view.state.schema.nodes;
-        if (tr.doc.firstChild?.type===preserved_markdown) tr.insert(0,paragraph.create());
-        if (tr.doc.lastChild?.type===preserved_markdown) tr.insert(tr.doc.content.size,paragraph.create());
+        const { paragraph, preserved_markdown } = view.state.schema.nodes;
+        if (tr.doc.firstChild?.type === preserved_markdown) tr.insert(0, paragraph.create());
+        if (tr.doc.lastChild?.type === preserved_markdown)
+          tr.insert(tr.doc.content.size, paragraph.create());
       }
-      const state=view.state.apply(tr);
+      const state = view.state.apply(tr);
       if (!state.doc.eq(view.state.doc)) {
-        const next=serialize(state.doc);
-        proposed=next;
-        const parsed=parse(next);
-        if (!parsed || !sameContent(serializable(state.doc),parsed) || next.length>256000)
-          throw Error('Die letzte Änderung wurde nicht gespeichert. Beim Umwandeln in Markdown würde sich der Inhalt ändern.');
-        write(next,!structure && tr.steps.length===1 && state.doc.childCount===view.state.doc.childCount &&
-          tr.steps[0].toJSON().stepType==='replace' && !tr.getMeta('paste'));
+        const next = serialize(state.doc);
+        proposed = next;
+        const parsed = parse(next);
+        if (!parsed || !sameContent(serializable(state.doc), parsed) || next.length > 256000)
+          throw Error(
+            'Die letzte Änderung wurde nicht gespeichert. Beim Umwandeln in Markdown würde sich der Inhalt ändern.',
+          );
+        write(
+          next,
+          !structure &&
+            tr.steps.length === 1 &&
+            state.doc.childCount === view.state.doc.childCount &&
+            tr.steps[0].toJSON().stepType === 'replace' &&
+            !tr.getMeta('paste'),
+        );
         fail('');
       }
       view.updateState(state);
       selectionChanged();
     } catch (e) {
       view.updateState(view.state);
-      fail(e instanceof Error ? e.message : unavailable,proposed);
+      fail(e instanceof Error ? e.message : unavailable, proposed);
     }
   }
 
-  function history(back:boolean) {
+  function history(back: boolean) {
     check();
-    return (back?undo:redo)({state:source.state,dispatch:applySource});
+    return (back ? undo : redo)({ state: source.state, dispatch: applySource });
   }
 
-  function applySource(tr:SourceTransaction) {
-    const next=tr.state.sliceDoc();
-    const doc=parse(next);
+  function applySource(tr: SourceTransaction) {
+    const next = tr.state.sliceDoc();
+    const doc = parse(next);
     source.dispatch(tr);
-    if (source.state.doc===snapshot) throw Error('Änderung nicht gespeichert.');
-    snapshot=source.state.doc;
-    wrote=false;
+    if (source.state.doc === snapshot) throw Error('Änderung nicht gespeichert.');
+    snapshot = source.state.doc;
+    wrote = false;
 
-    current=next;
-    const active=view!;
-    const pos=Math.min(active.state.selection.head,doc.content.size);
-    const replacement=active.state.tr.replaceWith(0,active.state.doc.content.size,doc.content);
-    active.updateState(active.state.apply(replacement.setSelection(TextSelection.near(replacement.doc.resolve(pos)))));
+    current = next;
+    const active = view!;
+    const pos = Math.min(active.state.selection.head, doc.content.size);
+    const replacement = active.state.tr.replaceWith(0, active.state.doc.content.size, doc.content);
+    active.updateState(
+      active.state.apply(
+        replacement.setSelection(TextSelection.near(replacement.doc.resolve(pos))),
+      ),
+    );
     selectionChanged();
   }
 
-  function insertDate(start:number,end:number,insert:string) {
+  function insertDate(start: number, end: number, insert: string) {
     try {
       check();
       if (!view || view.composing) return;
-      const {state}=view;
-      const paragraph=parseMarkdown(insert)?.firstChild;
-      if (!paragraph?.isTextblock || !state.doc.resolve(start).sameParent(state.doc.resolve(end))) return;
-      const inherited=state.doc.resolve(start).marksAcross(state.doc.resolve(end)) ?? [];
-      const nodes:Node[]=[];
-      paragraph.forEach(node=>nodes.push(node.mark(inherited.reduce((marks,mark)=>mark.addToSet(marks),node.marks))));
-      const transaction=state.tr.replaceWith(start,end,Fragment.fromArray(nodes));
-      transaction.setSelection(TextSelection.create(transaction.doc,start+paragraph.content.size));
+      const { state } = view;
+      const paragraph = parseMarkdown(insert)?.firstChild;
+      if (!paragraph?.isTextblock || !state.doc.resolve(start).sameParent(state.doc.resolve(end)))
+        return;
+      const inherited = state.doc.resolve(start).marksAcross(state.doc.resolve(end)) ?? [];
+      const nodes: Node[] = [];
+      paragraph.forEach((node) =>
+        nodes.push(node.mark(inherited.reduce((marks, mark) => mark.addToSet(marks), node.marks))),
+      );
+      const transaction = state.tr.replaceWith(start, end, Fragment.fromArray(nodes));
+      transaction.setSelection(
+        TextSelection.create(transaction.doc, start + paragraph.content.size),
+      );
       transaction.setStoredMarks(null);
-      structure=true;
-      try { dispatch(transaction.scrollIntoView()); }
-      finally { structure=false; }
-    } catch (e) { fail(e instanceof Error ? e.message : unavailable); }
+      structure = true;
+      try {
+        dispatch(transaction.scrollIntoView());
+      } finally {
+        structure = false;
+      }
+    } catch (e) {
+      fail(e instanceof Error ? e.message : unavailable);
+    }
   }
 
-  function act(action:Action,level=2) {
+  function act(action: Action, level = 2) {
     if (!live || !view || view.composing || editingTable) return false;
-    const {state,dispatch}=view;
-    const {nodes,marks}=state.schema;
-    structure=true;
+    const { state, dispatch } = view;
+    const { nodes, marks } = state.schema;
+    structure = true;
     try {
       check();
-      const manager=editor.ctx.get(commandsCtx);
+      const manager = editor.ctx.get(commandsCtx);
       switch (action) {
-        case 'undo': case 'redo': return history(action==='undo');
-        case 'paragraph': return setBlockType(nodes.paragraph)(state,dispatch);
-        case 'heading': return setBlockType(nodes.heading,{level})(state,dispatch);
-        case 'codeBlock': return setBlockType(nodes.code_block,{language:state.selection.$from.parent.attrs.language ?? ''})(state,dispatch);
-        case 'bold': return toggleMark(marks.strong)(state,dispatch);
-        case 'italic': return toggleMark(marks.emphasis)(state,dispatch);
-        case 'strike': return toggleMark(marks.strike_through)(state,dispatch);
-        case 'code': return toggleMark(marks.inlineCode)(state,dispatch);
-        case 'quote': return manager.call(toggleBlockquoteCommand.key);
-        case 'bullet': return manager.call(toggleBulletListCommand.key);
-        case 'ordered': return manager.call(toggleOrderedListCommand.key);
-        case 'task': return manager.call(toggleTaskListCommand.key);
-        case 'indent': return sinkListItem(nodes.list_item)(state,dispatch);
-        case 'outdent': return liftListItem(nodes.list_item)(state,dispatch);
-        case 'rule': dispatch(state.tr.replaceSelectionWith(nodes.hr.create())); return true;
+        case 'undo':
+        case 'redo':
+          return history(action === 'undo');
+        case 'paragraph':
+          return setBlockType(nodes.paragraph)(state, dispatch);
+        case 'heading':
+          return setBlockType(nodes.heading, { level })(state, dispatch);
+        case 'codeBlock':
+          return setBlockType(nodes.code_block, {
+            language: state.selection.$from.parent.attrs.language ?? '',
+          })(state, dispatch);
+        case 'bold':
+          return toggleMark(marks.strong)(state, dispatch);
+        case 'italic':
+          return toggleMark(marks.emphasis)(state, dispatch);
+        case 'strike':
+          return toggleMark(marks.strike_through)(state, dispatch);
+        case 'code':
+          return toggleMark(marks.inlineCode)(state, dispatch);
+        case 'quote':
+          return manager.call(toggleBlockquoteCommand.key);
+        case 'bullet':
+          return manager.call(toggleBulletListCommand.key);
+        case 'ordered':
+          return manager.call(toggleOrderedListCommand.key);
+        case 'task':
+          return manager.call(toggleTaskListCommand.key);
+        case 'indent':
+          return sinkListItem(nodes.list_item)(state, dispatch);
+        case 'outdent':
+          return liftListItem(nodes.list_item)(state, dispatch);
+        case 'rule':
+          dispatch(state.tr.replaceSelectionWith(nodes.hr.create()));
+          return true;
       }
-    } catch (e) { fail(e instanceof Error?e.message:unavailable); return false; }
-    finally { structure=false; }
+    } catch (e) {
+      fail(e instanceof Error ? e.message : unavailable);
+      return false;
+    } finally {
+      structure = false;
+    }
   }
 
-  const ready=editor.create().then(()=>{
+  const ready = editor.create().then(() => {
     if (!live) return;
     check();
-    view=editor.ctx.get(editorViewCtx);
-    const doc=parse(current);
-    const tr=view.state.tr.replaceWith(0,view.state.doc.content.size,doc.content);
+    view = editor.ctx.get(editorViewCtx);
+    const doc = parse(current);
+    const tr = view.state.tr.replaceWith(0, view.state.doc.content.size, doc.content);
     view.updateState(view.state.apply(tr.setSelection(TextSelection.atStart(tr.doc))));
-    view.setProps({editable:()=>!editingTable});
-    if (!matchMedia('(pointer:coarse)').matches &&
-        document.activeElement?.matches('.note-tabs button[aria-pressed=true]')) view.focus();
+    view.setProps({ editable: () => !editingTable });
+    if (
+      !matchMedia('(pointer:coarse)').matches &&
+      document.activeElement?.matches('.note-tabs button[aria-pressed=true]')
+    )
+      view.focus();
   });
-  function sourceRange(visual?:{from:number;to:number}) {
+  function sourceRange(visual?: { from: number; to: number }) {
     if (editingTable) return;
     check();
     if (!view || view.composing) return;
-    const {state}=view;
-    const {from,to}=visual ?? state.selection;
-    const $from=state.doc.resolve(from), $to=state.doc.resolve(to);
+    const { state } = view;
+    const { from, to } = visual ?? state.selection;
+    const $from = state.doc.resolve(from),
+      $to = state.doc.resolve(to);
     // Select All may include the boundary positions outside the paragraph.
-    if (from===0 && to===state.doc.content.size && state.doc.childCount===1 &&
-        state.doc.firstChild?.isTextblock && current===state.doc.textContent) {
-      return {from:0,to:current.length};
+    if (
+      from === 0 &&
+      to === state.doc.content.size &&
+      state.doc.childCount === 1 &&
+      state.doc.firstChild?.isTextblock &&
+      current === state.doc.textContent
+    ) {
+      return { from: 0, to: current.length };
     }
     if (!$from.parent.isTextblock || !$to.parent.isTextblock) return;
 
-    if (!current.trim() && Array.from({length:state.doc.childCount},(_,i)=>state.doc.child(i)).every(emptyParagraph)) {
-      return {from:0,to:0};
+    if (
+      !current.trim() &&
+      Array.from({ length: state.doc.childCount }, (_, i) => state.doc.child(i)).every(
+        emptyParagraph,
+      )
+    ) {
+      return { from: 0, to: 0 };
     }
-    const start=sourcePosition(from), end=from===to ? start : sourcePosition(to);
-    if (start!==undefined && end!==undefined && start<=end) return {from:start,to:end};
+    const start = sourcePosition(from),
+      end = from === to ? start : sourcePosition(to);
+    if (start !== undefined && end !== undefined && start <= end) return { from: start, to: end };
   }
-  function sourcePosition(pos:number) {
+  function sourcePosition(pos: number) {
     if (!view) return;
-    const {state}=view;
-    const marker='DiaryVisualSelectionProbe';
+    const { state } = view;
+    const marker = 'DiaryVisualSelectionProbe';
     if (current.includes(marker)) return;
-    const blocks=visualBlocks(current);
-    const children=Array.from({length:state.doc.childCount},(_,i)=>state.doc.child(i));
-    if (blocks.length!==children.filter(n=>!emptyParagraph(n)).length) return;
-    const index=state.doc.resolve(pos).index(0);
+    const blocks = visualBlocks(current);
+    const children = Array.from({ length: state.doc.childCount }, (_, i) => state.doc.child(i));
+    if (blocks.length !== children.filter((n) => !emptyParagraph(n)).length) return;
+    const index = state.doc.resolve(pos).index(0);
     if (!children[index] || emptyParagraph(children[index])) return;
-    const block=blocks[children.slice(0,index).filter(n=>!emptyParagraph(n)).length];
+    const block = blocks[children.slice(0, index).filter((n) => !emptyParagraph(n)).length];
     if (!block || block.locked) return;
-    const probeNode=state.tr.insertText(marker,pos,pos).doc.child(index);
-    const probe=serialize(state.doc.copy(Fragment.from(probeNode)));
-    const at=probe.indexOf(marker);
+    const probeNode = state.tr.insertText(marker, pos, pos).doc.child(index);
+    const probe = serialize(state.doc.copy(Fragment.from(probeNode)));
+    const at = probe.indexOf(marker);
     // Only accept an exact match within the corresponding Markdown block.
-    return at>=0 && probe.slice(0,at)+probe.slice(at+marker.length)===block.text
-      ? block.from+at : undefined;
+    return at >= 0 && probe.slice(0, at) + probe.slice(at + marker.length) === block.text
+      ? block.from + at
+      : undefined;
   }
-  function selectedLink():VisualLink|undefined {
+  function selectedLink(): VisualLink | undefined {
     check();
-    const rangeInSource=sourceRange();
+    const rangeInSource = sourceRange();
     if (rangeInSource) {
-      const {from,to}=rangeInSource;
-      const raw=source.state.sliceDoc(from,to);
-      const link=/^\[([^\]\n]+)\]\((diary-day:\d{4}-\d\d-\d\d)\)$/.exec(raw);
-      if (link) return {from,to,label:link[1],target:link[2]};
+      const { from, to } = rangeInSource;
+      const raw = source.state.sliceDoc(from, to);
+      const link = /^\[([^\]\n]+)\]\((diary-day:\d{4}-\d\d-\d\d)\)$/.exec(raw);
+      if (link) return { from, to, label: link[1], target: link[2] };
     }
-    const selection=getSelection();
-    if (!selection || selection.rangeCount!==1 || selection.isCollapsed) return;
-    const range=selection.getRangeAt(0);
+    const selection = getSelection();
+    if (!selection || selection.rangeCount !== 1 || selection.isCollapsed) return;
+    const range = selection.getRangeAt(0);
     if (!host.contains(range.commonAncestorContainer)) return;
     for (const link of host.querySelectorAll<HTMLElement>('[data-link-source]')) {
-      if (!range.intersectsNode(link) || !link.textContent || selection.toString()!==link.textContent) continue;
-      const walker=document.createTreeWalker(link,NodeFilter.SHOW_TEXT);
-      let text=walker.nextNode();
-      if (!text || range.comparePoint(text,0)!==0) continue;
-      for (let next=walker.nextNode();next;next=walker.nextNode()) text=next;
-      if (range.comparePoint(text,text.textContent?.length ?? 0)!==0) continue;
-      const match=linkAt(link);
+      if (
+        !range.intersectsNode(link) ||
+        !link.textContent ||
+        selection.toString() !== link.textContent
+      )
+        continue;
+      const walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
+      let text = walker.nextNode();
+      if (!text || range.comparePoint(text, 0) !== 0) continue;
+      for (let next = walker.nextNode(); next; next = walker.nextNode()) text = next;
+      if (range.comparePoint(text, text.textContent?.length ?? 0) !== 0) continue;
+      const match = linkAt(link);
       if (match) return match;
     }
   }
-  function linkAt(link:HTMLElement):VisualLink|undefined {
+  function linkAt(link: HTMLElement): VisualLink | undefined {
     check();
     if (!view || editingTable || !link.textContent) return;
-    const label=link.textContent;
+    const label = link.textContent;
     if (link.matches('.visual-day-link') && link.dataset.day) {
-      const pos=sourcePosition(view.posAtDOM(link,0));
-      if (pos===undefined) return;
-      const target='diary-day:'+link.dataset.day;
-      for (let node=syntaxTree(source.state).resolveInner(pos,1);node.parent;node=node.parent) {
-        const url=node.name==='Link' && node.getChild('URL');
-        if (url && source.state.sliceDoc(url.from,url.to)===target) return {from:node.from,to:node.to,target,label};
+      const pos = sourcePosition(view.posAtDOM(link, 0));
+      if (pos === undefined) return;
+      const target = 'diary-day:' + link.dataset.day;
+      for (
+        let node = syntaxTree(source.state).resolveInner(pos, 1);
+        node.parent;
+        node = node.parent
+      ) {
+        const url = node.name === 'Link' && node.getChild('URL');
+        if (url && source.state.sliceDoc(url.from, url.to) === target)
+          return { from: node.from, to: node.to, target, label };
       }
       return;
     }
-    const atom=link.closest<HTMLElement>('.preserved-markdown,.visual-note-link');
-    const block=atom && locations.get(atom)?.();
+    const atom = link.closest<HTMLElement>('.preserved-markdown,.visual-note-link');
+    const block = atom && locations.get(atom)?.();
     if (!atom || !block) return;
-    const raw=link.dataset.linkSource;
-    const matches:{from:number;to:number}[]=[];
-    syntaxTree(source.state).iterate({from:block.from,to:block.to,enter(node) {
-      if (node.from>=block.from && node.to<=block.to && ['Link','LegacyWiki','Autolink'].includes(node.name) &&
-          source.state.sliceDoc(node.from,node.to)===raw) matches.push({from:node.from,to:node.to});
-    }});
-    const siblings=Array.from(atom.querySelectorAll<HTMLElement>('[data-link-source]'))
-      .filter(el=>el.dataset.linkSource===raw);
-    if (matches.length!==siblings.length) return;
-    const match=matches[siblings.indexOf(link)];
-    if (match) return {...match,target:link.dataset.linkTarget?.slice(1) ?? '',label};
+    const raw = link.dataset.linkSource;
+    const matches: { from: number; to: number }[] = [];
+    syntaxTree(source.state).iterate({
+      from: block.from,
+      to: block.to,
+      enter(node) {
+        if (
+          node.from >= block.from &&
+          node.to <= block.to &&
+          ['Link', 'LegacyWiki', 'Autolink'].includes(node.name) &&
+          source.state.sliceDoc(node.from, node.to) === raw
+        )
+          matches.push({ from: node.from, to: node.to });
+      },
+    });
+    const siblings = Array.from(atom.querySelectorAll<HTMLElement>('[data-link-source]')).filter(
+      (el) => el.dataset.linkSource === raw,
+    );
+    if (matches.length !== siblings.length) return;
+    const match = matches[siblings.indexOf(link)];
+    if (match) return { ...match, target: link.dataset.linkTarget?.slice(1) ?? '', label };
   }
-  function replaceLink(link:VisualLink,insert:string) {
+  function replaceLink(link: VisualLink, insert: string) {
     check();
-    if (source.state.sliceDoc(link.from,link.to)===insert) return;
-    applySource(source.state.update({changes:{from:link.from,to:link.to,insert},annotations:isolateHistory.of('full')}));
+    if (source.state.sliceDoc(link.from, link.to) === insert) return;
+    applySource(
+      source.state.update({
+        changes: { from: link.from, to: link.to, insert },
+        annotations: isolateHistory.of('full'),
+      }),
+    );
   }
-  function beginTable(block:VisualBlock, table:HTMLTableElement) {
+  function beginTable(block: VisualBlock, table: HTMLTableElement) {
     check();
-    if (!view || editingTable || view.composing || current.slice(block.from,block.to)!==block.text) throw Error(stale);
-    const session=tableSession(source,block.from,block.text,table);
-    const outer=view;
-    editingTable=true;
-    outer.setProps({editable:()=>false});
+    if (
+      !view ||
+      editingTable ||
+      view.composing ||
+      current.slice(block.from, block.to) !== block.text
+    )
+      throw Error(stale);
+    const session = tableSession(source, block.from, block.text, table);
+    const outer = view;
+    editingTable = true;
+    outer.setProps({ editable: () => false });
     selectionChanged();
-    return {session,close() {
-      if (!live) return;
-      editingTable=false;
-      try {
-        if (source.state.doc!==snapshot) {
-          const next=source.state.sliceDoc();
-          const doc=parse(next);
-          const cursor=Math.min(outer.state.selection.head,doc.content.size);
-          snapshot=source.state.doc;
-          current=next;
-          wrote=false;
-          const tr=outer.state.tr.replaceWith(0,outer.state.doc.content.size,doc.content);
-          outer.updateState(outer.state.apply(tr.setSelection(TextSelection.near(tr.doc.resolve(cursor)))));
+    return {
+      session,
+      close() {
+        if (!live) return;
+        editingTable = false;
+        try {
+          if (source.state.doc !== snapshot) {
+            const next = source.state.sliceDoc();
+            const doc = parse(next);
+            const cursor = Math.min(outer.state.selection.head, doc.content.size);
+            snapshot = source.state.doc;
+            current = next;
+            wrote = false;
+            const tr = outer.state.tr.replaceWith(0, outer.state.doc.content.size, doc.content);
+            outer.updateState(
+              outer.state.apply(tr.setSelection(TextSelection.near(tr.doc.resolve(cursor)))),
+            );
+          }
+          fail('');
+        } catch {
+          fail(unsupported);
+        } finally {
+          outer.setProps({ editable: () => true });
+          outer.focus();
+          selectionChanged();
         }
-        fail('');
-      } catch {
-        fail(unsupported);
-      } finally {
-        outer.setProps({editable:()=>true});
-        outer.focus();
-        selectionChanged();
-      }
-    }};
+      },
+    };
   }
 
-  function addTable(block?:VisualBlock) {
+  function addTable(block?: VisualBlock) {
     if (!view || view.composing || editingTable) return;
     try {
       check();
-      const at=afterVisualBlock(source,block);
-      if (at===undefined) throw Error('Hier lässt sich keine Tabelle einfügen. Verwende MD bearbeiten.');
-      const prefix=at ? '\n\n' : '';
-      const suffix=at<current.length ? '\n\n' : '';
-      const insert=prefix+dateTable(['']).trimEnd()+suffix;
-      applySource(source.state.update({changes:{from:at,insert},annotations:isolateHistory.of('full')}));
+      const at = afterVisualBlock(source, block);
+      if (at === undefined)
+        throw Error('Hier lässt sich keine Tabelle einfügen. Verwende MD bearbeiten.');
+      const prefix = at ? '\n\n' : '';
+      const suffix = at < current.length ? '\n\n' : '';
+      const insert = prefix + dateTable(['']).trimEnd() + suffix;
+      applySource(
+        source.state.update({
+          changes: { from: at, insert },
+          annotations: isolateHistory.of('full'),
+        }),
+      );
       for (const widget of host.querySelectorAll<HTMLElement>('.preserved-markdown')) {
-        if (locations.get(widget)?.()?.from!==at+prefix.length) continue;
+        if (locations.get(widget)?.()?.from !== at + prefix.length) continue;
         widget.querySelector<HTMLButtonElement>('.visual-table-open')?.click();
         break;
       }
-    } catch (e) { fail(e instanceof Error ? e.message : unsupported); }
+    } catch (e) {
+      fail(e instanceof Error ? e.message : unsupported);
+    }
   }
 
-  return {ready,act,addTable,insertDate,sourceRange,selectedLink,linkAt,replaceLink,editingTable:()=>editingTable,prose:()=>view,sourceBlock:():VisualBlock=>({
-    from:0,to:current.length,text:current,locked:false
-  }),focus:()=>view?.focus(),paste(text:string) {
-    if (!view || view.composing || !text || text.includes('\0')) return;
-    const raw=text.trim();
-    const image=imageReference(raw);
-    if (image && view.state.schema.nodes.diary_image && imageClipboard?.accepts(image.id)) {
-      const {state}=view;
-      const node=state.schema.nodes.diary_image.create({raw});
-      view.dispatch(state.tr.replaceSelectionWith(node,false).setMeta('paste',true).scrollIntoView());
-      return;
-    }
-    // Feed ordinary text through ProseMirror's schema-aware clipboard path.
-    view.pasteText(text);
-  }, destroy() { live=false; void ready.catch(()=>{}).then(()=>editor.destroy()).catch(()=>{}); }};
+  return {
+    ready,
+    act,
+    addTable,
+    insertDate,
+    sourceRange,
+    selectedLink,
+    linkAt,
+    replaceLink,
+    editingTable: () => editingTable,
+    prose: () => view,
+    sourceBlock: (): VisualBlock => ({
+      from: 0,
+      to: current.length,
+      text: current,
+      locked: false,
+    }),
+    focus: () => view?.focus(),
+    paste(text: string) {
+      if (!view || view.composing || !text || text.includes('\0')) return;
+      const raw = text.trim();
+      const image = imageReference(raw);
+      if (image && view.state.schema.nodes.diary_image && imageClipboard?.accepts(image.id)) {
+        const { state } = view;
+        const node = state.schema.nodes.diary_image.create({ raw });
+        view.dispatch(
+          state.tr.replaceSelectionWith(node, false).setMeta('paste', true).scrollIntoView(),
+        );
+        return;
+      }
+      // Feed ordinary text through ProseMirror's schema-aware clipboard path.
+      view.pasteText(text);
+    },
+    destroy() {
+      live = false;
+      void ready
+        .catch(() => {})
+        .then(() => editor.destroy())
+        .catch(() => {});
+    },
+  };
 }
 
-const actions=[
-  ['bold','Fett',Bold],['italic','Kursiv',Italic],['strike','Durchstreichen',Strikethrough],['code','Inline-Code',CodeXml],
-  ['quote','Zitat',Quote],['bullet','Aufzählung',List],['ordered','Nummerierte Liste',ListOrdered],
-  ['task','Aufgabenliste',ListChecks],['indent','Einrücken',IndentIncrease],['outdent','Ausrücken',IndentDecrease],
-  ['rule','Trennlinie',Minus],['undo','Rückgängig',Undo2],['redo','Wiederholen',Redo2]
+const actions = [
+  ['bold', 'Fett', Bold],
+  ['italic', 'Kursiv', Italic],
+  ['strike', 'Durchstreichen', Strikethrough],
+  ['code', 'Inline-Code', CodeXml],
+  ['quote', 'Zitat', Quote],
+  ['bullet', 'Aufzählung', List],
+  ['ordered', 'Nummerierte Liste', ListOrdered],
+  ['task', 'Aufgabenliste', ListChecks],
+  ['indent', 'Einrücken', IndentIncrease],
+  ['outdent', 'Ausrücken', IndentDecrease],
+  ['rule', 'Trennlinie', Minus],
+  ['undo', 'Rückgängig', Undo2],
+  ['redo', 'Wiederholen', Redo2],
 ] as const;
 
-function VisualDocument({kit,source,write,tabMode,renderMarkdown,renderImage,imageClipboard,tools,book,openNote,openDay}:{
-  book:Book;openNote:(target:NoteTarget)=>void;openDay:(day:string)=>void;
-  kit:Kit;source:SourceView;write:()=>void;tabMode:'cursor'|'line';renderMarkdown:RenderMarkdown;
-  renderImage?:RenderImage;
-  imageClipboard?:ImageClipboard;
-  tools?:(block:VisualBlock,selection:{from:number;to:number}|undefined,focus:()=>void,selectedLink:()=>VisualLink|undefined)=>ComponentChildren;
+function VisualDocument({
+  kit,
+  source,
+  write,
+  tabMode,
+  renderMarkdown,
+  renderImage,
+  imageClipboard,
+  tools,
+  book,
+  openNote,
+  openDay,
+}: {
+  book: Book;
+  openNote: (target: NoteTarget) => void;
+  openDay: (day: string) => void;
+  kit: Kit;
+  source: SourceView;
+  write: () => void;
+  tabMode: 'cursor' | 'line';
+  renderMarkdown: RenderMarkdown;
+  renderImage?: RenderImage;
+  imageClipboard?: ImageClipboard;
+  tools?: (
+    block: VisualBlock,
+    selection: { from: number; to: number } | undefined,
+    focus: () => void,
+    selectedLink: () => VisualLink | undefined,
+  ) => ComponentChildren;
 }) {
-  const host=useRef<HTMLDivElement>(null);
-  const active=useRef<ReturnType<typeof controller>>();
-  const [ready,setReady]=useState(false);
-  const [failure,setFailure]=useState<{message:string; draft?:string}>();
-  const [linkMenu,setLinkMenu]=useState<{anchor:HTMLElement;focus:boolean;link:VisualLink;doc:SourceView['state']['doc']}>();
-  const [editingLink,setEditingLink]=useState<typeof linkMenu>();
-  const [,refresh]=useState(0);
-  useLayoutEffect(()=>{
-    const instance=controller(kit,host.current!,source,(message,draft)=>setFailure(message ? {message,draft} : undefined),()=>refresh(n=>n+1),tabMode,renderMarkdown,imageClipboard,renderImage);
-    active.current=instance;
-    void instance.ready.then(()=>{ if (active.current===instance) setReady(true); },
-      ()=>{ if (active.current===instance) setFailure({message:unavailable}); });
-    const stop=trackLinkActivation(host.current!,(anchor,focus)=>{
+  const host = useRef<HTMLDivElement>(null);
+  const active = useRef<ReturnType<typeof controller>>();
+  const [ready, setReady] = useState(false);
+  const [failure, setFailure] = useState<{ message: string; draft?: string }>();
+  const [linkMenu, setLinkMenu] = useState<{
+    anchor: HTMLElement;
+    focus: boolean;
+    link: VisualLink;
+    doc: SourceView['state']['doc'];
+  }>();
+  const [editingLink, setEditingLink] = useState<typeof linkMenu>();
+  const [, refresh] = useState(0);
+  useLayoutEffect(() => {
+    const instance = controller(
+      kit,
+      host.current!,
+      source,
+      (message, draft) => setFailure(message ? { message, draft } : undefined),
+      () => refresh((n) => n + 1),
+      tabMode,
+      renderMarkdown,
+      imageClipboard,
+      renderImage,
+    );
+    active.current = instance;
+    void instance.ready.then(
+      () => {
+        if (active.current === instance) setReady(true);
+      },
+      () => {
+        if (active.current === instance) setFailure({ message: unavailable });
+      },
+    );
+    const stop = trackLinkActivation(host.current!, (anchor, focus) => {
       try {
-        const link=instance.linkAt(anchor);
-        if (link?.target) setLinkMenu({anchor,focus,link,doc:source.state.doc});
-      } catch { /* The source can change while closing. */ }
-    });
-    return ()=>{ stop(); active.current=undefined; instance.destroy(); };
-  },[]);
-  let selection:ReturnType<ReturnType<typeof controller>['sourceRange']>;
-  if (ready && tools) {
-    try { selection=active.current?.sourceRange(); } catch { /* The source can change while closing. */ }
-  }
-  let context=active.current?.sourceBlock();
-  if (selection && context && selection.from===selection.to) {
-    const start=context.from;
-    const part=visualBlocks(context.text).find(b=>start+b.from<=selection!.from && start+b.to>=selection!.to);
-    if (part) context={...part,from:start+part.from,to:start+part.to};
-  }
-  const state=active.current?.prose()?.state;
-  const editingTable=active.current?.editingTable() ?? false;
-  function pressed(action:Action) {
-    if (!state) return;
-    const mark={bold:'strong',italic:'emphasis',strike:'strike_through',code:'inlineCode'} as Partial<Record<Action,string>>;
-    const name=mark[action];
-    if (!name) return;
-    const {from,to,empty,$from}=state.selection;
-    return empty ? (state.storedMarks ?? $from.marks()).some(m=>m.type.name===name)
-      : state.doc.rangeHasMark(from,to,state.schema.marks[name]);
-  }
-  return <section class="visual-block-editor" aria-label="Visuelle Bearbeitung">
-    <div class="visual-bar" inert={editingTable}>
-      <div class="row visual-tools" role="group" aria-label="Formatierung">
-        <select aria-label="Absatzformat" disabled={!ready} value="" onChange={e=>{
-          const level=Number(e.currentTarget.value);
-          active.current?.act(level?'heading':'paragraph',level);
-          e.currentTarget.value=''; active.current?.focus();
-        }}>
-          <option value="" disabled>Format</option>
-          <option value="0">Absatz</option>
-          {[1,2,3,4,5,6].map(level=><option key={level} value={level}>Überschrift {level}</option>)}
-        </select>
-        {actions.map(([action,label,Icon])=><button type="button" class="icon" title={label} aria-label={label}
-          disabled={!ready} key={action} aria-pressed={pressed(action)} onMouseDown={e=>e.preventDefault()}
-          onClick={()=>{active.current?.act(action); active.current?.focus();}}><Icon/></button>)}
-        <button type="button" class="icon" title="Codeblock" aria-label="Codeblock"
-          disabled={!ready} onMouseDown={e=>e.preventDefault()}
-          onClick={()=>{active.current?.act('codeBlock'); active.current?.focus();}}><FileCode/></button>
-        <button type="button" class="icon" title="Tabelle einfügen" aria-label="Tabelle einfügen"
-          disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>active.current?.addTable(context)}><Table2/></button>
-      </div>
-      {ready && active.current && context && tools?.(context,selection,()=>active.current?.focus(),()=>active.current?.selectedLink())}
-    </div>
-    {ready && !editingTable && active.current?.prose() &&
-      <VisualDates insert={active.current.insertDate} prose={active.current.prose()!} source={source}
-        sourceRange={active.current.sourceRange}/>}
-    <article class="visual-document" ref={host} onPasteCapture={e=>{
-      if (e.target instanceof Element && e.target.closest('.visual-table')) return;
-      e.preventDefault(); e.stopPropagation();
-      const files=Array.from(e.clipboardData?.files ?? []);
-      if (files.length && imageClipboard) imageClipboard.insert(files);
-      else active.current?.paste(e.clipboardData?.getData('text/plain') ?? '');
-    }} onDropCapture={e=>{
-      if (e.target instanceof Element && e.target.closest('.visual-table')) return;
-      e.preventDefault(); e.stopPropagation();
-    }}/>
-    {linkMenu && <VisualLinkMenu anchor={linkMenu.anchor} focus={linkMenu.focus} close={focus=>{
-      setLinkMenu(undefined);
-      if (focus) active.current?.focus();
-    }} open={()=>{
-      const {target}=linkMenu.link;
-      setLinkMenu(undefined);
-      if (linkMenu.anchor.hasAttribute('data-wiki')) {
-        const id=linkId(target);
-        openNote(id ? {id} : {title:target});
-      } else if (target.startsWith('diary-day:')) {
-        const day=target.slice(10);
-        if (calendarDate(day)) openDay(day);
-      } else if (/^https?:\/\//i.test(target)) {
-        openExternalLink(target);
+        const link = instance.linkAt(anchor);
+        if (link?.target) setLinkMenu({ anchor, focus, link, doc: source.state.doc });
+      } catch {
+        /* The source can change while closing. */
       }
-    }} edit={()=>{ setEditingLink(linkMenu); setLinkMenu(undefined); }}/>}
-    {editingLink && <VisualLinkDialog link={editingLink.link} book={book} close={()=>{
-      setEditingLink(undefined);
-      active.current?.focus();
-    }} save={value=>{
-      if (source.state.doc!==editingLink.doc || !active.current) throw Error(stale);
-      active.current.replaceLink(editingLink.link,value);
-      setEditingLink(undefined);
-      active.current.focus();
-    }}/>}
-    {failure && <div class="visual-warning">
-      <p role="alert">{failure.message}</p>
-      {failure.draft!==undefined && <label>Kopiere den Entwurf vor dem Wechsel zu Markdown.<textarea readOnly rows={3} value={failure.draft}/></label>}
-      <button type="button" onClick={write}>In Markdown weiterbearbeiten</button>
-    </div>}
-  </section>;
+    });
+    return () => {
+      stop();
+      active.current = undefined;
+      instance.destroy();
+    };
+  }, []);
+  let selection: ReturnType<ReturnType<typeof controller>['sourceRange']>;
+  if (ready && tools) {
+    try {
+      selection = active.current?.sourceRange();
+    } catch {
+      /* The source can change while closing. */
+    }
+  }
+  let context = active.current?.sourceBlock();
+  if (selection && context && selection.from === selection.to) {
+    const start = context.from;
+    const part = visualBlocks(context.text).find(
+      (b) => start + b.from <= selection!.from && start + b.to >= selection!.to,
+    );
+    if (part) context = { ...part, from: start + part.from, to: start + part.to };
+  }
+  const state = active.current?.prose()?.state;
+  const editingTable = active.current?.editingTable() ?? false;
+  function pressed(action: Action) {
+    if (!state) return;
+    const mark = {
+      bold: 'strong',
+      italic: 'emphasis',
+      strike: 'strike_through',
+      code: 'inlineCode',
+    } as Partial<Record<Action, string>>;
+    const name = mark[action];
+    if (!name) return;
+    const { from, to, empty, $from } = state.selection;
+    return empty
+      ? (state.storedMarks ?? $from.marks()).some((m) => m.type.name === name)
+      : state.doc.rangeHasMark(from, to, state.schema.marks[name]);
+  }
+  return (
+    <section class="visual-block-editor" aria-label="Visuelle Bearbeitung">
+      <div class="visual-bar" inert={editingTable}>
+        <div class="row visual-tools" role="group" aria-label="Formatierung">
+          <select
+            aria-label="Absatzformat"
+            disabled={!ready}
+            value=""
+            onChange={(e) => {
+              const level = Number(e.currentTarget.value);
+              active.current?.act(level ? 'heading' : 'paragraph', level);
+              e.currentTarget.value = '';
+              active.current?.focus();
+            }}
+          >
+            <option value="" disabled>
+              Format
+            </option>
+            <option value="0">Absatz</option>
+            {[1, 2, 3, 4, 5, 6].map((level) => (
+              <option key={level} value={level}>
+                Überschrift {level}
+              </option>
+            ))}
+          </select>
+          {actions.map(([action, label, Icon]) => (
+            <button
+              type="button"
+              class="icon"
+              title={label}
+              aria-label={label}
+              disabled={!ready}
+              key={action}
+              aria-pressed={pressed(action)}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                active.current?.act(action);
+                active.current?.focus();
+              }}
+            >
+              <Icon />
+            </button>
+          ))}
+          <button
+            type="button"
+            class="icon"
+            title="Codeblock"
+            aria-label="Codeblock"
+            disabled={!ready}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              active.current?.act('codeBlock');
+              active.current?.focus();
+            }}
+          >
+            <FileCode />
+          </button>
+          <button
+            type="button"
+            class="icon"
+            title="Tabelle einfügen"
+            aria-label="Tabelle einfügen"
+            disabled={!ready}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => active.current?.addTable(context)}
+          >
+            <Table2 />
+          </button>
+        </div>
+        {ready &&
+          active.current &&
+          context &&
+          tools?.(
+            context,
+            selection,
+            () => active.current?.focus(),
+            () => active.current?.selectedLink(),
+          )}
+      </div>
+      {ready && !editingTable && active.current?.prose() && (
+        <VisualDates
+          insert={active.current.insertDate}
+          prose={active.current.prose()!}
+          source={source}
+          sourceRange={active.current.sourceRange}
+        />
+      )}
+      <article
+        class="visual-document"
+        ref={host}
+        onPasteCapture={(e) => {
+          if (e.target instanceof Element && e.target.closest('.visual-table')) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const files = Array.from(e.clipboardData?.files ?? []);
+          if (files.length && imageClipboard) imageClipboard.insert(files);
+          else active.current?.paste(e.clipboardData?.getData('text/plain') ?? '');
+        }}
+        onDropCapture={(e) => {
+          if (e.target instanceof Element && e.target.closest('.visual-table')) return;
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+      />
+      {linkMenu && (
+        <VisualLinkMenu
+          anchor={linkMenu.anchor}
+          focus={linkMenu.focus}
+          close={(focus) => {
+            setLinkMenu(undefined);
+            if (focus) active.current?.focus();
+          }}
+          open={() => {
+            const { target } = linkMenu.link;
+            setLinkMenu(undefined);
+            if (linkMenu.anchor.hasAttribute('data-wiki')) {
+              const id = linkId(target);
+              openNote(id ? { id } : { title: target });
+            } else if (target.startsWith('diary-day:')) {
+              const day = target.slice(10);
+              if (calendarDate(day)) openDay(day);
+            } else if (/^https?:\/\//i.test(target)) {
+              openExternalLink(target);
+            }
+          }}
+          edit={() => {
+            setEditingLink(linkMenu);
+            setLinkMenu(undefined);
+          }}
+        />
+      )}
+      {editingLink && (
+        <VisualLinkDialog
+          link={editingLink.link}
+          book={book}
+          close={() => {
+            setEditingLink(undefined);
+            active.current?.focus();
+          }}
+          save={(value) => {
+            if (source.state.doc !== editingLink.doc || !active.current) throw Error(stale);
+            active.current.replaceLink(editingLink.link, value);
+            setEditingLink(undefined);
+            active.current.focus();
+          }}
+        />
+      )}
+      {failure && (
+        <div class="visual-warning">
+          <p role="alert">{failure.message}</p>
+          {failure.draft !== undefined && (
+            <label>
+              Kopiere den Entwurf vor dem Wechsel zu Markdown.
+              <textarea readOnly rows={3} value={failure.draft} />
+            </label>
+          )}
+          <button type="button" onClick={write}>
+            In Markdown weiterbearbeiten
+          </button>
+        </div>
+      )}
+    </section>
+  );
 }
 
-export function VisualEditor({source,...props}: Omit<Parameters<typeof VisualDocument>[0],'source'|'kit'> & {
-  source:()=>SourceView|undefined;
+export function VisualEditor({
+  source,
+  ...props
+}: Omit<Parameters<typeof VisualDocument>[0], 'source' | 'kit'> & {
+  source: () => SourceView | undefined;
 }) {
-  const [kit,setKit]=useState<Kit>();
-  const [failed,fail]=useState(false);
-  const initial=useRef<SourceView>();
-  useLayoutEffect(()=>{
-    let live=true;
-    void import('./milkdownVisual').then(module=>{
-      if (!live) return;
-      const view=source();
-      if (!view) { fail(true); return; }
-      initial.current=view;
-      setKit(module);
-    },()=>{if (live) fail(true);});
-    return ()=>{live=false;};
-  },[]);
+  const [kit, setKit] = useState<Kit>();
+  const [failed, fail] = useState(false);
+  const initial = useRef<SourceView>();
+  useLayoutEffect(() => {
+    let live = true;
+    void import('./milkdownVisual').then(
+      (module) => {
+        if (!live) return;
+        const view = source();
+        if (!view) {
+          fail(true);
+          return;
+        }
+        initial.current = view;
+        setKit(module);
+      },
+      () => {
+        if (live) fail(true);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
   if (failed) return <p role="alert">Visueller Editor nicht verfügbar. Verwende MD bearbeiten.</p>;
   if (!kit || !initial.current) return <small>Editor wird geladen …</small>;
-  return <VisualDocument {...props} source={initial.current} kit={kit}/>;
+  return <VisualDocument {...props} source={initial.current} kit={kit} />;
 }
 
-function nativeEditorRange(prose:EditorView) {
-  const selection=prose.dom.ownerDocument.getSelection();
+function nativeEditorRange(prose: EditorView) {
+  const selection = prose.dom.ownerDocument.getSelection();
   if (!selection?.rangeCount) return;
-  const dom=selection.getRangeAt(0);
+  const dom = selection.getRangeAt(0);
   if (!prose.dom.contains(dom.commonAncestorContainer)) return;
   try {
-    return {dom,from:prose.posAtDOM(dom.startContainer,dom.startOffset),
-      to:prose.posAtDOM(dom.endContainer,dom.endOffset)};
-  } catch { /* The browser can retain a selection while editor nodes are replaced. */ }
+    return {
+      dom,
+      from: prose.posAtDOM(dom.startContainer, dom.startOffset),
+      to: prose.posAtDOM(dom.endContainer, dom.endOffset),
+    };
+  } catch {
+    /* The browser can retain a selection while editor nodes are replaced. */
+  }
 }
 
-function VisualDates({prose,source,sourceRange,insert}:{
-  insert:(from:number,to:number,text:string)=>void;prose:EditorView;source:SourceView;
-  sourceRange:(range:{from:number;to:number})=>{from:number;to:number}|undefined;
+function VisualDates({
+  prose,
+  source,
+  sourceRange,
+  insert,
+}: {
+  insert: (from: number, to: number, text: string) => void;
+  prose: EditorView;
+  source: SourceView;
+  sourceRange: (range: { from: number; to: number }) => { from: number; to: number } | undefined;
 }) {
-  const state=prose.state;
-  const sourceDoc=source.state.doc;
-  const [dismissed,dismiss]=useState<{state:typeof state;from:number;to:number}>();
-  const [touch,setTouch]=useState(()=>matchMedia('(pointer:coarse)').matches);
-  const [,refresh]=useState(0);
-  useLayoutEffect(()=>{
-    const doc=prose.dom.ownerDocument;
-    let frame=0;
+  const state = prose.state;
+  const sourceDoc = source.state.doc;
+  const [dismissed, dismiss] = useState<{ state: typeof state; from: number; to: number }>();
+  const [touch, setTouch] = useState(() => matchMedia('(pointer:coarse)').matches);
+  const [, refresh] = useState(0);
+  useLayoutEffect(() => {
+    const doc = prose.dom.ownerDocument;
+    let frame = 0;
     function schedule() {
       cancelAnimationFrame(frame);
-      frame=requestAnimationFrame(()=>refresh(n=>n+1));
+      frame = requestAnimationFrame(() => refresh((n) => n + 1));
     }
-    function pointer(event:PointerEvent) { setTouch(event.pointerType==='touch'); }
-    doc.addEventListener('selectionchange',schedule);
-    prose.dom.addEventListener('pointerdown',pointer,true);
-    prose.dom.addEventListener('focus',schedule);
-    prose.dom.addEventListener('blur',schedule);
-    return ()=>{
+    function pointer(event: PointerEvent) {
+      setTouch(event.pointerType === 'touch');
+    }
+    doc.addEventListener('selectionchange', schedule);
+    prose.dom.addEventListener('pointerdown', pointer, true);
+    prose.dom.addEventListener('focus', schedule);
+    prose.dom.addEventListener('blur', schedule);
+    return () => {
       cancelAnimationFrame(frame);
-      doc.removeEventListener('selectionchange',schedule);
-      prose.dom.removeEventListener('pointerdown',pointer,true);
-      prose.dom.removeEventListener('focus',schedule);
-      prose.dom.removeEventListener('blur',schedule);
+      doc.removeEventListener('selectionchange', schedule);
+      prose.dom.removeEventListener('pointerdown', pointer, true);
+      prose.dom.removeEventListener('focus', schedule);
+      prose.dom.removeEventListener('blur', schedule);
     };
-  },[prose]);
+  }, [prose]);
 
-  const native=nativeEditorRange(prose);
+  const native = nativeEditorRange(prose);
   // A native selection can change before ProseMirror publishes its next transaction.
-  const nativeSelection=native && !native.dom.collapsed ? native : undefined;
-  const visual=nativeSelection ?? state.selection;
-  let range:ReturnType<typeof sourceRange>;
-  try { if (native && (nativeSelection || prose.hasFocus())) range=sourceRange(visual); }
-  catch { /* The source can change while closing. */ }
-  const selected=range && range.from!==range.to ? sourceDoc.sliceString(range.from,range.to) : '';
-  const day=selected && readDate(selected);
-  const mark=state.schema.marks;
-  const startBlock=state.doc.resolve(visual.from), endBlock=state.doc.resolve(visual.to);
-  const mayLink=day && day.token===selected && startBlock.sameParent(endBlock) &&
-    !state.doc.rangeHasMark(visual.from,visual.to,mark.calendar_link) &&
-    !state.doc.rangeHasMark(visual.from,visual.to,mark.inlineCode) &&
-    startBlock.parent.type.name!=='code_block';
-  const available=range && !prose.composing ? (selected
-    ? mayLink ? {from:range.from,pos:range.to,fragment:selected,options:['Mit Tagebuch verlinken'],links:[dayLink(day.date,selected)]} : undefined
-    : dateHintAt(source.state.update({selection:{anchor:range.from}}).state)) : undefined;
-  const hint=dismissed?.state===state && dismissed.from===visual.from && dismissed.to===visual.to ? undefined : available;
-  useLayoutEffect(()=>{
-    function reopen(e:KeyboardEvent) {
-      if (!available || hint || prose.composing || e.isComposing || e.key!=='ArrowDown' ||
-          e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+  const nativeSelection = native && !native.dom.collapsed ? native : undefined;
+  const visual = nativeSelection ?? state.selection;
+  let range: ReturnType<typeof sourceRange>;
+  try {
+    if (native && (nativeSelection || prose.hasFocus())) range = sourceRange(visual);
+  } catch {
+    /* The source can change while closing. */
+  }
+  const selected =
+    range && range.from !== range.to ? sourceDoc.sliceString(range.from, range.to) : '';
+  const day = selected && readDate(selected);
+  const mark = state.schema.marks;
+  const startBlock = state.doc.resolve(visual.from),
+    endBlock = state.doc.resolve(visual.to);
+  const mayLink =
+    day &&
+    day.token === selected &&
+    startBlock.sameParent(endBlock) &&
+    !state.doc.rangeHasMark(visual.from, visual.to, mark.calendar_link) &&
+    !state.doc.rangeHasMark(visual.from, visual.to, mark.inlineCode) &&
+    startBlock.parent.type.name !== 'code_block';
+  const available =
+    range && !prose.composing
+      ? selected
+        ? mayLink
+          ? {
+              from: range.from,
+              pos: range.to,
+              fragment: selected,
+              options: ['Mit Tagebuch verlinken'],
+              links: [dayLink(day.date, selected)],
+            }
+          : undefined
+        : dateHintAt(source.state.update({ selection: { anchor: range.from } }).state)
+      : undefined;
+  const hint =
+    dismissed?.state === state && dismissed.from === visual.from && dismissed.to === visual.to
+      ? undefined
+      : available;
+  useLayoutEffect(() => {
+    function reopen(e: KeyboardEvent) {
+      if (
+        !available ||
+        hint ||
+        prose.composing ||
+        e.isComposing ||
+        e.key !== 'ArrowDown' ||
+        e.shiftKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey
+      )
+        return;
       e.preventDefault();
       e.stopPropagation();
       dismiss(undefined);
     }
-    prose.dom.addEventListener('keydown',reopen,true);
-    return ()=>prose.dom.removeEventListener('keydown',reopen,true);
+    prose.dom.addEventListener('keydown', reopen, true);
+    return () => prose.dom.removeEventListener('keydown', reopen, true);
   });
-  function accept(index:number) {
-    if (!hint || prose.state!==state || source.state.doc!==sourceDoc || prose.composing) return;
-    const current=nativeEditorRange(prose);
-    const end=visual.to, start=end-hint.fragment.length;
-    if (!current || (selected && (current.from!==visual.from || current.to!==end)) ||
-        start<startBlock.start() || state.doc.textBetween(start,end)!==hint.fragment) return;
-    insert(start,end,hint.links[index]);
+  function accept(index: number) {
+    if (!hint || prose.state !== state || source.state.doc !== sourceDoc || prose.composing) return;
+    const current = nativeEditorRange(prose);
+    const end = visual.to,
+      start = end - hint.fragment.length;
+    if (
+      !current ||
+      (selected && (current.from !== visual.from || current.to !== end)) ||
+      start < startBlock.start() ||
+      state.doc.textBetween(start, end) !== hint.fragment
+    )
+      return;
+    insert(start, end, hint.links[index]);
     prose.focus();
   }
   function coords() {
-    if (prose.isDestroyed || prose.state!==state) return;
-    const current=nativeEditorRange(prose);
-    if (!current || current.to!==visual.to || (selected && current.from!==visual.from)) return;
+    if (prose.isDestroyed || prose.state !== state) return;
+    const current = nativeEditorRange(prose);
+    if (!current || current.to !== visual.to || (selected && current.from !== visual.from)) return;
     if (selected) return current.dom.getBoundingClientRect();
-    const rect=current.dom.getClientRects()[0];
+    const rect = current.dom.getClientRects()[0];
     return rect?.height ? rect : prose.coordsAtPos(visual.to);
   }
-  return hint ? <DatePopup key={hint.pos+hint.fragment} host={prose.dom} options={hint.options}
-    accept={accept} close={()=>dismiss({state,from:visual.from,to:visual.to})} coords={coords}
-    touch={touch} selection={!!selected}/> : null;
+  return hint ? (
+    <DatePopup
+      key={hint.pos + hint.fragment}
+      host={prose.dom}
+      options={hint.options}
+      accept={accept}
+      close={() => dismiss({ state, from: visual.from, to: visual.to })}
+      coords={coords}
+      touch={touch}
+      selection={!!selected}
+    />
+  ) : null;
 }

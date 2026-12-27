@@ -1,8 +1,11 @@
 <?php
+
 declare(strict_types=1);
 
 umask(0077);
-final class DiaryStartupError extends RuntimeException {}
+final class DiaryStartupError extends RuntimeException
+{
+}
 
 function diary_php_supported(int $version): bool
 {
@@ -24,10 +27,16 @@ function diary_timeout(string $variable, int $default): int
 
 function diary_entry_root(string $private): string
 {
-    if (is_dir($private . '/public')) return $private . '/public';
-    if (basename($private) !== 'diary-app-data') throw new DiaryStartupError('Unerwarteter App-Ordner.', 104);
+    if (is_dir($private . '/public')) {
+        return $private . '/public';
+    }
+    if (basename($private) !== 'diary-app-data') {
+        throw new DiaryStartupError('Unerwarteter App-Ordner.', 104);
+    }
     $parent = dirname($private);
-    if (basename($parent) === 'httpdocs') throw new DiaryStartupError('Privater App-Ordner liegt im Webroot.', 104);
+    if (basename($parent) === 'httpdocs') {
+        throw new DiaryStartupError('Privater App-Ordner liegt im Webroot.', 104);
+    }
     return $parent . '/httpdocs/diary';
 }
 
@@ -35,7 +44,9 @@ function diary_webroot(): string
 {
     $private = dirname(__DIR__);
     $root = diary_entry_root($private);
-    if ($root !== $private . '/public') $root = dirname($root);
+    if ($root !== $private . '/public') {
+        $root = dirname($root);
+    }
     $directory = realpath($root);
     if (!is_dir($root) || is_link($root) || $directory === false) {
         throw new DiaryStartupError('Webroot nicht auflösbar oder symbolischer Link.', 101);
@@ -61,7 +72,9 @@ function diary_check_root(string $entry): void
 function diary_storage(): string
 {
     static $checked;
-    if (isset($checked)) return $checked;
+    if (isset($checked)) {
+        return $checked;
+    }
     $public = diary_webroot();
     $private = dirname(__DIR__);
     $config = $private . '/config.php';
@@ -94,8 +107,12 @@ function diary_storage(): string
     foreach (['sessions' => 210, 'server.sqlite' => 220] as $name => $code) {
         $item = $dir . '/' . $name;
         $folder = $name === 'sessions';
-        if (is_link($item)) throw new DiaryStartupError("$name darf kein Symlink sein.", $code);
-        if (!file_exists($item)) continue;
+        if (is_link($item)) {
+            throw new DiaryStartupError("$name darf kein Symlink sein.", $code);
+        }
+        if (!file_exists($item)) {
+            continue;
+        }
         if ($folder ? !is_dir($item) : !is_file($item)) {
             throw new DiaryStartupError("Unerwarteter Dateityp für $name.", $code + 1);
         }

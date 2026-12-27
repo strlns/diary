@@ -15,10 +15,12 @@ export class HttpError extends Error {
 
 // Only failures from our authenticated JSON API invalidate the matching login.
 const sessions = new EventTarget();
-export function onExpired(csrf:string, expire:()=>void) {
-  const listener = (event:Event) => { if ((event as CustomEvent).detail===csrf) expire(); };
-  sessions.addEventListener('expired',listener);
-  return ()=>sessions.removeEventListener('expired',listener);
+export function onExpired(csrf: string, expire: () => void) {
+  const listener = (event: Event) => {
+    if ((event as CustomEvent).detail === csrf) expire();
+  };
+  sessions.addEventListener('expired', listener);
+  return () => sessions.removeEventListener('expired', listener);
 }
 
 async function request(path: string, csrf?: string, init: RequestInit = {}) {
@@ -27,7 +29,11 @@ async function request(path: string, csrf?: string, init: RequestInit = {}) {
   let response: Response;
   try {
     response = await fetch('./api/' + path, {
-      ...init, headers, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(init.body instanceof Uint8Array ? 180000 : 30000)
+      ...init,
+      headers,
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(init.body instanceof Uint8Array ? 180000 : 30000),
     });
   } catch {
     throw Error('Server nicht erreichbar. Verbindung prüfen und erneut versuchen.');
@@ -35,16 +41,27 @@ async function request(path: string, csrf?: string, init: RequestInit = {}) {
   if (response.status === 413 && path === 'vault' && csrf && init.body instanceof Uint8Array) {
     // A proxy can reject a large request before PHP sees it. Never forward its body or error text.
     if (!response.headers.has('X-Diary-Upload-Error')) {
-      void request('upload-limit', csrf, {method:'POST'}).catch(() => {});
+      void request('upload-limit', csrf, { method: 'POST' }).catch(() => {});
     }
-    throw new HttpError(413, 'Upload zu groß für den Server (HTTP 413). Backup exportieren und das Größenlimit prüfen.');
+    throw new HttpError(
+      413,
+      'Upload zu groß für den Server (HTTP 413). Backup exportieren und das Größenlimit prüfen.',
+    );
   }
   if (!response.ok) {
     const data = await response.json().catch(() => null);
-    if (csrf && path!=='login' && typeof data?.error==='string' && [401,403].includes(response.status)) {
-      sessions.dispatchEvent(new CustomEvent('expired',{detail:csrf}));
+    if (
+      csrf &&
+      path !== 'login' &&
+      typeof data?.error === 'string' &&
+      [401, 403].includes(response.status)
+    ) {
+      sessions.dispatchEvent(new CustomEvent('expired', { detail: csrf }));
     }
-    throw new HttpError(response.status, typeof data?.error === 'string' ? data.error : 'Serverfehler (' + response.status + ')');
+    throw new HttpError(
+      response.status,
+      typeof data?.error === 'string' ? data.error : 'Serverfehler (' + response.status + ')',
+    );
   }
   return response;
 }
@@ -53,10 +70,13 @@ export async function session(): Promise<Session> {
   return (await request('session')).json();
 }
 export async function login(csrf: string, username: string, password: string): Promise<Session> {
-  return (await request('login', csrf, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password })
-  })).json();
+  return (
+    await request('login', csrf, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    })
+  ).json();
 }
 export async function logout(csrf: string) {
   await request('logout', csrf, { method: 'POST' });
@@ -69,15 +89,29 @@ export async function download(csrf: string, metadataOnly = false): Promise<Snap
   }
   return { revision: Number(rev), bytes: new Uint8Array(await response.arrayBuffer()) };
 }
-export async function stageImages(csrf:string, refs:string) {
-  const result = await request('image-changes',csrf,{method:'POST',body:refs,headers:{'Content-Type':'application/json'}});
+export async function stageImages(csrf: string, refs: string) {
+  const result = await request('image-changes', csrf, {
+    method: 'POST',
+    body: refs,
+    headers: { 'Content-Type': 'application/json' },
+  });
   return (await result.json()).digest;
 }
-export async function upload(csrf: string, { revision, bytes }: Snapshot, base: Bytes | undefined, changes: string) {
+export async function upload(
+  csrf: string,
+  { revision, bytes }: Snapshot,
+  base: Bytes | undefined,
+  changes: string,
+) {
   const delta = patch(base, bytes);
   const response = await request('vault', csrf, {
-    method: delta ? 'PATCH' : 'PUT', body: delta ?? bytes,
-    headers: { 'If-Match': String(revision), 'X-Diary-Images': changes, 'Content-Type': 'application/octet-stream' }
+    method: delta ? 'PATCH' : 'PUT',
+    body: delta ?? bytes,
+    headers: {
+      'If-Match': String(revision),
+      'X-Diary-Images': changes,
+      'Content-Type': 'application/octet-stream',
+    },
   });
   const result = await response.json();
   if (result.revision !== revision + 1) throw Error('Upload nicht bestätigt.');
@@ -86,35 +120,68 @@ export async function upload(csrf: string, { revision, bytes }: Snapshot, base: 
 
 export async function attachment(csrf: string, id: string, body?: Bytes) {
   if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id)) throw Error('Ungültige Bild-ID.');
-  const response = await request('attachments/'+id, csrf, body ? {
-    method:'PUT', body, headers:{'Content-Type':'application/octet-stream','X-Diary-Images':'v2'}
-  } : {});
+  const response = await request(
+    'attachments/' + id,
+    csrf,
+    body
+      ? {
+          method: 'PUT',
+          body,
+          headers: { 'Content-Type': 'application/octet-stream', 'X-Diary-Images': 'v2' },
+        }
+      : {},
+  );
   if (body && response.status !== 204) throw Error('Bild-Upload nicht bestätigt.');
   if (Number(response.headers.get('Content-Length')) > 4194304) throw Error('Bild zu groß.');
   return new Uint8Array(await response.arrayBuffer());
 }
 
-export type Scheme = 'indigo' | 'mint' | 'berry' | 'amber' | 'ocean' | 'lilac' | 'coral' | 'lime' | 'sand' | 'ice';
+export type Scheme =
+  'indigo' | 'mint' | 'berry' | 'amber' | 'ocean' | 'lilac' | 'coral' | 'lime' | 'sand' | 'ice';
 export type Profile = {
-  revision: number; art: 'lake' | 'dawn' | 'aurora' | 'coast' | 'desert' | 'forest' | 'peaks' | 'orbit' | 'photo' | 'color';
+  revision: number;
+  art:
+    | 'lake'
+    | 'dawn'
+    | 'aurora'
+    | 'coast'
+    | 'desert'
+    | 'forest'
+    | 'peaks'
+    | 'orbit'
+    | 'photo'
+    | 'color';
   color?: string;
-  defaultEditor: 'visual' | 'source'; readOlderEntries: boolean;
-  tabMode: 'cursor' | 'line'; scheme: Scheme | 'auto'; photo: string | null;
+  defaultEditor: 'visual' | 'source';
+  readOlderEntries: boolean;
+  tabMode: 'cursor' | 'line';
+  scheme: Scheme | 'auto';
+  photo: string | null;
 };
 export async function profile(csrf: string): Promise<Profile> {
   return (await request('profile', csrf)).json();
 }
-export async function saveProfile(csrf: string, value: Profile, previous: Profile): Promise<Profile> {
+export async function saveProfile(
+  csrf: string,
+  value: Profile,
+  previous: Profile,
+): Promise<Profile> {
   const response = await request('profile', csrf, {
-    method:'PUT', headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({...value, photo:value.photo === previous.photo ? undefined : value.photo})
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      ...value,
+      photo: value.photo === previous.photo ? undefined : value.photo,
+    }),
   });
-  return {...value, revision:(await response.json()).revision};
+  return { ...value, revision: (await response.json()).revision };
 }
 
-export async function changeLoginPassword(csrf:string,old:string,next:string) {
-  const result=await request('password',csrf,{
-    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({old,next})
+export async function changeLoginPassword(csrf: string, old: string, next: string) {
+  const result = await request('password', csrf, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ old, next }),
   });
   if (!(await result.json()).ok) throw Error('Login-Änderung nicht bestätigt.');
 }

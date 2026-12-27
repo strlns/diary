@@ -10,7 +10,15 @@ import { readBackup, bundle } from './backup';
 import { openDatabase } from './database';
 import { Workspace, type Vault } from './Workspace';
 import { useUpdateAvailable } from './release';
-import { backupFile, Brand, LicenseLinks, message, password, Password, UpdateNotice } from './common';
+import {
+  backupFile,
+  Brand,
+  LicenseLinks,
+  message,
+  password,
+  Password,
+  UpdateNotice,
+} from './common';
 import { Artwork, ProfileButton, useProfile } from './Profile';
 import { HelpPage } from './EditorHelp';
 import './styles.css';
@@ -19,13 +27,31 @@ import './appearance.css';
 
 function LockInfo() {
   const [visible, show] = useState(false);
-  return <div class="info">
-    <button class="icon" type="button" aria-label="Wie ist mein Tresor geschützt?" aria-describedby="privacy"
-      aria-expanded={visible} onFocus={() => show(true)} onBlur={() => show(false)}
-      onMouseEnter={() => show(true)} onMouseLeave={() => show(false)} onClick={() => show(true)}
-      onKeyDown={e => { if (e.key === 'Escape') show(false); }}><LockKeyhole/></button>
-    <span role="tooltip" id="privacy" hidden={!visible}>Dein Login öffnet das Konto. Erst dein separates Tresor-Passwort entschlüsselt die Inhalte im Browser. Der Server sieht verschlüsselte Seiten, ihre Größe und wann sie sich ändern.</span>
-  </div>;
+  return (
+    <div class="info">
+      <button
+        class="icon"
+        type="button"
+        aria-label="Wie ist mein Tresor geschützt?"
+        aria-describedby="privacy"
+        aria-expanded={visible}
+        onFocus={() => show(true)}
+        onBlur={() => show(false)}
+        onMouseEnter={() => show(true)}
+        onMouseLeave={() => show(false)}
+        onClick={() => show(true)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') show(false);
+        }}
+      >
+        <LockKeyhole />
+      </button>
+      <span role="tooltip" id="privacy" hidden={!visible}>
+        Dein Login öffnet das Konto. Erst dein separates Tresor-Passwort entschlüsselt die Inhalte
+        im Browser. Der Server sieht verschlüsselte Seiten, ihre Größe und wann sie sich ändern.
+      </span>
+    </div>
+  );
 }
 
 function App() {
@@ -40,53 +66,76 @@ function App() {
   const [error, fail] = useState('');
   const [cacheWarning, warn] = useState(false);
   const [busy, block] = useState(false);
-  const [expired,expire] = useState<string>();
+  const [expired, expire] = useState<string>();
   const user = session?.user;
-  useLayoutEffect(()=>{
-    if (user && session) return api.onExpired(session.csrf,()=>expire(session.csrf));
-  },[session]);
-  useEffect(()=>{
-    if (!vault && !busy && expired && expired===session?.csrf) {
+  useLayoutEffect(() => {
+    if (user && session) return api.onExpired(session.csrf, () => expire(session.csrf));
+  }, [session]);
+  useEffect(() => {
+    if (!vault && !busy && expired && expired === session?.csrf) {
       expire(undefined);
       setSession(undefined);
-      void run(()=>load());
+      void run(() => load());
     }
-  },[expired,busy,vault,session]);
+  }, [expired, busy, vault, session]);
   const account = useProfile(user ? session?.csrf : undefined);
   const create = user && exists === false && !draft;
 
   const importing = create && importMode;
 
   async function load(next?: api.Session) {
-    if (!window.isSecureContext || !crypto.subtle) throw Error('Für die Verschlüsselung ist HTTPS oder localhost erforderlich.');
-    const state = next ?? await api.session();
+    if (!window.isSecureContext || !crypto.subtle)
+      throw Error('Für die Verschlüsselung ist HTTPS oder localhost erforderlich.');
+    const state = next ?? (await api.session());
     setImportMode(false);
-    setSession(state); choose(undefined); setDrafts([]); setExists(undefined);
+    setSession(state);
+    choose(undefined);
+    setDrafts([]);
+    setExists(undefined);
     if (state.user) {
       warn(false);
-      const local = await list(state.user).catch(() => { warn(true); return []; });
+      const local = await list(state.user).catch(() => {
+        warn(true);
+        return [];
+      });
       setDrafts(local);
-      const server = await api.download(state.csrf,true);
+      const server = await api.download(state.csrf, true);
       setExists(server.revision > 0);
     }
   }
   async function run(action: () => Promise<void>) {
-    block(true); fail('');
-    try { await action(); }
-    catch (e) {
-      if (e instanceof api.HttpError && (e.status === 403 || e.status === 409 || (e.status === 401 && user))) {
-        try { await load(); }
-        catch (error) { setSession(undefined); fail(message(error)); return; }
-        if (user && e.status!==409) return;
+    block(true);
+    fail('');
+    try {
+      await action();
+    } catch (e) {
+      if (
+        e instanceof api.HttpError &&
+        (e.status === 403 || e.status === 409 || (e.status === 401 && user))
+      ) {
+        try {
+          await load();
+        } catch (error) {
+          setSession(undefined);
+          fail(message(error));
+          return;
+        }
+        if (user && e.status !== 409) return;
       }
       fail(message(e));
-    } finally { block(false); }
+    } finally {
+      block(false);
+    }
   }
-  useEffect(() => { void run(() => load()); }, []);
+  useEffect(() => {
+    void run(() => load());
+  }, []);
   useEffect(() => {
     if (vault) return;
     const channel = new BroadcastChannel('diary-lock');
-    channel.onmessage = () => { void run(() => load()); };
+    channel.onmessage = () => {
+      void run(() => load());
+    };
     return () => channel.close();
   }, [vault]);
   function leave(logout: boolean, broadcast = true) {
@@ -106,7 +155,7 @@ function App() {
     const pass = user ? password(form) : String(new FormData(form).get('password'));
     if (!user) {
       const name = String(new FormData(form).get('username'));
-      await load(await api.login(session!.csrf,name,pass));
+      await load(await api.login(session!.csrf, name, pass));
       return;
     }
     if (importing) {
@@ -116,7 +165,14 @@ function App() {
       const book = await readBackup(file, pass);
       let adopted = false;
       try {
-        if (!confirm('Backup geprüft. Den Tresor für ' + user.username + ' aus dieser Datei anlegen? Das Backup-Passwort bleibt dein Tresor-Passwort.')) return;
+        if (
+          !confirm(
+            'Backup geprüft. Den Tresor für ' +
+              user.username +
+              ' aus dieser Datei anlegen? Das Backup-Passwort bleibt dein Tresor-Passwort.',
+          )
+        )
+          return;
         const server = await api.download(session!.csrf, true);
         if (server.revision) {
           setExists(true);
@@ -124,17 +180,19 @@ function App() {
         }
         // Fresh salt, and the normal first upload still requires If-Match: 0.
         const secret = await derive(pass);
-        await publish(session!.csrf,book.images(),book.pending);
+        await publish(session!.csrf, book.images(), book.pending);
         book.copies = book.pending;
         book.pending = [];
         open({ book, secret, revision: 0 });
         adopted = true;
         setDrafts([]);
         setImportMode(false);
-      } finally { if (!adopted) book.close(); }
+      } finally {
+        if (!adopted) book.close();
+      }
       return;
     }
-    if (create && (pass.length < 12 || pass !== password(form,true))) {
+    if (create && (pass.length < 12 || pass !== password(form, true))) {
       throw Error('Mindestens 12 Zeichen eingeben und identisch wiederholen.');
     }
     const server = await api.download(session!.csrf);
@@ -148,78 +206,242 @@ function App() {
       const { secret, plain } = await unseal(draft?.bytes ?? server.bytes, pass);
       const book = await openDatabase(plain);
       try {
-        const recover = draft && !same(server.bytes,draft.bytes) ? draft : undefined;
+        const recover = draft && !same(server.bytes, draft.bytes) ? draft : undefined;
         book.copies = [...(draft?.copies ?? draft?.pending ?? [])];
-        if (draft && !recover) await forget(draft).catch(()=>{});
-        open({book,secret, revision:recover?.revision ?? server.revision, draft:recover,
-          initial:recover ? undefined : {bytes:server.bytes,plain}, scan:!draft});
-      } catch (error) { book.close(); throw error; }
+        if (draft && !recover) await forget(draft).catch(() => {});
+        open({
+          book,
+          secret,
+          revision: recover?.revision ?? server.revision,
+          draft: recover,
+          initial: recover ? undefined : { bytes: server.bytes, plain },
+          scan: !draft,
+        });
+      } catch (error) {
+        book.close();
+        throw error;
+      }
     }
-    setDrafts([]); choose(undefined);
+    setDrafts([]);
+    choose(undefined);
   }
   const ready = session && (!user || exists !== undefined);
-  const action = !user ? 'Anmelden' : importing ? 'Backup prüfen' : create ? 'Tresor anlegen' : draft ? 'Lokalen Stand öffnen' : 'Entsperren';
+  const action = !user
+    ? 'Anmelden'
+    : importing
+      ? 'Backup prüfen'
+      : create
+        ? 'Tresor anlegen'
+        : draft
+          ? 'Lokalen Stand öffnen'
+          : 'Entsperren';
   const gateForm = useRef<HTMLFormElement>(null);
   // A new form may mount while the gate is still inert during session loading.
   const activeForm = ready && !vault && !busy ? action : undefined;
   useLayoutEffect(() => {
-    if (activeForm) gateForm.current?.querySelector('input')?.focus({preventScroll:true});
+    if (activeForm) gateForm.current?.querySelector('input')?.focus({ preventScroll: true });
   }, [activeForm]);
-  if (vault && user) return <Workspace expired={expired===session?.csrf} account={account} key={key} user={user} csrf={session!.csrf} vault={vault} leave={leave} updateAvailable={updateAvailable}
-    replace={v => { open(v); remount(k => k+1); }}/>;
-  return <main class={user ? 'auth' : 'auth login'}>
-    <div class="welcome">
-      {user && <div class="art">
-        <Artwork art={account.value.art} color={account.value.color} url={account.url}/>
-        <Brand/>
-        <ProfileButton account={account} edit/>
-      </div>}
-      <div class="gate" inert={busy} aria-busy={busy}>
-        {updateAvailable && <UpdateNotice reload={() => location.reload()}/>}
-        {user && <div class="row identity"><LockKeyhole/>{user.username}
-          <button class="plain" disabled={busy} onClick={() => leave(true)}><LogOut/>Abmelden</button></div>}
-        {ready && <form ref={gateForm} key={action} class="stack" aria-label={action} autoComplete={user ? 'off' : 'on'} onSubmit={e => {
-          e.preventDefault(); const form = e.currentTarget; void run(() => submit(form));
-        }}>
-          {!user ? <LockInfo/> : <div><h1>{importing ? 'Backup importieren' : create ? 'Tresor anlegen' : 'Tresor entsperren'}</h1>
-            <p>{importing ?
-              'Wähle deine .diary-Datei. Das Passwort des Backups bleibt dein Tresor-Passwort. Die Prüfung erfolgt auf diesem Gerät.' : create ?
-              'Wähle ein eigenes Passwort, getrennt vom Login. Bei Verlust bleiben deine Daten unlesbar. Auch ein Login-Reset hilft dann nicht.' :
-              draft ? 'Du öffnest eine lokale Sicherung. Bei einem Konflikt bleibt der Serverstand erhalten.' :
-              'Dein Tresor-Passwort bleibt in diesem Browser.'}</p>
-          </div>}
-          {!user && <label>Benutzername<span class="control"><UserRound/>
-            <input name="username" required autoComplete="username" autoCapitalize="off" placeholder="Dein Benutzername"/>
-          </span></label>}
-          {create && <button class="plain" type="button" onClick={() => { fail(''); setImportMode(!importing); }}>
-            {importing ? 'Zurück zum leeren Tresor' : <><Upload/>Backup importieren</>}
-          </button>}
-          {importing && <label>Backup-Datei<input type="file" required onChange={() => fail('')}/></label>}
-          <Password label={!user ? 'Login-Passwort' : importing ? 'Passwort des Backups' : create ? 'Tresor-Passwort (mind. 12 Zeichen)' : 'Tresor-Passwort'} login={!user}/>
-          {create && !importing && <Password label="Tresor-Passwort wiederholen" confirm/>}
-          {error && <p role="alert">{error}</p>}
-          <button class="primary" disabled={busy}>{busy ? 'Bitte warten …' : action}<ArrowRight/></button>
-        </form>}
-        {!ready && (error ? <><p role="alert">{error}</p><button disabled={busy} onClick={() => run(() => load())}>Erneut versuchen</button></> : 'Laden …')}
-        {user && cacheWarning && <p role="alert">Lokale Wiederherstellung ist in diesem Browser nicht verfügbar.</p>}
-        {user && drafts.length > 0 && <div class="drafts">
-          <h3>Lokale Sicherungen</h3>
-          <p>Offene Änderungen aus diesem Browser. Prüfe vor dem Fortfahren auch andere Tabs.</p>
-          {draft && <button onClick={() => choose(undefined)}>Serverstand wählen</button>}
-          {drafts.map(d => <div class="row wrap" key={d.id}>
-            <button aria-pressed={draft === d} onClick={() => { setImportMode(false); fail(''); choose(d); }}>{new Date(d.time).toLocaleString('de-DE')}</button>
-            <button onClick={() => run(async () => backupFile(await bundle(session!.csrf,d.bytes,d.images,d.copies ?? d.pending)))}>Export</button>
-            <button disabled={busy} onClick={() => {
-              if (confirm('Lokale Sicherung unwiderruflich löschen?')) void run(async () => { await forget(d); await load(); });
-            }}>Löschen</button>
-          </div>)}
-        </div>}
-        <LicenseLinks/>
+  if (vault && user)
+    return (
+      <Workspace
+        expired={expired === session?.csrf}
+        account={account}
+        key={key}
+        user={user}
+        csrf={session!.csrf}
+        vault={vault}
+        leave={leave}
+        updateAvailable={updateAvailable}
+        replace={(v) => {
+          open(v);
+          remount((k) => k + 1);
+        }}
+      />
+    );
+  return (
+    <main class={user ? 'auth' : 'auth login'}>
+      <div class="welcome">
+        {user && (
+          <div class="art">
+            <Artwork art={account.value.art} color={account.value.color} url={account.url} />
+            <Brand />
+            <ProfileButton account={account} edit />
+          </div>
+        )}
+        <div class="gate" inert={busy} aria-busy={busy}>
+          {updateAvailable && <UpdateNotice reload={() => location.reload()} />}
+          {user && (
+            <div class="row identity">
+              <LockKeyhole />
+              {user.username}
+              <button class="plain" disabled={busy} onClick={() => leave(true)}>
+                <LogOut />
+                Abmelden
+              </button>
+            </div>
+          )}
+          {ready && (
+            <form
+              ref={gateForm}
+              key={action}
+              class="stack"
+              aria-label={action}
+              autoComplete={user ? 'off' : 'on'}
+              onSubmit={(e) => {
+                e.preventDefault();
+                const form = e.currentTarget;
+                void run(() => submit(form));
+              }}
+            >
+              {!user ? (
+                <LockInfo />
+              ) : (
+                <div>
+                  <h1>
+                    {importing
+                      ? 'Backup importieren'
+                      : create
+                        ? 'Tresor anlegen'
+                        : 'Tresor entsperren'}
+                  </h1>
+                  <p>
+                    {importing
+                      ? 'Wähle deine .diary-Datei. Das Passwort des Backups bleibt dein Tresor-Passwort. Die Prüfung erfolgt auf diesem Gerät.'
+                      : create
+                        ? 'Wähle ein eigenes Passwort, getrennt vom Login. Bei Verlust bleiben deine Daten unlesbar. Auch ein Login-Reset hilft dann nicht.'
+                        : draft
+                          ? 'Du öffnest eine lokale Sicherung. Bei einem Konflikt bleibt der Serverstand erhalten.'
+                          : 'Dein Tresor-Passwort bleibt in diesem Browser.'}
+                  </p>
+                </div>
+              )}
+              {!user && (
+                <label>
+                  Benutzername
+                  <span class="control">
+                    <UserRound />
+                    <input
+                      name="username"
+                      required
+                      autoComplete="username"
+                      autoCapitalize="off"
+                      placeholder="Dein Benutzername"
+                    />
+                  </span>
+                </label>
+              )}
+              {create && (
+                <button
+                  class="plain"
+                  type="button"
+                  onClick={() => {
+                    fail('');
+                    setImportMode(!importing);
+                  }}
+                >
+                  {importing ? (
+                    'Zurück zum leeren Tresor'
+                  ) : (
+                    <>
+                      <Upload />
+                      Backup importieren
+                    </>
+                  )}
+                </button>
+              )}
+              {importing && (
+                <label>
+                  Backup-Datei
+                  <input type="file" required onChange={() => fail('')} />
+                </label>
+              )}
+              <Password
+                label={
+                  !user
+                    ? 'Login-Passwort'
+                    : importing
+                      ? 'Passwort des Backups'
+                      : create
+                        ? 'Tresor-Passwort (mind. 12 Zeichen)'
+                        : 'Tresor-Passwort'
+                }
+                login={!user}
+              />
+              {create && !importing && <Password label="Tresor-Passwort wiederholen" confirm />}
+              {error && <p role="alert">{error}</p>}
+              <button class="primary" disabled={busy}>
+                {busy ? 'Bitte warten …' : action}
+                <ArrowRight />
+              </button>
+            </form>
+          )}
+          {!ready &&
+            (error ? (
+              <>
+                <p role="alert">{error}</p>
+                <button disabled={busy} onClick={() => run(() => load())}>
+                  Erneut versuchen
+                </button>
+              </>
+            ) : (
+              'Laden …'
+            ))}
+          {user && cacheWarning && (
+            <p role="alert">Lokale Wiederherstellung ist in diesem Browser nicht verfügbar.</p>
+          )}
+          {user && drafts.length > 0 && (
+            <div class="drafts">
+              <h3>Lokale Sicherungen</h3>
+              <p>
+                Offene Änderungen aus diesem Browser. Prüfe vor dem Fortfahren auch andere Tabs.
+              </p>
+              {draft && <button onClick={() => choose(undefined)}>Serverstand wählen</button>}
+              {drafts.map((d) => (
+                <div class="row wrap" key={d.id}>
+                  <button
+                    aria-pressed={draft === d}
+                    onClick={() => {
+                      setImportMode(false);
+                      fail('');
+                      choose(d);
+                    }}
+                  >
+                    {new Date(d.time).toLocaleString('de-DE')}
+                  </button>
+                  <button
+                    onClick={() =>
+                      run(async () =>
+                        backupFile(
+                          await bundle(session!.csrf, d.bytes, d.images, d.copies ?? d.pending),
+                        ),
+                      )
+                    }
+                  >
+                    Export
+                  </button>
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      if (confirm('Lokale Sicherung unwiderruflich löschen?'))
+                        void run(async () => {
+                          await forget(d);
+                          await load();
+                        });
+                    }}
+                  >
+                    Löschen
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          <LicenseLinks />
+        </div>
       </div>
-    </div>
-  </main>;
+    </main>
+  );
 }
 
-const help = location.hash==='#schreibhilfe';
+const help = location.hash === '#schreibhilfe';
 if (help) document.title = 'Schreibhilfe · diary';
-render(help ? <HelpPage/> : <App/>, document.getElementById('app')!);
+render(help ? <HelpPage /> : <App />, document.getElementById('app')!);

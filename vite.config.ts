@@ -18,7 +18,8 @@ export default defineConfig({
         },
         entryFileNames: 'app.js',
         chunkFileNames: '[name]-[hash].js',
-        assetFileNames: info => info.names.some(name => name.endsWith('.css')) ? 'app.css' : '[name]-[hash][extname]',
+        assetFileNames: (info) =>
+          info.names.some((name) => name.endsWith('.css')) ? 'app.css' : '[name]-[hash][extname]',
       },
     },
   },

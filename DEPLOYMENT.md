@@ -27,11 +27,11 @@ diary.example.org/                DEPLOYMENT_PATH
 `.env.example` nach `.env` kopieren. Die Datei bleibt lokal.
 Bereits gesetzte Umgebungsvariablen haben Vorrang.
 
-| Variable | Bedeutung |
-| --- | --- |
-| `DEPLOYMENT_URL` | HTTPS-Adresse der Domain, optional mit `/diary/`. Der Hostname liefert die Standardwerte für SSH-Host und Zielpfad. |
-| `DEPLOYMENT_SSH_HOST` | SSH-Alias. Benutzer und Port gehören in die lokale SSH-Konfiguration. |
-| `DEPLOYMENT_PATH` | Absoluter SSH-Pfad zum Verzeichnis über `httpdocs/`. Standard ist `/<Hostname>`. |
+| Variable              | Bedeutung                                                                                                           |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `DEPLOYMENT_URL`      | HTTPS-Adresse der Domain, optional mit `/diary/`. Der Hostname liefert die Standardwerte für SSH-Host und Zielpfad. |
+| `DEPLOYMENT_SSH_HOST` | SSH-Alias. Benutzer und Port gehören in die lokale SSH-Konfiguration.                                               |
+| `DEPLOYMENT_PATH`     | Absoluter SSH-Pfad zum Verzeichnis über `httpdocs/`. Standard ist `/<Hostname>`.                                    |
 
 ## Erstinstallation
 
@@ -75,13 +75,13 @@ Die App liest diese Umgebungsvariablen mit `getenv()`. Bei PHP-FPM müssen
 sie dem Web-Worker zur Verfügung stehen, etwa über `env[NAME]` im Pool.
 Die `.env` für das Deployment konfiguriert den lokalen Upload.
 
-| Umgebungsvariable | Bedeutung |
-| --- | --- |
-| `DIARY_DATA_DIR` | Optionaler absoluter Pfad zum privaten Datenverzeichnis. Standard ist `diary-app-data/var/`. |
-| `DIARY_LOGIN_IDLE_SECONDS` | Login läuft nach so vielen inaktiven Sekunden ab. Standard 7200. |
-| `DIARY_LOGIN_MAX_SECONDS` | Maximale Login-Dauer ab Anmeldung. Standard 86400. |
-| `DIARY_VAULT_IDLE_SECONDS` | Inaktivität bis zur Sperre des Tresors im Browser. Standard 600. |
-| `DIARY_SECURE_COOKIE=1` | Für einen vertrauenswürdigen TLS-Proxy, wenn PHP das öffentliche HTTPS nicht direkt erkennt. Erlaubt die Anfrage an PHP und erzwingt Secure-Cookies. Der Proxy muss HTTPS öffentlich durchsetzen. |
+| Umgebungsvariable          | Bedeutung                                                                                                                                                                                         |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DIARY_DATA_DIR`           | Optionaler absoluter Pfad zum privaten Datenverzeichnis. Standard ist `diary-app-data/var/`.                                                                                                      |
+| `DIARY_LOGIN_IDLE_SECONDS` | Login läuft nach so vielen inaktiven Sekunden ab. Standard 7200.                                                                                                                                  |
+| `DIARY_LOGIN_MAX_SECONDS`  | Maximale Login-Dauer ab Anmeldung. Standard 86400.                                                                                                                                                |
+| `DIARY_VAULT_IDLE_SECONDS` | Inaktivität bis zur Sperre des Tresors im Browser. Standard 600.                                                                                                                                  |
+| `DIARY_SECURE_COOKIE=1`    | Für einen vertrauenswürdigen TLS-Proxy, wenn PHP das öffentliche HTTPS nicht direkt erkennt. Erlaubt die Anfrage an PHP und erzwingt Secure-Cookies. Der Proxy muss HTTPS öffentlich durchsetzen. |
 
 - `php bin/console system:check` prüft den Datenpfad aus SSH-Sicht. Die App über HTTPS öffnen, um zusätzlich Web-PHP zu prüfen.
 - Bei D110 `open_basedir` und Leserechte prüfen. Bei D204 die Schreibrechte des PHP-FPM-Benutzers prüfen. Der Datenordner hat Modus `0700`, die SQLite-Datei `0600`. Fehlermeldungen stehen in `var/diary.log` oder im PHP-Fehlerlog der Domain.

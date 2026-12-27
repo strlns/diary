@@ -3,21 +3,23 @@ import initSqlJs from 'sql.js';
 import { test, expect, type Page } from '@playwright/test';
 
 const pass = 'vault-browser-only-117';
-function button(page: Page, name: string) { return page.getByRole('button',{name,exact:true}); }
+function button(page: Page, name: string) {
+  return page.getByRole('button', { name, exact: true });
+}
 async function login(page: Page, user: string) {
   await page.goto('/');
   await page.getByLabel('Benutzername').fill(user);
-  await page.getByLabel('Login-Passwort',{exact:true}).fill('local-test-password');
-  await button(page,'Anmelden').click();
+  await page.getByLabel('Login-Passwort', { exact: true }).fill('local-test-password');
+  await button(page, 'Anmelden').click();
 }
 async function create(page: Page, user: string) {
-  await login(page,user);
+  await login(page, user);
   await setupVault(page);
 }
 async function setupVault(page: Page) {
   await page.locator('#password').fill(pass);
   await page.locator('#confirm').fill(pass);
-  await button(page,'Tresor anlegen').click();
+  await button(page, 'Tresor anlegen').click();
   await synced(page);
 }
 async function synced(page: Page) {
@@ -25,159 +27,176 @@ async function synced(page: Page) {
 }
 async function unlock(page: Page) {
   await page.locator('#password').fill(pass);
-  await button(page,'Entsperren').click();
+  await button(page, 'Entsperren').click();
   await synced(page);
 }
-test('visual defaults, desktop layout, full editor and saved appearance',async({page},info)=>{
-  await create(page,'layout');
-  const visual=page.getByRole('textbox',{name:'Visueller Text'});
+test('visual defaults, desktop layout, full editor and saved appearance', async ({
+  page,
+}, info) => {
+  await create(page, 'layout');
+  const visual = page.getByRole('textbox', { name: 'Visueller Text' });
   await expect(visual).toBeVisible();
   await expect(visual).not.toBeFocused();
   await visual.click();
   await page.keyboard.type('Winterspaziergang');
-  const pane=page.locator('.journal-rail');
-  const paper=page.locator('.paper-content');
-  const width=(await pane.boundingBox())!.width;
-  const height=(await paper.boundingBox())!.height;
-  await button(page,'Kalenderbreite ändern').press('ArrowRight');
-  await button(page,'Höhe des Tagesrückblicks ändern').press('ArrowDown');
-  await expect(pane).toHaveCSS('width',Math.round(width+16)+'px');
-  await expect(paper).toHaveCSS('height',Math.round(height+16)+'px');
-  await button(page,'Tagesrückblick vergrößern').click();
+  const pane = page.locator('.journal-rail');
+  const paper = page.locator('.paper-content');
+  const width = (await pane.boundingBox())!.width;
+  const height = (await paper.boundingBox())!.height;
+  await button(page, 'Kalenderbreite ändern').press('ArrowRight');
+  await button(page, 'Höhe des Tagesrückblicks ändern').press('ArrowDown');
+  await expect(pane).toHaveCSS('width', Math.round(width + 16) + 'px');
+  await expect(paper).toHaveCSS('height', Math.round(height + 16) + 'px');
+  await button(page, 'Tagesrückblick vergrößern').click();
   await expect(pane).toBeHidden();
   await expect(page.locator('nav small')).toBeVisible();
   await expect(visual).toHaveText('Winterspaziergang');
-  await page.screenshot({path:info.outputPath('large.png')});
-  await button(page,'Großansicht schließen').click();
+  await page.screenshot({ path: info.outputPath('large.png') });
+  await button(page, 'Großansicht schließen').click();
   await expect(pane).toBeVisible();
   await expect(page.locator('nav small')).toHaveCount(0);
-  await button(page,'Profil und Farben').click();
+  await button(page, 'Profil und Farben').click();
   await expect(page.locator('.scenes button')).toHaveCount(8);
-  await button(page,'Orbit').click();
-  await button(page,'Weitere Farbschemata').click();
-  await button(page,'Flieder').click();
+  await button(page, 'Orbit').click();
+  await button(page, 'Weitere Farbschemata').click();
+  await button(page, 'Flieder').click();
   await page.getByLabel('Hintergrundfarbe').fill('#665493');
-  await page.screenshot({path:info.outputPath('colors.png')});
-  await button(page,'Speichern').click();
-  await expect(page.locator('.avatar .color')).toHaveCSS('background-color','rgb(102, 84, 147)');
-  await button(page,'Notizen').click();
-  for(const name of ['Anfang','Ziel']){
-    await button(page,'Neue Notiz').click();
-    await page.getByLabel('Titel',{exact:true}).fill(name);
-    await button(page,'Speichern').click();
-    await button(page,'MD bearbeiten').click();
-    await page.getByLabel('Markdown',{exact:true}).fill('Inhalt '+name);
+  await page.screenshot({ path: info.outputPath('colors.png') });
+  await button(page, 'Speichern').click();
+  await expect(page.locator('.avatar .color')).toHaveCSS('background-color', 'rgb(102, 84, 147)');
+  await button(page, 'Notizen').click();
+  for (const name of ['Anfang', 'Ziel']) {
+    await button(page, 'Neue Notiz').click();
+    await page.getByLabel('Titel', { exact: true }).fill(name);
+    await button(page, 'Speichern').click();
+    await button(page, 'MD bearbeiten').click();
+    await page.getByLabel('Markdown', { exact: true }).fill('Inhalt ' + name);
   }
   await synced(page);
   await page.reload();
-  await expect(page.locator('.art .color')).toHaveCSS('background-color','rgb(102, 84, 147)');
+  await expect(page.locator('.art .color')).toHaveCSS('background-color', 'rgb(102, 84, 147)');
   await unlock(page);
-  await expect(page.locator('html')).toHaveAttribute('data-theme','lilac');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'lilac');
   await expect(visual).toHaveText('Winterspaziergang');
-  await expect(paper).toHaveCSS('height',Math.round(height+16)+'px');
-  await expect(pane).toHaveCSS('width',Math.round(width+16)+'px');
-  await page.screenshot({path:info.outputPath('layout.png')});
-  await button(page,'Notizen').click();
+  await expect(paper).toHaveCSS('height', Math.round(height + 16) + 'px');
+  await expect(pane).toHaveCSS('width', Math.round(width + 16) + 'px');
+  await page.screenshot({ path: info.outputPath('layout.png') });
+  await button(page, 'Notizen').click();
   await expect(visual).toHaveText('Inhalt Ziel');
-  await button(page,'Breite der Notizliste ändern').press('ArrowLeft');
-  await page.setViewportSize({width:375,height:812});
+  await button(page, 'Breite der Notizliste ändern').press('ArrowLeft');
+  await page.setViewportSize({ width: 375, height: 812 });
   await expect(page.locator('.resize-handle:visible')).toHaveCount(0);
-  await button(page,'Tagebuch').click();
+  await button(page, 'Tagebuch').click();
   await expect(page.locator('.resize-handle:visible')).toHaveCount(0);
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('calendar overview shares the selected day with both diary editors',async ({page},info)=>{
-  await create(page,'calendarview');
-  await button(page,'Profil und Farben').click();
+test('calendar overview shares the selected day with both diary editors', async ({
+  page,
+}, info) => {
+  await create(page, 'calendarview');
+  await button(page, 'Profil und Farben').click();
   await page.getByLabel('Tagebucheinträge, die älter als zwei Tage sind, nur lesen').uncheck();
-  await button(page,'Speichern').click();
-  const input=page.getByLabel('Tagesrückblick',{exact:true});
+  await button(page, 'Speichern').click();
+  const input = page.getByLabel('Tagesrückblick', { exact: true });
   await page.getByLabel('Datum auswählen').fill('2026-12-22');
-  await page.getByRole('group',{name:'Gelesen?'}).getByText('Ja',{exact:true}).click();
+  await page.getByRole('group', { name: 'Gelesen?' }).getByText('Ja', { exact: true }).click();
   await page.getByLabel('Datum auswählen').fill('2026-12-28');
-  await button(page,'MD bearbeiten').click();
+  await button(page, 'MD bearbeiten').click();
   await input.fill('Ein klarer Winterabend');
   await input.selectText();
-  await button(page,'Überschrift 1').click();
+  await button(page, 'Überschrift 1').click();
   await expect(input).toHaveValue('# Ein klarer Winterabend');
   await input.press('ControlOrMeta+End');
   await input.press('Enter');
   await input.press('Enter');
-  await page.keyboard.insertText('Am Fluss entlang bis zur alten Brücke. Auf dem Rückweg waren schon die ersten Sterne zu sehen.');
-  await page.getByRole('group',{name:'Gelesen?'}).getByText('Nein',{exact:true}).click();
+  await page.keyboard.insertText(
+    'Am Fluss entlang bis zur alten Brücke. Auf dem Rückweg waren schon die ersten Sterne zu sehen.',
+  );
+  await page.getByRole('group', { name: 'Gelesen?' }).getByText('Nein', { exact: true }).click();
   await synced(page);
-  await page.evaluate(()=>window.scrollTo(0,0));
-  await page.screenshot({path:info.outputPath('journal.png')});
-  await button(page,'Visuell').click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: info.outputPath('journal.png') });
+  await button(page, 'Visuell').click();
   await expect(page.locator('.ProseMirror h1')).toHaveText('Ein klarer Winterabend');
-  await page.screenshot({path:info.outputPath('visual.png')});
-  await button(page,'Nächster Monat').click();
-  await button(page,'Kalender öffnen').click();
+  await page.screenshot({ path: info.outputPath('visual.png') });
+  await button(page, 'Nächster Monat').click();
+  await button(page, 'Kalender öffnen').click();
   await expect(page.locator('.calendar-controls h2')).toHaveText('Januar 2027');
-  await button(page,'Voriger Monat').click();
+  await button(page, 'Voriger Monat').click();
   await expect(page.locator('.day-detail')).toContainText('Nein');
   await expect(page.locator('.day-detail')).toContainText('Winterabend');
-  await button(page,'Nächster Monat').click();
+  await button(page, 'Nächster Monat').click();
   await expect(page.locator('.day-detail')).toContainText('28. Dezember 2026');
-  await button(page,'Voriger Monat').click();
+  await button(page, 'Voriger Monat').click();
   await expect(page.locator('.day[aria-pressed=true] strong')).toHaveText('Ein klarer Winterabend');
-  await page.screenshot({path:info.outputPath('calendar.png')});
-  await button(page,'Woche').click();
+  await page.screenshot({ path: info.outputPath('calendar.png') });
+  await button(page, 'Woche').click();
   await expect(page.locator('.day')).toHaveCount(7);
-  await button(page,'Liste').click();
+  await button(page, 'Liste').click();
   await expect(page.locator('.entry-list button')).toHaveCount(2);
-  await page.locator('.entry-list button').filter({hasText:'22.12.2026'}).click();
+  await page.locator('.entry-list button').filter({ hasText: '22.12.2026' }).click();
   await expect(page.locator('.day-detail')).toContainText('Ja');
-  await page.locator('.entry-list button').filter({hasText:'28.12.2026'}).click();
-  await button(page,'Monat').click();
-  for (const width of [1024,780,390,320]) {
-    await page.setViewportSize({width,height:844});
-    expect(await page.evaluate(()=>document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await page.locator('.entry-list button').filter({ hasText: '28.12.2026' }).click();
+  await button(page, 'Monat').click();
+  for (const width of [1024, 780, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      ),
+    ).toBe(true);
   }
-  await page.setViewportSize({width:390,height:844});
-  await page.screenshot({path:info.outputPath('calendar-mobile.png')});
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: info.outputPath('calendar-mobile.png') });
   await page.locator('.day[aria-pressed=true]').click();
-  await button(page,'Im Tagebuch öffnen').click();
-  await button(page,'MD bearbeiten').click();
+  await button(page, 'Im Tagebuch öffnen').click();
+  await button(page, 'MD bearbeiten').click();
   await expect(input).toHaveValue(/Winterabend/);
   await expect(page.getByLabel('Datum auswählen')).toHaveValue('2026-12-28');
   await expect(page.locator('.entry h1')).toBeInViewport();
-  await page.screenshot({path:info.outputPath('journal-mobile.png'),fullPage:true});
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath('journal-mobile.png'), fullPage: true });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    ),
+  ).toBe(true);
 });
 
-test('nested folders and pins survive rename and reload, visual dates stay in place',async ({page})=>{
-  await create(page,'newfeatures');
-  await button(page,'Notizen').click();
-  await button(page,'Neue Notiz').click();
+test('nested folders and pins survive rename and reload, visual dates stay in place', async ({
+  page,
+}) => {
+  await create(page, 'newfeatures');
+  await button(page, 'Notizen').click();
+  await button(page, 'Neue Notiz').click();
   await page.getByLabel('Titel').fill('Zugfahrt');
-  await page.getByRole('combobox',{name:'Ordner',exact:true}).selectOption('new');
+  await page.getByRole('combobox', { name: 'Ordner', exact: true }).selectOption('new');
   await page.getByLabel('Ordnername').fill('Archiv/2026');
-  await button(page,'Speichern').click();
-  await button(page,'Notiz anheften').click();
-  const filter=page.getByLabel('Ordner filtern');
+  await button(page, 'Speichern').click();
+  await button(page, 'Notiz anheften').click();
+  const filter = page.getByLabel('Ordner filtern');
   await filter.selectOption('fArchiv');
-  await button(page,'Ordner anheften').click();
-  await button(page,'MD bearbeiten').click();
-  await button(page,'Ordner umbenennen').click();
+  await button(page, 'Ordner anheften').click();
+  await button(page, 'MD bearbeiten').click();
+  await button(page, 'Ordner umbenennen').click();
   await page.getByLabel('Ordnername').fill('Unterwegs');
-  await button(page,'Umbenennen').click();
-  await page.getByLabel('Markdown',{exact:true}).fill('Anreise');
+  await button(page, 'Umbenennen').click();
+  await page.getByLabel('Markdown', { exact: true }).fill('Anreise');
   await expect(page.locator('.note-list')).toContainText('Unterwegs/2026');
   await synced(page);
   await page.reload();
   await unlock(page);
-  await button(page,'Notizen').click();
+  await button(page, 'Notizen').click();
   await filter.selectOption('fUnterwegs');
-  for(const name of ['Notiz','Ordner']) await expect(button(page,name+' anheften')).toHaveAttribute('aria-pressed','true');
-  await button(page,'Visuell').click();
-  const editor=page.getByLabel('Visueller Text');
+  for (const name of ['Notiz', 'Ordner'])
+    await expect(button(page, name + ' anheften')).toHaveAttribute('aria-pressed', 'true');
+  await button(page, 'Visuell').click();
+  const editor = page.getByLabel('Visueller Text');
   await editor.click();
   await editor.press('End');
   await page.keyboard.type(' Plan 1.1');
   await expect(page.locator('.visual-dates')).toHaveCount(0);
-  const y=(await editor.boundingBox())!.y;
+  const y = (await editor.boundingBox())!.y;
   await page.keyboard.type('.');
   await expect(page.locator('.visual-dates button')).toHaveCount(2);
   expect((await editor.boundingBox())!.y).toBe(y);
@@ -186,235 +205,275 @@ test('nested folders and pins survive rename and reload, visual dates stay in pl
   await expect(editor).toHaveText(/Plan 1\.1\.\d{4}/);
 });
 
-test('password changes stay separate and survive login',async ({page})=>{
-  const next=pass+'-changed';
-  const leaks:string[]=[];
-  page.on('request',req=>{if(req.postDataBuffer()?.includes(pass) || req.url().includes(pass)) leaks.push(req.url());});
-  await create(page,'accountchange');
-  await button(page,'MD bearbeiten').click();
-  await page.getByLabel('Tagesrückblick',{exact:true}).fill('Historie');
-  await button(page,'Sicherung').click();
-  async function change(kind:string,old:string,value:string) {
-    await page.getByText(kind+'-Passwort ändern',{exact:true}).click();
-    await page.getByLabel('Bisheriges '+kind+'-Passwort',{exact:true}).fill(old);
-    await page.getByLabel('Neues '+kind+'-Passwort',{exact:true}).fill(value);
-    await page.getByLabel('Wiederholung für das neue '+kind+'-Passwort').fill(value);
-    page.once('dialog',d=>d.accept());
-    await button(page,kind+'-Passwort speichern').click();
-    await expect(page.getByText(kind+'-Passwort geändert',{exact:true})).toBeVisible();
+test('password changes stay separate and survive login', async ({ page }) => {
+  const next = pass + '-changed';
+  const leaks: string[] = [];
+  page.on('request', (req) => {
+    if (req.postDataBuffer()?.includes(pass) || req.url().includes(pass)) leaks.push(req.url());
+  });
+  await create(page, 'accountchange');
+  await button(page, 'MD bearbeiten').click();
+  await page.getByLabel('Tagesrückblick', { exact: true }).fill('Historie');
+  await button(page, 'Sicherung').click();
+  async function change(kind: string, old: string, value: string) {
+    await page.getByText(kind + '-Passwort ändern', { exact: true }).click();
+    await page.getByLabel('Bisheriges ' + kind + '-Passwort', { exact: true }).fill(old);
+    await page.getByLabel('Neues ' + kind + '-Passwort', { exact: true }).fill(value);
+    await page.getByLabel('Wiederholung für das neue ' + kind + '-Passwort').fill(value);
+    page.once('dialog', (d) => d.accept());
+    await button(page, kind + '-Passwort speichern').click();
+    await expect(page.getByText(kind + '-Passwort geändert', { exact: true })).toBeVisible();
   }
-  await page.getByText('Tresor-Passwort ändern',{exact:true}).click();
-  await page.getByLabel('Bisheriges Tresor-Passwort',{exact:true}).fill('not-the-password');
-  await page.getByLabel('Neues Tresor-Passwort',{exact:true}).fill(next);
+  await page.getByText('Tresor-Passwort ändern', { exact: true }).click();
+  await page.getByLabel('Bisheriges Tresor-Passwort', { exact: true }).fill('not-the-password');
+  await page.getByLabel('Neues Tresor-Passwort', { exact: true }).fill(next);
   await page.getByLabel('Wiederholung für das neue Tresor-Passwort').fill(next);
-  page.once('dialog',d=>d.accept());
-  await button(page,'Tresor-Passwort speichern').click();
+  page.once('dialog', (d) => d.accept());
+  await button(page, 'Tresor-Passwort speichern').click();
   await expect(page.getByRole('alert')).toContainText('Tresor-Passwort falsch');
-  await page.getByText('Tresor-Passwort ändern',{exact:true}).click();
-  await change('Tresor',pass,next);
-  await change('Login','local-test-password','another-test-password');
-  await button(page,'Abmelden').click();
+  await page.getByText('Tresor-Passwort ändern', { exact: true }).click();
+  await change('Tresor', pass, next);
+  await change('Login', 'local-test-password', 'another-test-password');
+  await button(page, 'Abmelden').click();
   await page.getByLabel('Benutzername').fill('accountchange');
-  await page.getByLabel('Login-Passwort',{exact:true}).fill('another-test-password');
-  await button(page,'Anmelden').click();
+  await page.getByLabel('Login-Passwort', { exact: true }).fill('another-test-password');
+  await button(page, 'Anmelden').click();
   await page.locator('#password').fill(next);
-  await button(page,'Entsperren').click();
-  await button(page,'MD bearbeiten').click();
-  await expect(page.getByLabel('Tagesrückblick',{exact:true})).toHaveValue('Historie');
+  await button(page, 'Entsperren').click();
+  await button(page, 'MD bearbeiten').click();
+  await expect(page.getByLabel('Tagesrückblick', { exact: true })).toHaveValue('Historie');
   expect(leaks).toEqual([]);
 });
 
-test.describe('touch links',()=>{
-  test.use({hasTouch:true,viewport:{width:390,height:844}});
-  test('edit only the second identical calendar link',async ({page})=>{
-    await create(page,'touchlinks');
-    const review=page.getByLabel('Tagesrückblick',{exact:true});
-    await button(page,'MD bearbeiten').click();
-    const link='[Termin](diary-day:2026-12-24)';
-    await review.fill(link+' und '+link);
-    await button(page,'Visuell').tap();
-    await page.locator('.visual-document [data-day]').nth(1).evaluate(element=>{
-      const range=document.createRange();
-      range.selectNodeContents(element);
-      getSelection()!.removeAllRanges();
-      getSelection()!.addRange(range);
+test.describe('touch links', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test('edit only the second identical calendar link', async ({ page }) => {
+    await create(page, 'touchlinks');
+    const review = page.getByLabel('Tagesrückblick', { exact: true });
+    await button(page, 'MD bearbeiten').click();
+    const link = '[Termin](diary-day:2026-12-24)';
+    await review.fill(link + ' und ' + link);
+    await button(page, 'Visuell').tap();
+    await page
+      .locator('.visual-document [data-day]')
+      .nth(1)
+      .evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        getSelection()!.removeAllRanges();
+        getSelection()!.addRange(range);
+      });
+    await button(page, 'Link einfügen').tap();
+    await page.getByLabel('Kalendertag', { exact: true }).fill('2026-12-25');
+    await button(page, 'Link speichern').tap();
+    await button(page, 'MD bearbeiten').tap();
+    await expect(review).toHaveValue(link + ' und [Fr, 25.12.2026](diary-day:2026-12-25)');
+  });
+});
+
+for (const user of ['desktop', 'mobile'])
+  test(user, async ({ page }, info) => {
+    const issues: string[] = [];
+    if (user === 'mobile') await page.setViewportSize({ width: 390, height: 844 });
+    page.on('pageerror', (e) => issues.push(e.message));
+    page.on('console', (m) => {
+      if (m.type() === 'error') issues.push(m.text());
     });
-    await button(page,'Link einfügen').tap();
-    await page.getByLabel('Kalendertag',{exact:true}).fill('2026-12-25');
-    await button(page,'Link speichern').tap();
-    await button(page,'MD bearbeiten').tap();
-    await expect(review).toHaveValue(link+' und [Fr, 25.12.2026](diary-day:2026-12-25)');
-  });
-});
-
-for (const user of ['desktop','mobile']) test(user,async ({page},info) => {
-  const issues: string[] = [];
-  if (user === 'mobile') await page.setViewportSize({width:390,height:844});
-  page.on('pageerror', e => issues.push(e.message));
-  page.on('console', m => { if (m.type()==='error') issues.push(m.text()); });
-  page.on('request', r => {
-    if (!r.url().startsWith('http://127.0.0.1:18746/') || r.url().includes(pass) ||
-        r.postDataBuffer()?.includes(pass) || r.postDataBuffer()?.includes('Privater Eintrag')) issues.push('request');
-  });
-  const shot = async (name:string) => {
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.screenshot({path:info.outputPath(name+'.png'),fullPage:true});
-  };
-  await page.goto('/');
-  await button(page,'Anmelden').waitFor();
-  await expect(page.locator('.art, .brand')).toHaveCount(0);
-  expect(await page.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.includes('/api/profile')))).toBe(false);
-  await expect(page.getByLabel('Benutzername')).toBeFocused();
-  await shot('login');
-  const source = page.getByRole('link',{name:'Quellcode auf GitHub'});
-  await expect(source).toBeInViewport();
-  await expect(source).toHaveAttribute('href','https://github.com/strlns/diary');
-  if (user === 'desktop') {
-    const devtools = await page.context().newCDPSession(page);
-    await devtools.send('DOM.enable');
-    await devtools.send('CSS.enable');
-    const {root} = await devtools.send('DOM.getDocument');
-    const {nodeId} = await devtools.send('DOM.querySelector',{nodeId:root.nodeId,selector:'#login-password'});
-    await devtools.send('CSS.forcePseudoState',{nodeId,forcedPseudoClasses:['autofill']});
-    await expect(page.locator('#login-password')).toHaveCSS('box-shadow',/inset/);
-    await devtools.detach();
-  }
-  const infoButton = button(page,'Wie ist mein Tresor geschützt?');
-  await infoButton.focus();
-  await expect(page.getByRole('tooltip')).toContainText('Browser');
-  await infoButton.press('Escape');
-  await expect(page.getByRole('tooltip')).toBeHidden();
-  await login(page,user);
-  await expect(page.locator('.art .landscape')).toBeInViewport();
-  const lake = page.locator('.art > .lake');
-  if (user === 'mobile') await expect(button(page,'Willkommensbild ändern')).toHaveCSS('opacity','1');
-  if (user === 'desktop') {
-    await page.emulateMedia({reducedMotion:'no-preference'});
-    await expect(lake).toHaveCSS('animation-name','moonlight',{pseudo:'after'});
-    await expect(lake).toHaveCSS('visibility','hidden',{pseudo:'after',timeout:7000});
-  } else {
-    await page.emulateMedia({reducedMotion:'reduce'});
-    await expect(lake).toHaveCSS('animation-name','none',{pseudo:'after'});
-  }
-  await expect(page.locator('#password')).toBeFocused();
-  await shot('vault');
-  await setupVault(page);
-  await page.evaluate(() => document.fonts.ready);
-  await expect(page.locator('header h1')).toHaveCSS('font-family', /Space Grotesk/);
-  expect(await page.evaluate(() => document.fonts.check('600 24px "Space Grotesk"'))).toBe(true);
-  await expect(page.locator('footer')).toHaveCount(1);
-  await shot('day');
-  for (const section of ['Notizen','Sicherung','Felder']) {
-    await button(page,section).click();
-    await expect(page.locator('footer')).toHaveCount(0);
-  }
-  for (const name of ['Detail','Gezeichnet?']) {
-    await button(page,'Neues Feld').click();
-    await page.getByLabel('Bezeichnung').fill(name);
-    if (name==='Gezeichnet?') {
-      await page.getByLabel('Feldtyp').selectOption('choice');
-      await page.getByRole('combobox',{name:'Bei Ja',exact:true}).selectOption('★');
-      await page.getByRole('combobox',{name:'Bei Nein',exact:true}).selectOption('×');
-      await button(page,'Alle Emojis · Falls leer').click();
-      await page.getByRole('searchbox',{name:'Emoji suchen'}).fill('Karotte');
-      await button(page,'Karotte').click();
-      await expect(page.getByRole('combobox',{name:'Falls leer',exact:true})).toHaveValue('🥕');
+    page.on('request', (r) => {
+      if (
+        !r.url().startsWith('http://127.0.0.1:18746/') ||
+        r.url().includes(pass) ||
+        r.postDataBuffer()?.includes(pass) ||
+        r.postDataBuffer()?.includes('Privater Eintrag')
+      )
+        issues.push('request');
+    });
+    const shot = async (name: string) => {
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+        .toBe(true);
+      await page.screenshot({ path: info.outputPath(name + '.png'), fullPage: true });
+    };
+    await page.goto('/');
+    await button(page, 'Anmelden').waitFor();
+    await expect(page.locator('.art, .brand')).toHaveCount(0);
+    expect(
+      await page.evaluate(() =>
+        performance.getEntriesByType('resource').some((r) => r.name.includes('/api/profile')),
+      ),
+    ).toBe(false);
+    await expect(page.getByLabel('Benutzername')).toBeFocused();
+    await shot('login');
+    const source = page.getByRole('link', { name: 'Quellcode auf GitHub' });
+    await expect(source).toBeInViewport();
+    await expect(source).toHaveAttribute('href', 'https://github.com/strlns/diary');
+    if (user === 'desktop') {
+      const devtools = await page.context().newCDPSession(page);
+      await devtools.send('DOM.enable');
+      await devtools.send('CSS.enable');
+      const { root } = await devtools.send('DOM.getDocument');
+      const { nodeId } = await devtools.send('DOM.querySelector', {
+        nodeId: root.nodeId,
+        selector: '#login-password',
+      });
+      await devtools.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['autofill'] });
+      await expect(page.locator('#login-password')).toHaveCSS('box-shadow', /inset/);
+      await devtools.detach();
     }
-    await button(page,'Feld speichern').click();
-  }
-  await button(page,'Tagebuch').click();
-  await button(page,'MD bearbeiten').click();
-  await page.getByLabel('Tagesrückblick',{exact:true}).fill('Privater Eintrag');
-  await page.getByLabel('Detail').fill('Zeile 1\nZeile 2');
-  const group = page.getByRole('group',{name:'Gezeichnet?'});
-  const day = page.locator('.day[aria-pressed=true]');
-  for (const [label,icon] of [['Ja','★'],['Nein','×'],['Offen','🥕'],['Ja','★']]) {
-    await group.getByText(label,{exact:true}).click();
-    await expect(day.locator('small')).toHaveText(icon);
-  }
-  await button(page,'Nächster Monat').click();
-  await expect(page.getByLabel('Tagesrückblick',{exact:true})).toHaveValue('Privater Eintrag');
-  await button(page,'Nächster Tag').click();
-  await expect(page.getByLabel('Detail')).toHaveValue('');
-  await button(page,'Voriger Tag').click();
-  await expect(page.getByLabel('Detail')).toHaveValue('Zeile 1\nZeile 2');
-  await button(page,'Felder').click();
-  await button(page,'Detail archivieren').click();
-  await button(page,'Tagebuch').click();
-  await expect(page.locator('.archived')).toContainText('Zeile 1');
-  await button(page,'Notizen').click();
-  await button(page,'Neue Notiz').click();
-  await page.getByLabel('Titel').fill('Erste');
-  await button(page,'Speichern').click();
-  await button(page,'MD bearbeiten').click();
-  const markdown = page.getByLabel('Markdown',{exact:true});
-  await markdown.fill('**Text** ![alt](https://example.org/i) [url](javascript:alert(1)) <img src=x onerror=alert(1)>');
-  await button(page,'Lesen').click();
-  await expect(page.locator('article strong')).toHaveText('Text');
-  await expect(page.locator('article img,article a,article [onerror]')).toHaveCount(0);
-  await button(page,'MD bearbeiten').click();
-  await markdown.press('Control+End');
-  await page.keyboard.press('End');
-  await page.keyboard.press('Enter');
-  await page.keyboard.type('[[Zweite');
-  await page.getByRole('option',{name:'„Zweite“ anlegen …'}).click();
-  await expect(page.getByLabel('Titel')).toHaveValue('Zweite');
-  await button(page,'Speichern').click();
-  await button(page,'MD bearbeiten').click();
-  await expect(page.getByText('Rückverweise')).toBeVisible();
-  await page.getByLabel('Markdown',{exact:true}).fill('Zweiter Inhalt');
-  await button(page,'Sperren').click();
-  await expect(page.getByText('Zweiter Inhalt')).toHaveCount(0);
-  await expect(page.locator('#password')).toBeFocused();
-  await unlock(page);
-  await expect(day.locator('small')).toHaveText('★');
-  await page.reload();
-  await expect(page.locator('#password')).toBeFocused();
-  await unlock(page);
-  await button(page,'MD bearbeiten').click();
-  await expect(page.getByLabel('Tagesrückblick',{exact:true})).toHaveValue('Privater Eintrag');
-  await page.keyboard.press('Control+k');
-  await page.getByLabel('Notizen durchsuchen').fill('Inhalt');
-  await page.locator('.list button').click();
-  await button(page,'Lesen').click();
-  await expect(page.locator('article')).toHaveText('Zweiter Inhalt');
-  await button(page,'Abmelden').click();
-  await expect(button(page,'Anmelden')).toBeVisible();
-  await expect(page.getByLabel('Benutzername')).toBeFocused();
-  expect(issues).toEqual([]);
-});
+    const infoButton = button(page, 'Wie ist mein Tresor geschützt?');
+    await infoButton.focus();
+    await expect(page.getByRole('tooltip')).toContainText('Browser');
+    await infoButton.press('Escape');
+    await expect(page.getByRole('tooltip')).toBeHidden();
+    await login(page, user);
+    await expect(page.locator('.art .landscape')).toBeInViewport();
+    const lake = page.locator('.art > .lake');
+    if (user === 'mobile')
+      await expect(button(page, 'Willkommensbild ändern')).toHaveCSS('opacity', '1');
+    if (user === 'desktop') {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await expect(lake).toHaveCSS('animation-name', 'moonlight', { pseudo: 'after' });
+      await expect(lake).toHaveCSS('visibility', 'hidden', { pseudo: 'after', timeout: 7000 });
+    } else {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await expect(lake).toHaveCSS('animation-name', 'none', { pseudo: 'after' });
+    }
+    await expect(page.locator('#password')).toBeFocused();
+    await shot('vault');
+    await setupVault(page);
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator('header h1')).toHaveCSS('font-family', /Space Grotesk/);
+    expect(await page.evaluate(() => document.fonts.check('600 24px "Space Grotesk"'))).toBe(true);
+    await expect(page.locator('footer')).toHaveCount(1);
+    await shot('day');
+    for (const section of ['Notizen', 'Sicherung', 'Felder']) {
+      await button(page, section).click();
+      await expect(page.locator('footer')).toHaveCount(0);
+    }
+    for (const name of ['Detail', 'Gezeichnet?']) {
+      await button(page, 'Neues Feld').click();
+      await page.getByLabel('Bezeichnung').fill(name);
+      if (name === 'Gezeichnet?') {
+        await page.getByLabel('Feldtyp').selectOption('choice');
+        await page.getByRole('combobox', { name: 'Bei Ja', exact: true }).selectOption('★');
+        await page.getByRole('combobox', { name: 'Bei Nein', exact: true }).selectOption('×');
+        await button(page, 'Alle Emojis · Falls leer').click();
+        await page.getByRole('searchbox', { name: 'Emoji suchen' }).fill('Karotte');
+        await button(page, 'Karotte').click();
+        await expect(page.getByRole('combobox', { name: 'Falls leer', exact: true })).toHaveValue(
+          '🥕',
+        );
+      }
+      await button(page, 'Feld speichern').click();
+    }
+    await button(page, 'Tagebuch').click();
+    await button(page, 'MD bearbeiten').click();
+    await page.getByLabel('Tagesrückblick', { exact: true }).fill('Privater Eintrag');
+    await page.getByLabel('Detail').fill('Zeile 1\nZeile 2');
+    const group = page.getByRole('group', { name: 'Gezeichnet?' });
+    const day = page.locator('.day[aria-pressed=true]');
+    for (const [label, icon] of [
+      ['Ja', '★'],
+      ['Nein', '×'],
+      ['Offen', '🥕'],
+      ['Ja', '★'],
+    ]) {
+      await group.getByText(label, { exact: true }).click();
+      await expect(day.locator('small')).toHaveText(icon);
+    }
+    await button(page, 'Nächster Monat').click();
+    await expect(page.getByLabel('Tagesrückblick', { exact: true })).toHaveValue(
+      'Privater Eintrag',
+    );
+    await button(page, 'Nächster Tag').click();
+    await expect(page.getByLabel('Detail')).toHaveValue('');
+    await button(page, 'Voriger Tag').click();
+    await expect(page.getByLabel('Detail')).toHaveValue('Zeile 1\nZeile 2');
+    await button(page, 'Felder').click();
+    await button(page, 'Detail archivieren').click();
+    await button(page, 'Tagebuch').click();
+    await expect(page.locator('.archived')).toContainText('Zeile 1');
+    await button(page, 'Notizen').click();
+    await button(page, 'Neue Notiz').click();
+    await page.getByLabel('Titel').fill('Erste');
+    await button(page, 'Speichern').click();
+    await button(page, 'MD bearbeiten').click();
+    const markdown = page.getByLabel('Markdown', { exact: true });
+    await markdown.fill(
+      '**Text** ![alt](https://example.org/i) [url](javascript:alert(1)) <img src=x onerror=alert(1)>',
+    );
+    await button(page, 'Lesen').click();
+    await expect(page.locator('article strong')).toHaveText('Text');
+    await expect(page.locator('article img,article a,article [onerror]')).toHaveCount(0);
+    await button(page, 'MD bearbeiten').click();
+    await markdown.press('Control+End');
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('[[Zweite');
+    await page.getByRole('option', { name: '„Zweite“ anlegen …' }).click();
+    await expect(page.getByLabel('Titel')).toHaveValue('Zweite');
+    await button(page, 'Speichern').click();
+    await button(page, 'MD bearbeiten').click();
+    await expect(page.getByText('Rückverweise')).toBeVisible();
+    await page.getByLabel('Markdown', { exact: true }).fill('Zweiter Inhalt');
+    await button(page, 'Sperren').click();
+    await expect(page.getByText('Zweiter Inhalt')).toHaveCount(0);
+    await expect(page.locator('#password')).toBeFocused();
+    await unlock(page);
+    await expect(day.locator('small')).toHaveText('★');
+    await page.reload();
+    await expect(page.locator('#password')).toBeFocused();
+    await unlock(page);
+    await button(page, 'MD bearbeiten').click();
+    await expect(page.getByLabel('Tagesrückblick', { exact: true })).toHaveValue(
+      'Privater Eintrag',
+    );
+    await page.keyboard.press('Control+k');
+    await page.getByLabel('Notizen durchsuchen').fill('Inhalt');
+    await page.locator('.list button').click();
+    await button(page, 'Lesen').click();
+    await expect(page.locator('article')).toHaveText('Zweiter Inhalt');
+    await button(page, 'Abmelden').click();
+    await expect(button(page, 'Anmelden')).toBeVisible();
+    await expect(page.getByLabel('Benutzername')).toBeFocused();
+    expect(issues).toEqual([]);
+  });
 
-test('failed upload survives reload and can be recovered',async ({page}) => {
-  await create(page,'offline');
-  await page.route('**/api/vault', r => r.request().method()!=='GET' ? r.abort() : r.continue());
-  await button(page,'MD bearbeiten').click();
-  await page.getByLabel('Tagesrückblick',{exact:true}).fill('offline body');
+test('failed upload survives reload and can be recovered', async ({ page }) => {
+  await create(page, 'offline');
+  await page.route('**/api/vault', (r) =>
+    r.request().method() !== 'GET' ? r.abort() : r.continue(),
+  );
+  await button(page, 'MD bearbeiten').click();
+  await page.getByLabel('Tagesrückblick', { exact: true }).fill('offline body');
   await expect(page.getByRole('status')).toHaveText('Lokal verschlüsselt');
   await expect(page.getByRole('alert')).toContainText('nicht erreichbar');
   await page.unroute('**/api/vault');
   await page.reload();
   await page.locator('.drafts .row button').first().click();
   await page.locator('#password').fill(pass);
-  await button(page,'Lokalen Stand öffnen').click();
+  await button(page, 'Lokalen Stand öffnen').click();
   await synced(page);
   await page.reload();
   await unlock(page);
-  await button(page,'MD bearbeiten').click();
-  await expect(page.getByLabel('Tagesrückblick',{exact:true})).toHaveValue('offline body');
+  await button(page, 'MD bearbeiten').click();
+  await expect(page.getByLabel('Tagesrückblick', { exact: true })).toHaveValue('offline body');
 });
 
-test('delayed upload, missing acknowledgement and two tabs',async ({page,context}) => {
+test('delayed upload, missing acknowledgement and two tabs', async ({ page, context }) => {
   await page.clock.install();
-  await create(page,'race');
+  await create(page, 'race');
   const second = await context.newPage();
   await second.goto('/');
   await unlock(second);
-  await button(page,'MD bearbeiten').click();
-  const review = page.getByLabel('Tagesrückblick',{exact:true});
+  await button(page, 'MD bearbeiten').click();
+  const review = page.getByLabel('Tagesrückblick', { exact: true });
   let release!: () => void;
-  const gate = new Promise<void>(resolve => { release = resolve; });
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   let count = 0;
-  await page.route('**/api/vault',async route => {
+  await page.route('**/api/vault', async (route) => {
     if (route.request().method() === 'GET') return route.continue();
     count++;
     if (count === 1) await gate;
@@ -432,305 +491,363 @@ test('delayed upload, missing acknowledgement and two tabs',async ({page,context
   await page.clock.fastForward(2100);
   expect(count).toBe(1);
   release();
-  await button(page,'Erneut versuchen').click();
+  await button(page, 'Erneut versuchen').click();
   await synced(page);
-  await button(second,'MD bearbeiten').click();
-  await second.getByLabel('Tagesrückblick',{exact:true}).fill('conflicting edit');
+  await button(second, 'MD bearbeiten').click();
+  await second.getByLabel('Tagesrückblick', { exact: true }).fill('conflicting edit');
   await expect(second.getByRole('alert')).toContainText('anderen Gerät');
   const download = second.waitForEvent('download');
-  await button(second,'Backup exportieren').click();
+  await button(second, 'Backup exportieren').click();
   expect((await download).suggestedFilename()).toMatch(/\.diary$/);
-  second.once('dialog', d => d.accept());
-  await button(second,'Serverstand laden').click();
+  second.once('dialog', (d) => d.accept());
+  await button(second, 'Serverstand laden').click();
   await unlock(second);
-  await button(second,'MD bearbeiten').click();
-  await expect(second.getByLabel('Tagesrückblick',{exact:true})).toHaveValue('two');
+  await button(second, 'MD bearbeiten').click();
+  await expect(second.getByLabel('Tagesrückblick', { exact: true })).toHaveValue('two');
 });
 
-test('logout in another tab requires fresh login and allows recovery',async ({ page, context }) => {
-  await create(page,'session');
+test('logout in another tab requires fresh login and allows recovery', async ({
+  page,
+  context,
+}) => {
+  await create(page, 'session');
   const second = await context.newPage();
   await second.goto('/');
-  await page.route('**/api/vault', r => r.request().method()==='PATCH' ? r.abort() : r.continue());
-  await button(page,'MD bearbeiten').click();
-  await page.getByLabel('Tagesrückblick',{exact:true}).fill('session recovery');
-  await button(second,'Abmelden').click();
-  await expect(button(second,'Anmelden')).toBeVisible();
-  await expect(button(page,'Anmelden')).toBeVisible();
+  await page.route('**/api/vault', (r) =>
+    r.request().method() === 'PATCH' ? r.abort() : r.continue(),
+  );
+  await button(page, 'MD bearbeiten').click();
+  await page.getByLabel('Tagesrückblick', { exact: true }).fill('session recovery');
+  await button(second, 'Abmelden').click();
+  await expect(button(second, 'Anmelden')).toBeVisible();
+  await expect(button(page, 'Anmelden')).toBeVisible();
   await page.unroute('**/api/vault');
-  await login(page,'session');
+  await login(page, 'session');
   await page.locator('.drafts .row button').first().click();
   await page.locator('#password').fill(pass);
-  await button(page,'Lokalen Stand öffnen').click();
+  await button(page, 'Lokalen Stand öffnen').click();
   await synced(page);
-  await button(page,'MD bearbeiten').click();
-  await expect(page.getByLabel('Tagesrückblick',{exact:true})).toHaveValue('session recovery');
+  await button(page, 'MD bearbeiten').click();
+  await expect(page.getByLabel('Tagesrückblick', { exact: true })).toHaveValue('session recovery');
 });
 
-test('restore only after password, SQLite checks and confirmation', async ({page}) => {
-  await create(page,'restore');
-  await button(page,'MD bearbeiten').click();
-  const review = page.getByLabel('Tagesrückblick',{exact:true});
+test('restore only after password, SQLite checks and confirmation', async ({ page }) => {
+  await create(page, 'restore');
+  await button(page, 'MD bearbeiten').click();
+  const review = page.getByLabel('Tagesrückblick', { exact: true });
   await review.fill('old content');
-  await button(page,'Sicherung').click();
+  await button(page, 'Sicherung').click();
   const download = page.waitForEvent('download');
-  await button(page,'Backup herunterladen').click();
+  await button(page, 'Backup herunterladen').click();
   const path = await (await download).path();
-  await button(page,'Tagebuch').click();
-  await button(page,'MD bearbeiten').click();
+  await button(page, 'Tagebuch').click();
+  await button(page, 'MD bearbeiten').click();
   await review.fill('new content');
   await synced(page);
-  await button(page,'Sicherung').click();
-  const submit = async (value: string,file: string | Buffer=path) => {
-    await page.getByLabel('Backup-Datei').setInputFiles(typeof file === 'string' ? file :
-      { name:'bad.diary',mimeType:'application/octet-stream',buffer:file });
+  await button(page, 'Sicherung').click();
+  const submit = async (value: string, file: string | Buffer = path) => {
+    await page
+      .getByLabel('Backup-Datei')
+      .setInputFiles(
+        typeof file === 'string'
+          ? file
+          : { name: 'bad.diary', mimeType: 'application/octet-stream', buffer: file },
+      );
     await page.locator('#password').fill(value);
-    await button(page,'Backup prüfen').click();
+    await button(page, 'Backup prüfen').click();
   };
   await submit('bad');
   await expect(page.getByRole('alert')).toContainText('Passwort falsch');
   const { derive, seal, unseal } = await import('../frontend/crypto');
-  await submit(pass,Buffer.from(await seal(await derive(pass),new Uint8Array(4096))));
+  await submit(pass, Buffer.from(await seal(await derive(pass), new Uint8Array(4096))));
   await expect(page.getByRole('alert')).toContainText('SQLite-Struktur');
-  page.once('dialog', d => d.dismiss());
+  page.once('dialog', (d) => d.dismiss());
   await submit(pass);
-  await button(page,'Tagebuch').click();
-  await button(page,'MD bearbeiten').click();
+  await button(page, 'Tagebuch').click();
+  await button(page, 'MD bearbeiten').click();
   await expect(review).toHaveValue('new content');
-  await button(page,'Sicherung').click();
+  await button(page, 'Sicherung').click();
   // Both older schemas must pass validation before migration.
   const SQL = await initSqlJs();
-  const backup = await unseal(new Uint8Array(await readFile(path)),pass);
+  const backup = await unseal(new Uint8Array(await readFile(path)), pass);
   const old = new SQL.Database(backup.plain);
-  old.run("ALTER TABLE notes DROP COLUMN link_id; ALTER TABLE fields DROP COLUMN empty_icon; PRAGMA user_version=2;");
+  old.run(
+    'ALTER TABLE notes DROP COLUMN link_id; ALTER TABLE fields DROP COLUMN empty_icon; PRAGMA user_version=2;',
+  );
   const v2 = await seal(backup.secret, new Uint8Array(old.export()));
-  page.once('dialog', d => d.accept());
-  await submit(pass,Buffer.from(v2));
-  await button(page,'MD bearbeiten').click();
+  page.once('dialog', (d) => d.accept());
+  await submit(pass, Buffer.from(v2));
+  await button(page, 'MD bearbeiten').click();
   await expect(review).toHaveValue('old content');
   await synced(page);
-  await button(page,'Sicherung').click();
-  old.run("ALTER TABLE notes DROP COLUMN folder; PRAGMA user_version=1;");
-  old.run('INSERT INTO notes(title,body) VALUES (?,?)',['Original','Bestehende Notiz']);
+  await button(page, 'Sicherung').click();
+  old.run('ALTER TABLE notes DROP COLUMN folder; PRAGMA user_version=1;');
+  old.run('INSERT INTO notes(title,body) VALUES (?,?)', ['Original', 'Bestehende Notiz']);
   const migrated = await seal(backup.secret, new Uint8Array(old.export()));
   old.close();
-  page.once('dialog', d => d.accept());
-  await submit(pass,Buffer.from(migrated));
-  await button(page,'MD bearbeiten').click();
+  page.once('dialog', (d) => d.accept());
+  await submit(pass, Buffer.from(migrated));
+  await button(page, 'MD bearbeiten').click();
   await expect(review).toHaveValue('old content');
   await synced(page);
   await page.reload();
   await unlock(page);
-  await button(page,'MD bearbeiten').click();
+  await button(page, 'MD bearbeiten').click();
   await expect(review).toHaveValue('old content');
-  await button(page,'Notizen').click();
+  await button(page, 'Notizen').click();
   await expect(page.locator('article')).toHaveText('Bestehende Notiz');
 });
 
-test('Markdown import, rename, export, delete, date shortcuts',async ({page}) => {
-  await create(page,'notes');
-  await button(page,'Profil und Farben').click();
+test('Markdown import, rename, export, delete, date shortcuts', async ({ page }) => {
+  await create(page, 'notes');
+  await button(page, 'Profil und Farben').click();
   await page.getByLabel('Tagebucheinträge, die älter als zwei Tage sind, nur lesen').uncheck();
-  await button(page,'Speichern').click();
+  await button(page, 'Speichern').click();
   const date = page.getByLabel('Datum auswählen');
   await date.fill('2024-02-28');
-  await button(page,'Nächster Tag').click();
+  await button(page, 'Nächster Tag').click();
   await expect(date).toHaveValue('2024-02-29');
-  await button(page,'MD bearbeiten').click();
-  await page.getByLabel('Tagesrückblick',{exact:true}).press('ArrowRight');
+  await button(page, 'MD bearbeiten').click();
+  await page.getByLabel('Tagesrückblick', { exact: true }).press('ArrowRight');
   await expect(date).toHaveValue('2024-02-29');
-  await page.getByLabel('Tagesrückblick',{exact:true}).blur();
+  await page.getByLabel('Tagesrückblick', { exact: true }).blur();
   await page.keyboard.press('ArrowRight');
   await expect(date).toHaveValue('2024-03-01');
-  for (let i=0; i<5; i++) await page.keyboard.press('ArrowLeft');
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowLeft');
   await expect(date).toHaveValue('2024-02-25');
-  for (let i=0; i<5; i++) await page.keyboard.press('ArrowRight');
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
   await expect(date).toHaveValue('2024-03-01');
-  await button(page,'Notizen').click();
+  await button(page, 'Notizen').click();
   await page.getByLabel('Markdown importieren').setInputFiles({
-    name:'Probe.md',mimeType:'text/markdown',buffer:Buffer.from('## Überschrift')
+    name: 'Probe.md',
+    mimeType: 'text/markdown',
+    buffer: Buffer.from('## Überschrift'),
   });
-  await page.getByRole('combobox',{name:'Ordner',exact:true}).selectOption({label:'Neuer Ordner …'});
+  await page
+    .getByRole('combobox', { name: 'Ordner', exact: true })
+    .selectOption({ label: 'Neuer Ordner …' });
   await page.getByLabel('Ordnername').fill('Proben');
-  await button(page,'Speichern').click();
-  await button(page,'MD bearbeiten').click();
-  await expect(page.getByLabel('Markdown',{exact:true})).toHaveText('## Überschrift');
-  await expect(button(page,'Metadaten bearbeiten')).toHaveAttribute('title','Metadaten bearbeiten');
-  await button(page,'Metadaten bearbeiten').click();
-  await expect(page.getByRole('heading',{name:'Metadaten bearbeiten'})).toBeVisible();
+  await button(page, 'Speichern').click();
+  await button(page, 'MD bearbeiten').click();
+  await expect(page.getByLabel('Markdown', { exact: true })).toHaveText('## Überschrift');
+  await expect(button(page, 'Metadaten bearbeiten')).toHaveAttribute(
+    'title',
+    'Metadaten bearbeiten',
+  );
+  await button(page, 'Metadaten bearbeiten').click();
+  await expect(page.getByRole('heading', { name: 'Metadaten bearbeiten' })).toBeVisible();
   await page.getByLabel('Titel').fill('Neu');
-  await expect(page.getByRole('combobox',{name:'Ordner',exact:true}).locator('option:checked')).toHaveText('Proben');
-  await button(page,'Speichern').click();
+  await expect(
+    page.getByRole('combobox', { name: 'Ordner', exact: true }).locator('option:checked'),
+  ).toHaveText('Proben');
+  await button(page, 'Speichern').click();
   const file = page.waitForEvent('download');
-  await button(page,'Markdown exportieren').click();
+  await button(page, 'Markdown exportieren').click();
   expect((await file).suggestedFilename()).toBe('Neu.md');
-  page.once('dialog',d=>d.dismiss());
-  await button(page,'Notiz löschen').click();
-  page.once('dialog',d=>d.accept());
-  await button(page,'Notiz löschen').click();
+  page.once('dialog', (d) => d.dismiss());
+  await button(page, 'Notiz löschen').click();
+  page.once('dialog', (d) => d.accept());
+  await button(page, 'Notiz löschen').click();
   await expect(page.getByText('Noch keine Notizen')).toBeVisible();
   await synced(page);
 });
 
-test('missing browser cache and failed upload block silent logout',async ({page}) => {
-  await page.addInitScript(() => { Object.defineProperty(window,'indexedDB',{value:undefined}); });
-  await create(page,'private');
-  await page.route('**/api/vault', r => r.request().method()!=='GET' ? r.abort() : r.continue());
-  await button(page,'MD bearbeiten').click();
-  await page.getByLabel('Tagesrückblick',{exact:true}).fill('only in memory');
+test('missing browser cache and failed upload block silent logout', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'indexedDB', { value: undefined });
+  });
+  await create(page, 'private');
+  await page.route('**/api/vault', (r) =>
+    r.request().method() !== 'GET' ? r.abort() : r.continue(),
+  );
+  await button(page, 'MD bearbeiten').click();
+  await page.getByLabel('Tagesrückblick', { exact: true }).fill('only in memory');
   await expect(page.getByRole('alert')).toContainText('Kein lokaler Speicher');
   await expect(page.getByRole('status')).toHaveText('Änderungen offen');
-  page.once('dialog',d=>d.dismiss());
+  page.once('dialog', (d) => d.dismiss());
   const file = page.waitForEvent('download');
-  await button(page,'Abmelden').click();
+  await button(page, 'Abmelden').click();
   expect((await file).suggestedFilename()).toMatch(/\.diary$/);
-  await expect(page.getByLabel('Tagesrückblick',{exact:true})).toHaveValue('only in memory');
+  await expect(page.getByLabel('Tagesrückblick', { exact: true })).toHaveValue('only in memory');
   await page.unroute('**/api/vault');
-  await button(page,'Erneut versuchen').click();
+  await button(page, 'Erneut versuchen').click();
   await synced(page);
 });
 
-test('idle timeout and explicit lock across tabs',async ({page,context}) => {
+test('idle timeout and explicit lock across tabs', async ({ page, context }) => {
   await page.clock.install();
-  await create(page,'idle');
-  await button(page,'Voriger Tag').click();
-  await button(page,'Notizen').click();
+  await create(page, 'idle');
+  await button(page, 'Voriger Tag').click();
+  await button(page, 'Notizen').click();
   await page.clock.fastForward(482000);
-  await expect(button(page,'Entsperren')).toBeVisible();
+  await expect(button(page, 'Entsperren')).toBeVisible();
   await unlock(page);
-  await expect(page.locator('.day[aria-current=date]')).toHaveAttribute('aria-pressed','true');
-  await expect(button(page,'Visuell')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('.day[aria-current=date]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(page, 'Visuell')).toHaveAttribute('aria-pressed', 'true');
   const second = await context.newPage();
   await second.goto('/');
   await unlock(second);
-  await button(page,'Sperren').click();
-  await expect(button(second,'Entsperren')).toBeVisible();
+  await button(page, 'Sperren').click();
+  await expect(button(second, 'Entsperren')).toBeVisible();
 });
 
-test('release change blocks the app until confirmed',async ({page}) => {
+test('release change blocks the app until confirmed', async ({ page }) => {
   await page.goto('/');
-  await expect(button(page,'Anmelden')).toBeVisible();
-  await page.evaluate(() => localStorage.setItem('diary.release.v1', JSON.stringify({release:'old',date:'01.01.2026'})));
+  await expect(button(page, 'Anmelden')).toBeVisible();
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'diary.release.v1',
+      JSON.stringify({ release: 'old', date: '01.01.2026' }),
+    ),
+  );
   let loads = 0;
-  page.on('request', r => { if (new URL(r.url()).pathname === '/assets/app.js') loads++; });
+  page.on('request', (r) => {
+    if (new URL(r.url()).pathname === '/assets/app.js') loads++;
+  });
   await page.reload();
   await expect(page.getByRole('heading')).toContainText('01.01.2026');
-  await button(page,'Nein, abbrechen').click();
+  await button(page, 'Nein, abbrechen').click();
   await expect(page.locator('#app')).toContainText('Abgebrochen');
   expect(loads).toBe(0);
   await page.reload();
-  await button(page,'Ja, weiter').click();
-  await expect(button(page,'Anmelden')).toBeVisible();
+  await button(page, 'Ja, weiter').click();
+  await expect(button(page, 'Anmelden')).toBeVisible();
   await page.reload();
-  await expect(button(page,'Anmelden')).toBeVisible();
+  await expect(button(page, 'Anmelden')).toBeVisible();
   expect(loads).toBe(2);
 });
 
-test('resumed app detects a new release and reloads only after sync', async ({page}) => {
-  await page.setViewportSize({width:390,height:844});
-  await create(page,'resume');
+test('resumed app detects a new release and reloads only after sync', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await create(page, 'resume');
   const current = await page.locator('#app').getAttribute('data-release');
   const head = await page.request.head('/');
   expect(head.headers()['x-diary-release']).toBe(current);
   expect(head.headers()['cache-control']).toContain('no-store');
-  for (const asset of ['boot.js','assets/app.js','assets/app.css','manifest.webmanifest']) {
-    await expect(page.locator(`[href="./${asset}?v=${current}"],[src="./${asset}?v=${current}"]`)).toHaveCount(1);
+  for (const asset of ['boot.js', 'assets/app.js', 'assets/app.css', 'manifest.webmanifest']) {
+    await expect(
+      page.locator(`[href="./${asset}?v=${current}"],[src="./${asset}?v=${current}"]`),
+    ).toHaveCount(1);
   }
-  const reload = button(page,'Neu laden');
+  const reload = button(page, 'Neu laden');
   await expect(reload).toHaveCount(0);
-  await page.route(/\/$/,route => route.request().method()==='HEAD'
-    ? route.fulfill({status:200,headers:{'X-Diary-Release':'a'.repeat(64)}}) : route.continue());
+  await page.route(/\/$/, (route) =>
+    route.request().method() === 'HEAD'
+      ? route.fulfill({ status: 200, headers: { 'X-Diary-Release': 'a'.repeat(64) } })
+      : route.continue(),
+  );
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(reload).toBeVisible();
-  await button(page,'MD bearbeiten').click();
-  const review = page.getByLabel('Tagesrückblick',{exact:true});
+  await button(page, 'MD bearbeiten').click();
+  const review = page.getByLabel('Tagesrückblick', { exact: true });
   await review.fill('Vor dem Update');
-  await page.route('**/api/vault', r => r.abort());
-  page.once('dialog',d=>d.accept());
+  await page.route('**/api/vault', (r) => r.abort());
+  page.once('dialog', (d) => d.accept());
   await reload.click();
   await expect(page.getByRole('alert')).toContainText('nicht erreichbar');
   await expect(review).toHaveValue('Vor dem Update');
   await page.unroute('**/api/vault');
-  page.once('dialog',d=>d.accept());
+  page.once('dialog', (d) => d.accept());
   await reload.click();
   await unlock(page);
-  await button(page,'MD bearbeiten').click();
+  await button(page, 'MD bearbeiten').click();
   await expect(review).toHaveValue('Vor dem Update');
-  await button(page,'Sperren').click();
-  await expect(button(page,'Entsperren')).toBeVisible();
-  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+  await button(page, 'Sperren').click();
+  await expect(button(page, 'Entsperren')).toBeVisible();
+  await page.evaluate(() =>
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })),
+  );
   await expect(reload).toBeVisible();
   await reload.click();
   await expect(reload).toHaveCount(0);
-  await expect(button(page,'Entsperren')).toBeVisible();
+  await expect(button(page, 'Entsperren')).toBeVisible();
 });
 
-test('first login imports an encrypted backup without creating an empty vault', async ({page,context}) => {
-  await create(page,'exporter');
-  await button(page,'MD bearbeiten').click();
-  await page.getByLabel('Tagesrückblick',{exact:true}).fill('Aus meiner Sicherung');
+test('first login imports an encrypted backup without creating an empty vault', async ({
+  page,
+  context,
+}) => {
+  await create(page, 'exporter');
+  await button(page, 'MD bearbeiten').click();
+  await page.getByLabel('Tagesrückblick', { exact: true }).fill('Aus meiner Sicherung');
   await synced(page);
-  await button(page,'Sicherung').click();
+  await button(page, 'Sicherung').click();
   const download = page.waitForEvent('download');
-  await button(page,'Backup herunterladen').click();
+  await button(page, 'Backup herunterladen').click();
   const file = await (await download).path();
-  await button(page,'Abmelden').click();
-  await expect(button(page,'Anmelden')).toBeVisible();
+  await button(page, 'Abmelden').click();
+  await expect(button(page, 'Anmelden')).toBeVisible();
 
-  await page.setViewportSize({width:375,height:812});
-  await login(page,'firstimport');
-  await button(page,'Backup importieren').click();
-  await button(page,'Zurück zum leeren Tresor').click();
-  await button(page,'Backup importieren').click();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await login(page, 'firstimport');
+  await button(page, 'Backup importieren').click();
+  await button(page, 'Zurück zum leeren Tresor').click();
+  await button(page, 'Backup importieren').click();
   const stale = await context.newPage();
   await stale.goto('/');
-  await button(stale,'Backup importieren').click();
+  await button(stale, 'Backup importieren').click();
   const writes: string[] = [];
-  context.on('request',req => {
-    if (['PUT','PATCH'].includes(req.method())) writes.push(req.headers()['if-match']);
+  context.on('request', (req) => {
+    if (['PUT', 'PATCH'].includes(req.method())) writes.push(req.headers()['if-match']);
   });
   const choose = page.getByLabel('Backup-Datei');
-  const submit = async (target:Page, value:string) => {
-    await target.getByLabel('Passwort des Backups',{exact:true}).fill(value);
-    await button(target,'Backup prüfen').click();
+  const submit = async (target: Page, value: string) => {
+    await target.getByLabel('Passwort des Backups', { exact: true }).fill(value);
+    await button(target, 'Backup prüfen').click();
   };
-  await choose.setInputFiles({name:'defekt.diary',mimeType:'application/octet-stream',buffer:Buffer.alloc(10)});
-  await submit(page,pass);
+  await choose.setInputFiles({
+    name: 'defekt.diary',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.alloc(10),
+  });
+  await submit(page, pass);
   await expect(page.getByRole('alert')).toContainText('Tresordatei');
   await choose.setInputFiles(file);
-  await submit(page,'falsch');
+  await submit(page, 'falsch');
   await expect(page.getByRole('alert')).toContainText('Passwort falsch');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  page.once('dialog',d=>d.dismiss());
-  await submit(page,pass);
-  await expect(button(page,'Backup prüfen')).toBeEnabled();
+  page.once('dialog', (d) => d.dismiss());
+  await submit(page, pass);
+  await expect(button(page, 'Backup prüfen')).toBeEnabled();
   expect(writes).toEqual([]);
-  page.once('dialog',d=>d.accept());
-  await submit(page,pass);
+  page.once('dialog', (d) => d.accept());
+  await submit(page, pass);
   await synced(page);
-  await button(page,'MD bearbeiten').click();
-  await expect(page.getByLabel('Tagesrückblick',{exact:true})).toHaveValue('Aus meiner Sicherung');
+  await button(page, 'MD bearbeiten').click();
+  await expect(page.getByLabel('Tagesrückblick', { exact: true })).toHaveValue(
+    'Aus meiner Sicherung',
+  );
   await stale.getByLabel('Backup-Datei').setInputFiles(file);
-  stale.once('dialog',d=>d.accept());
-  await submit(stale,pass);
+  stale.once('dialog', (d) => d.accept());
+  await submit(stale, pass);
   await expect(stale.getByRole('alert')).toContainText('Inzwischen');
-  await expect(button(stale,'Entsperren')).toBeVisible();
+  await expect(button(stale, 'Entsperren')).toBeVisible();
   expect(writes).toEqual(['0']);
   await page.reload();
   await unlock(page);
-  await button(page,'MD bearbeiten').click();
-  await expect(page.getByLabel('Tagesrückblick',{exact:true})).toHaveValue('Aus meiner Sicherung');
-  await expect(button(page,'Backup importieren')).toHaveCount(0);
+  await button(page, 'MD bearbeiten').click();
+  await expect(page.getByLabel('Tagesrückblick', { exact: true })).toHaveValue(
+    'Aus meiner Sicherung',
+  );
+  await expect(button(page, 'Backup importieren')).toHaveCount(0);
 });
 
-test('Markdown editor retains history across preview and completes local links, dates and lists', async ({page},info) => {
+test('Markdown editor retains history across preview and completes local links, dates and lists', async ({
+  page,
+}, info) => {
   const issues: string[] = [];
-  page.on('pageerror', e => issues.push(e.message));
-  page.on('console', m => { if (m.type()==='error') issues.push(m.text()); });
-  page.on('request', r => {
-    if (!r.url().startsWith('http://127.0.0.1:18746/') || r.postDataBuffer()?.includes('Essensplan')) issues.push('request');
+  page.on('pageerror', (e) => issues.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') issues.push(m.text());
   });
-  await create(page,'editor');
+  page.on('request', (r) => {
+    if (
+      !r.url().startsWith('http://127.0.0.1:18746/') ||
+      r.postDataBuffer()?.includes('Essensplan')
+    )
+      issues.push('request');
+  });
+  await create(page, 'editor');
   const date = page.getByLabel('Datum auswählen');
   await date.fill('2024-03-05');
   await date.blur();
@@ -738,14 +855,14 @@ test('Markdown editor retains history across preview and completes local links, 
   await expect(date).toHaveValue('2024-02-27');
   await page.keyboard.press('ArrowDown');
   await expect(date).toHaveValue('2024-03-05');
-  await button(page,'Zu den Notizen').click();
-  for (const title of ['Einkauf','Essensplan']) {
-    await button(page,'Neue Notiz').click();
+  await button(page, 'Zu den Notizen').click();
+  for (const title of ['Einkauf', 'Essensplan']) {
+    await button(page, 'Neue Notiz').click();
     await page.getByLabel('Titel').fill(title);
-    await button(page,'Speichern').click();
+    await button(page, 'Speichern').click();
   }
-  await button(page,'MD bearbeiten').click();
-  const editor = page.getByRole('textbox',{name:'Markdown',exact:true});
+  await button(page, 'MD bearbeiten').click();
+  const editor = page.getByRole('textbox', { name: 'Markdown', exact: true });
   const lines = editor.locator('.cm-line');
   const key = page.keyboard;
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
@@ -756,38 +873,38 @@ test('Markdown editor retains history across preview and completes local links, 
   await key.press('ArrowLeft');
   await key.type('e');
   await synced(page);
-  await button(page,'Lesen').click();
+  await button(page, 'Lesen').click();
   await expect(page.locator('article h2')).toHaveText('Montag');
   await expect(page.locator('article p')).toHaveText('Plaen');
-  await button(page,'MD bearbeiten').click();
+  await button(page, 'MD bearbeiten').click();
   await expect(editor).toBeFocused();
-  await key.press(mod+'+z');
-  await expect(lines).toHaveText(['## Montag','Plan']);
-  await key.press(mod+'+Shift+z');
-  await expect(lines).toHaveText(['## Montag','Plaen']);
+  await key.press(mod + '+z');
+  await expect(lines).toHaveText(['## Montag', 'Plan']);
+  await key.press(mod + '+Shift+z');
+  await expect(lines).toHaveText(['## Montag', 'Plaen']);
   await key.type('X');
-  await expect(lines).toHaveText(['## Montag','PlaeXn']);
+  await expect(lines).toHaveText(['## Montag', 'PlaeXn']);
   await key.press('Tab');
   await expect(editor).toBeFocused();
-  await expect(lines.last()).toHaveJSProperty('textContent','PlaeX\tn');
-  await key.press(mod+'+z');
-  await expect(lines.last()).toHaveJSProperty('textContent','PlaeXn');
-  await button(page,'Editor-Einstellungen').click();
+  await expect(lines.last()).toHaveJSProperty('textContent', 'PlaeX\tn');
+  await key.press(mod + '+z');
+  await expect(lines.last()).toHaveJSProperty('textContent', 'PlaeXn');
+  await button(page, 'Editor-Einstellungen').click();
   await expect(page.getByLabel('Tabulator am Cursor einfügen')).toBeChecked();
   await page.getByLabel('Ganze Zeile einrücken').check();
-  await button(page,'Speichern').click();
+  await button(page, 'Speichern').click();
   await expect(editor).toBeFocused();
   await key.press('Tab');
-  await expect(lines.last()).toHaveJSProperty('textContent','  PlaeXn');
+  await expect(lines.last()).toHaveJSProperty('textContent', '  PlaeXn');
   await key.press('Shift+Tab');
   await key.press('Shift+Tab');
   await expect(editor).toBeFocused();
-  await expect(lines.last()).toHaveJSProperty('textContent','PlaeXn');
+  await expect(lines.last()).toHaveJSProperty('textContent', 'PlaeXn');
   await key.press('Escape');
   await key.press('Tab');
   await expect(editor).not.toBeFocused();
   await editor.focus();
-  await key.press(mod+'+a');
+  await key.press(mod + '+a');
   await key.type('- Mi, 23.12.: Suppe');
   await key.press('Enter');
   const suggestion = page.locator('.cm-completionLabel');
@@ -796,20 +913,22 @@ test('Markdown editor retains history across preview and completes local links, 
   await key.type('[[Ein');
   await expect(suggestion.first()).toHaveText('Einkauf');
   await key.press('Enter');
-  await expect(lines.last()).toHaveText(/^- \[Do, 24\.12\.\]\(diary-day:\d{4}-12-24\): \[\[[a-f0-9-]+\]\]$/);
+  await expect(lines.last()).toHaveText(
+    /^- \[Do, 24\.12\.\]\(diary-day:\d{4}-12-24\): \[\[[a-f0-9-]+\]\]$/,
+  );
   await key.press('Enter');
   await expect(suggestion).toHaveText('Fr, 25.12.:');
   await key.press('Enter');
   await expect(lines.last()).toHaveText('');
-  await button(page,'Wikilink').click();
-  await suggestion.filter({hasText:'Einkauf'}).click();
+  await button(page, 'Wikilink').click();
+  await suggestion.filter({ hasText: 'Einkauf' }).click();
   await expect(lines.last()).toHaveText(/^\[\[[a-f0-9-]+\]\]$/);
   await key.press('Enter');
   await key.type('1. Test');
   await key.press('Enter');
   await expect(lines.last()).toHaveText('2.');
   await key.press('Tab');
-  await expect(lines.last()).toHaveJSProperty('textContent','   1. ');
+  await expect(lines.last()).toHaveJSProperty('textContent', '   1. ');
   await key.press('Shift+Tab');
   await key.press('Enter');
   await key.type('- [x] Brot');
@@ -820,54 +939,58 @@ test('Markdown editor retains history across preview and completes local links, 
   await key.type('morgen');
   await expect(page.locator('.date-hint')).toBeVisible();
   await key.press('Tab');
-  await expect(lines.last()).toHaveText(/^\[[A-Z][a-z], \d\d\.\d\d\.\d{4}\]\(diary-day:\d{4}-\d\d-\d\d\)$/);
-  await button(page,'Tabelle einfügen').click();
-  await button(page,'Datum einfügen').click();
+  await expect(lines.last()).toHaveText(
+    /^\[[A-Z][a-z], \d\d\.\d\d\.\d{4}\]\(diary-day:\d{4}-\d\d-\d\d\)$/,
+  );
+  await button(page, 'Tabelle einfügen').click();
+  await button(page, 'Datum einfügen').click();
   await page.getByLabel('Datum für die Notiz').fill('2024-02-29');
-  await button(page,'Einfügen').click();
+  await button(page, 'Einfügen').click();
   await key.press('Tab');
   await key.type('Suppe');
-  await button(page,'Ausrichten').click();
-  await button(page,'+ Zeile').click();
-  await button(page,'+ Spalte').click();
-  await button(page,'Lesen').click();
+  await button(page, 'Ausrichten').click();
+  await button(page, '+ Zeile').click();
+  await button(page, '+ Spalte').click();
+  await button(page, 'Lesen').click();
   await expect(page.locator('article th')).toHaveCount(3);
   await expect(page.locator('article tbody tr')).toHaveCount(2);
-  await expect(page.locator('article td')).toContainText(['Do, 29.02.2024','Suppe']);
-  await button(page,'MD bearbeiten').click();
-  await key.press(mod+'+z');
-  await button(page,'Lesen').click();
+  await expect(page.locator('article td')).toContainText(['Do, 29.02.2024', 'Suppe']);
+  await button(page, 'MD bearbeiten').click();
+  await key.press(mod + '+z');
+  await button(page, 'Lesen').click();
   await expect(page.locator('article th')).toHaveCount(2);
-  await button(page,'MD bearbeiten').click();
-  for (const width of [1400,390]) {
-    await page.setViewportSize({width,height:900});
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.screenshot({path:info.outputPath('editor-'+width+'.png'),fullPage:true});
+  await button(page, 'MD bearbeiten').click();
+  for (const width of [1400, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+    await page.screenshot({ path: info.outputPath('editor-' + width + '.png'), fullPage: true });
   }
   await synced(page);
   await page.reload();
   await unlock(page);
-  await button(page,'Notizen').click();
-  await page.locator('.list button').filter({hasText:'Essensplan'}).click();
-  await expect(page.getByRole('textbox',{name:'Visueller Text'})).toBeVisible();
-  await button(page,'MD bearbeiten').click();
-  await button(page,'Editor-Einstellungen').click();
+  await button(page, 'Notizen').click();
+  await page.locator('.list button').filter({ hasText: 'Essensplan' }).click();
+  await expect(page.getByRole('textbox', { name: 'Visueller Text' })).toBeVisible();
+  await button(page, 'MD bearbeiten').click();
+  await button(page, 'Editor-Einstellungen').click();
   await expect(page.getByLabel('Ganze Zeile einrücken')).toBeChecked();
-  await button(page,'Abbrechen').click();
+  await button(page, 'Abbrechen').click();
   await expect(editor).toContainText(/\[\[[a-f0-9-]{36}\]\]/);
   expect(issues).toEqual([]);
 });
 
-test('upload waits for a pause, has a deadline and flushes on lock', async ({page}) => {
+test('upload waits for a pause, has a deadline and flushes on lock', async ({ page }) => {
   await page.clock.install();
-  await create(page,'debounce');
-  await page.clock.pauseAt(new Date(Date.now()+3000));
+  await create(page, 'debounce');
+  await page.clock.pauseAt(new Date(Date.now() + 3000));
   const uploads: string[] = [];
-  page.on('request', r => {
-    if (['PUT','PATCH'].includes(r.method())) uploads.push(r.headers()['if-match']);
+  page.on('request', (r) => {
+    if (['PUT', 'PATCH'].includes(r.method())) uploads.push(r.headers()['if-match']);
   });
-  await button(page,'MD bearbeiten').click();
-  const review = page.getByLabel('Tagesrückblick',{exact:true});
+  await button(page, 'MD bearbeiten').click();
+  const review = page.getByLabel('Tagesrückblick', { exact: true });
   await review.fill('one');
   await page.clock.runFor(1500);
   await expect(page.getByRole('status')).toHaveText('Lokal verschlüsselt');
@@ -878,17 +1001,19 @@ test('upload waits for a pause, has a deadline and flushes on lock', async ({pag
   await synced(page);
   expect(uploads).toEqual(['1']);
 
-  for (let i=0; i<10; i++) {
-    await review.fill('continuous '+i);
+  for (let i = 0; i < 10; i++) {
+    await review.fill('continuous ' + i);
     await page.clock.runFor(1000);
-    if (i<9) expect(uploads).toEqual(['1']);
+    if (i < 9) expect(uploads).toEqual(['1']);
   }
   await synced(page);
-  expect(uploads).toEqual(['1','2']);
+  expect(uploads).toEqual(['1', '2']);
   // Hold a checkpoint past the idle timer. Its older snapshot must never win the race.
   await page.evaluate(() => {
     const encrypt = crypto.subtle.encrypt.bind(crypto.subtle);
-    const gate = new Promise<void>(resolve => window.addEventListener('resume-test',()=>resolve(),{once:true}));
+    const gate = new Promise<void>((resolve) =>
+      window.addEventListener('resume-test', () => resolve(), { once: true }),
+    );
     crypto.subtle.encrypt = async (...args) => {
       await gate;
       return encrypt(...args);
@@ -898,53 +1023,57 @@ test('upload waits for a pause, has a deadline and flushes on lock', async ({pag
   await page.clock.runFor(300);
   await review.fill('after slow checkpoint');
   await page.clock.runFor(2000);
-  expect(uploads).toEqual(['1','2']);
+  expect(uploads).toEqual(['1', '2']);
   await page.evaluate(() => window.dispatchEvent(new Event('resume-test')));
   await synced(page);
-  expect(uploads).toEqual(['1','2','3']);
+  expect(uploads).toEqual(['1', '2', '3']);
   await review.fill('last edit');
-  await button(page,'Sperren').click();
+  await button(page, 'Sperren').click();
   await unlock(page);
-  await button(page,'MD bearbeiten').click();
+  await button(page, 'MD bearbeiten').click();
   await expect(review).toHaveValue('last edit');
   await page.clock.runFor(11000);
-  expect(uploads).toEqual(['1','2','3','4']);
+  expect(uploads).toEqual(['1', '2', '3', '4']);
 });
 
-test('full vault rejects growth and exports a restorable encrypted backup',async ({page},info) => {
+test('full vault rejects growth and exports a restorable encrypted backup', async ({
+  page,
+}, info) => {
   test.setTimeout(90000);
-  const {unseal,seal} = await import('../frontend/crypto');
-  const {writeFile} = await import('node:fs/promises');
-  await create(page,'fullvault');
-  await button(page,'MD bearbeiten').click();
-  const review = page.getByLabel('Tagesrückblick',{exact:true});
+  const { unseal, seal } = await import('../frontend/crypto');
+  const { writeFile } = await import('node:fs/promises');
+  await create(page, 'fullvault');
+  await button(page, 'MD bearbeiten').click();
+  const review = page.getByLabel('Tagesrückblick', { exact: true });
   await review.fill('Letzter gültiger Stand');
-  await button(page,'Sicherung').click();
+  await button(page, 'Sicherung').click();
   const download = page.waitForEvent('download');
-  await button(page,'Backup herunterladen').click();
-  const seed = await unseal(new Uint8Array(await readFile(await (await download).path())),pass);
+  await button(page, 'Backup herunterladen').click();
+  const seed = await unseal(new Uint8Array(await readFile(await (await download).path())), pass);
   const SQL = await initSqlJs();
   const db = new SQL.Database(seed.plain);
   db.run('ALTER TABLE notes DROP COLUMN link_id; PRAGMA user_version=3;');
   const used = Number(db.exec('PRAGMA page_count')[0].values[0][0]);
   // One overflow page carries 4092 bytes. Leave no spare pages for an expanding entry.
-  db.run("INSERT INTO notes(title,body) VALUES ('Test',printf('%.*c',?, 'X'))",[(8191-used)*4092]);
+  db.run("INSERT INTO notes(title,body) VALUES ('Test',printf('%.*c',?, 'X'))", [
+    (8191 - used) * 4092,
+  ]);
   const plain = new Uint8Array(db.export());
   db.close();
-  expect(plain.length).toBe(8191*4096);
+  expect(plain.length).toBe(8191 * 4096);
   const path = info.outputPath('full.diary');
-  await writeFile(path,await seal(seed.secret,plain));
-  async function restore(file:string) {
+  await writeFile(path, await seal(seed.secret, plain));
+  async function restore(file: string) {
     await page.getByLabel('Backup-Datei').setInputFiles(file);
     await page.locator('#password').fill(pass);
-    page.once('dialog', d=>d.accept());
-    await button(page,'Backup prüfen').click();
-    await button(page,'MD bearbeiten').click();
-    await expect(review).toHaveValue('Letzter gültiger Stand',{timeout:15000});
+    page.once('dialog', (d) => d.accept());
+    await button(page, 'Backup prüfen').click();
+    await button(page, 'MD bearbeiten').click();
+    await expect(review).toHaveValue('Letzter gültiger Stand', { timeout: 15000 });
   }
   await synced(page);
   const report = page.waitForResponse('**/api/upload-limit');
-  await page.route('**/api/vault', r => r.fulfill({status:413}), {times:1});
+  await page.route('**/api/vault', (r) => r.fulfill({ status: 413 }), { times: 1 });
   await restore(path);
   await expect(page.getByRole('alert')).toContainText('Upload zu groß');
   const response = await report;
@@ -954,164 +1083,191 @@ test('full vault rejects growth and exports a restorable encrypted backup',async
   await expect(page.getByRole('alert')).toContainText('Tresor voll');
   await expect(review).toHaveValue('Letzter gültiger Stand');
   const rescue = page.waitForEvent('download');
-  await button(page,'Backup exportieren').click();
+  await button(page, 'Backup exportieren').click();
   const file = await (await rescue).path();
-  const saved = await unseal(new Uint8Array(await readFile(file)),pass);
-  expect(saved.plain.length).toBe(8191*4096);
+  const saved = await unseal(new Uint8Array(await readFile(file)), pass);
+  expect(saved.plain.length).toBe(8191 * 4096);
   const check = new SQL.Database(saved.plain);
   expect(check.exec('PRAGMA integrity_check')[0].values[0][0]).toBe('ok');
   expect(check.exec('SELECT body FROM entries')[0].values[0][0]).toBe('Letzter gültiger Stand');
-  expect(check.exec('SELECT length(body) FROM notes')[0].values[0][0]).toBe((8191-used)*4092);
+  expect(check.exec('SELECT length(body) FROM notes')[0].values[0][0]).toBe((8191 - used) * 4092);
   check.close();
-  await button(page,'Erneut versuchen').click();
+  await button(page, 'Erneut versuchen').click();
   await synced(page);
-  await button(page,'Sicherung').click();
+  await button(page, 'Sicherung').click();
   await restore(file);
   await synced(page);
   await page.reload();
   await unlock(page);
-  await button(page,'MD bearbeiten').click();
+  await button(page, 'MD bearbeiten').click();
   await expect(review).toHaveValue('Letzter gültiger Stand');
 });
 
-test('note links retain their target, refresh their label and respect deletion', async ({page}) => {
-  await create(page,'links');
-  await button(page,'Notizen').click();
-  const editor = page.getByRole('textbox',{name:'Markdown',exact:true});
-  async function add(title:string) {
-    await button(page,'Neue Notiz').click();
+test('note links retain their target, refresh their label and respect deletion', async ({
+  page,
+}) => {
+  await create(page, 'links');
+  await button(page, 'Notizen').click();
+  const editor = page.getByRole('textbox', { name: 'Markdown', exact: true });
+  async function add(title: string) {
+    await button(page, 'Neue Notiz').click();
     await page.getByLabel('Titel').fill(title);
-    await button(page,'Speichern').click();
+    await button(page, 'Speichern').click();
   }
   await add('Ziel');
-  await button(page,'Metadaten bearbeiten').click();
-  const folder = page.getByRole('combobox',{name:'Ordner',exact:true});
-  await folder.selectOption({label:'Neuer Ordner …'});
+  await button(page, 'Metadaten bearbeiten').click();
+  const folder = page.getByRole('combobox', { name: 'Ordner', exact: true });
+  await folder.selectOption({ label: 'Neuer Ordner …' });
   await page.getByLabel('Ordnername').fill('Archiv');
-  await button(page,'Speichern').click();
+  await button(page, 'Speichern').click();
   await add('Quelle');
   const filter = page.getByLabel('Ordner filtern');
-  await filter.selectOption({label:'Ohne Ordner'});
+  await filter.selectOption({ label: 'Ohne Ordner' });
   await expect(page.locator('.note-list button')).toHaveText(['Quelle']);
   await page.locator('.note-list button').click();
   await expect(filter.locator('option:checked')).toHaveText('Ohne Ordner');
-  await filter.selectOption({label:'Alle Ordner'});
-  await button(page,'MD bearbeiten').click();
+  await filter.selectOption({ label: 'Alle Ordner' });
+  await button(page, 'MD bearbeiten').click();
   await editor.fill('[[Ziel]]\n\n`[[Ziel]]`');
-  await button(page,'Tagebuch').click();
-  await button(page,'MD bearbeiten').click();
-  await page.getByLabel('Tagesrückblick',{exact:true}).fill('[[Ziel]]');
-  await button(page,'Notizen').click();
-  await page.locator('.note-list button').filter({hasText:'Ziel'}).click();
-  await button(page,'Metadaten bearbeiten').click();
+  await button(page, 'Tagebuch').click();
+  await button(page, 'MD bearbeiten').click();
+  await page.getByLabel('Tagesrückblick', { exact: true }).fill('[[Ziel]]');
+  await button(page, 'Notizen').click();
+  await page.locator('.note-list button').filter({ hasText: 'Ziel' }).click();
+  await button(page, 'Metadaten bearbeiten').click();
   await page.getByLabel('Titel').fill('Neuer Titel');
   await expect(folder.locator('option:checked')).toHaveText('Archiv');
-  await button(page,'Speichern').click();
+  await button(page, 'Speichern').click();
   await expect(page.getByText('Rückverweise')).toBeVisible();
-  await button(page,'Tagebuch').click();
-  await button(page,'Lesen').click();
+  await button(page, 'Tagebuch').click();
+  await button(page, 'Lesen').click();
   await expect(page.locator('.journal-markdown article button')).toHaveText('Neuer Titel');
-  await button(page,'Notizen').click();
-  await page.locator('.note-list button').filter({hasText:'Quelle'}).click();
-  await button(page,'MD bearbeiten').click();
+  await button(page, 'Notizen').click();
+  await page.locator('.note-list button').filter({ hasText: 'Quelle' }).click();
+  await button(page, 'MD bearbeiten').click();
   const lines = editor.locator('.cm-line');
   await expect(lines.first()).toHaveText(/^\[\[[a-f0-9-]+\]\]$/);
   await expect(lines.last()).toHaveText('`[[Ziel]]`');
   const idLink = await lines.first().textContent();
-  await button(page,'Lesen').click();
-  await page.locator('article').getByRole('button',{name:'Neuer Titel',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Neuer Titel',exact:true})).toBeVisible();
-  await page.locator('.note-list button').filter({hasText:'Quelle'}).click();
-  await button(page,'MD bearbeiten').click();
+  await button(page, 'Lesen').click();
+  await page.locator('article').getByRole('button', { name: 'Neuer Titel', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Neuer Titel', exact: true })).toBeVisible();
+  await page.locator('.note-list button').filter({ hasText: 'Quelle' }).click();
+  await button(page, 'MD bearbeiten').click();
   await editor.press('Control+Home');
   await editor.press('Home');
   await editor.press('ArrowRight');
   await editor.press('ArrowRight');
-  await button(page,'Wikilink').click();
+  await button(page, 'Wikilink').click();
   await expect(page.locator('.cm-completionLabel').first()).toHaveText('Neuer Titel');
   await page.keyboard.press('Enter');
   await expect(lines.first()).toHaveText(idLink!);
-  await page.locator('.note-list button').filter({hasText:'Neuer Titel'}).click();
-  page.once('dialog',d=>d.accept());
-  await button(page,'Notiz löschen').click();
+  await page.locator('.note-list button').filter({ hasText: 'Neuer Titel' }).click();
+  page.once('dialog', (d) => d.accept());
+  await button(page, 'Notiz löschen').click();
   await add('Neuer Titel');
-  await page.locator('.note-list button').filter({hasText:'Quelle'}).click();
-  await button(page,'MD bearbeiten').click();
-  await button(page,'Lesen').click();
-  await page.locator('article').getByRole('button',{name:'Verknüpfte Notiz',exact:true}).click();
+  await page.locator('.note-list button').filter({ hasText: 'Quelle' }).click();
+  await button(page, 'MD bearbeiten').click();
+  await button(page, 'Lesen').click();
+  await page
+    .locator('article')
+    .getByRole('button', { name: 'Verknüpfte Notiz', exact: true })
+    .click();
   await expect(page.getByRole('alert')).toContainText('nicht vorhanden');
-  await expect(page.getByRole('heading',{name:'Quelle',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Quelle', exact: true })).toBeVisible();
 });
 
-test('encrypted pictures survive retry, reload, another device and full restore', async ({page,browser},info) => {
+test('encrypted pictures survive retry, reload, another device and full restore', async ({
+  page,
+  browser,
+}, info) => {
   test.setTimeout(80000);
-  await create(page,'pictures');
-  await button(page,'Zu den Notizen').click();
-  await button(page,'Neue Notiz').click();
+  await create(page, 'pictures');
+  await button(page, 'Zu den Notizen').click();
+  await button(page, 'Neue Notiz').click();
   await page.getByLabel('Titel').fill('Fotos');
-  await button(page,'Speichern').click();
-  await button(page,'MD bearbeiten').click();
-  const editor = page.getByRole('textbox',{name:'Markdown',exact:true});
+  await button(page, 'Speichern').click();
+  await button(page, 'MD bearbeiten').click();
+  const editor = page.getByRole('textbox', { name: 'Markdown', exact: true });
   await editor.fill('Start ');
   await synced(page);
   const puts: Buffer[] = [];
   let vaultWrites = 0;
-  page.on('request',req=>{
-    if (req.url().endsWith('/api/vault') && ['PATCH','PUT'].includes(req.method())) vaultWrites++;
-    if (req.url().includes('/api/attachments/') && req.method()==='PUT') puts.push(req.postDataBuffer()!);
+  page.on('request', (req) => {
+    if (req.url().endsWith('/api/vault') && ['PATCH', 'PUT'].includes(req.method())) vaultWrites++;
+    if (req.url().includes('/api/attachments/') && req.method() === 'PUT')
+      puts.push(req.postDataBuffer()!);
   });
   const image = await page.evaluate(() => {
     const canvas = document.createElement('canvas');
-    canvas.width=2500; canvas.height=500;
-    const c=canvas.getContext('2d')!;
-    c.fillStyle='#5755ca'; c.fillRect(0,0,2500,500);
+    canvas.width = 2500;
+    canvas.height = 500;
+    const c = canvas.getContext('2d')!;
+    c.fillStyle = '#5755ca';
+    c.fillRect(0, 0, 2500, 500);
     return canvas.toDataURL('image/jpeg').split(',')[1];
   });
   await expect(page.getByLabel('Bild auswählen')).toBeHidden();
   const picker = page.waitForEvent('filechooser');
-  await button(page,'Bild einfügen').click();
-  await (await picker).setFiles({name:'invalid.jpg',mimeType:'image/jpeg',buffer:Buffer.from('<svg/>')});
+  await button(page, 'Bild einfügen').click();
+  await (
+    await picker
+  ).setFiles({ name: 'invalid.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('<svg/>') });
   await expect(page.getByRole('alert')).toContainText('JPEG');
-  await page.route('**/api/attachments/*',route=>route.abort(),{times:1});
-  await page.getByLabel('Bild auswählen').setInputFiles({name:'private-name.jpg',mimeType:'image/jpeg',buffer:Buffer.from(image,'base64')});
+  await page.route('**/api/attachments/*', (route) => route.abort(), { times: 1 });
+  await page.getByLabel('Bild auswählen').setInputFiles({
+    name: 'private-name.jpg',
+    mimeType: 'image/jpeg',
+    buffer: Buffer.from(image, 'base64'),
+  });
   await expect(editor).toContainText('diary-image:');
   await page.keyboard.type('Indigo');
   await expect(page.getByRole('alert')).toContainText('Server nicht erreichbar');
   expect(vaultWrites).toBe(0);
-  expect(puts[0].subarray(0,8).toString()).toBe('DIMG0001');
+  expect(puts[0].subarray(0, 8).toString()).toBe('DIMG0001');
   expect(puts[0].includes('private-name')).toBe(false);
-  await button(page,'Lesen').click();
-  await expect(page.getByAltText('Indigo')).toHaveJSProperty('naturalWidth',2048);
+  await button(page, 'Lesen').click();
+  await expect(page.getByAltText('Indigo')).toHaveJSProperty('naturalWidth', 2048);
   const rescue = page.waitForEvent('download');
-  await button(page,'Backup exportieren').click();
-  expect((await readFile(await (await rescue).path())).subarray(0,8).toString()).toBe('DIARY003');
+  await button(page, 'Backup exportieren').click();
+  expect((await readFile(await (await rescue).path())).subarray(0, 8).toString()).toBe('DIARY003');
   await page.reload();
   const locked = page.waitForEvent('download');
-  await button(page,'Export').click();
+  await button(page, 'Export').click();
   expect((await readFile(await (await locked).path())).includes(puts[0])).toBe(true);
   await page.locator('.drafts .row button').first().click();
   await page.locator('#password').fill(pass);
-  await button(page,'Lokalen Stand öffnen').click();
+  await button(page, 'Lokalen Stand öffnen').click();
   await synced(page);
   expect(puts[1].equals(puts[0])).toBe(true);
-  await button(page,'Zu den Notizen').click();
-  await button(page,'MD bearbeiten').click();
+  await button(page, 'Zu den Notizen').click();
+  await button(page, 'MD bearbeiten').click();
   const png = await readFile('templates/icon-192.png');
   let release!: () => void;
-  const pause = new Promise<void>(resolve => { release = resolve; });
-  await page.route('**/api/attachments/*', async route => {
-    await pause;
-    await route.continue();
-  },{times:1});
-  const transfer = await page.evaluateHandle(data => {
+  const pause = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    '**/api/attachments/*',
+    async (route) => {
+      await pause;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  const transfer = await page.evaluateHandle((data) => {
     const transfer = new DataTransfer();
-    transfer.items.add(new File([new Uint8Array(data)],'icon.png',{type:'image/png'}));
+    transfer.items.add(new File([new Uint8Array(data)], 'icon.png', { type: 'image/png' }));
     return transfer;
-  },Array.from(png));
+  }, Array.from(png));
   const box = (await editor.boundingBox())!;
-  await editor.dispatchEvent('drop',{dataTransfer:transfer,clientX:box.x+2,clientY:box.y+13});
+  await editor.dispatchEvent('drop', {
+    dataTransfer: transfer,
+    clientX: box.x + 2,
+    clientY: box.y + 13,
+  });
   await expect(editor).toHaveText(/^!\[Bild\].*Start !\[Indigo\]/);
-  await expect.poll(()=>puts.length).toBe(3);
+  await expect.poll(() => puts.length).toBe(3);
   await editor.press('ControlOrMeta+a');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.type(' Text');
@@ -1121,60 +1277,62 @@ test('encrypted pictures survive retry, reload, another device and full restore'
   await synced(page);
   expect(puts).toHaveLength(3);
   async function preview(target: Page) {
-    await button(target,'Zu den Notizen').click();
-    await button(target,'Lesen').click();
+    await button(target, 'Zu den Notizen').click();
+    await button(target, 'Lesen').click();
     await expect(target.locator('article img')).toHaveCount(2);
     await expect(target.locator('article')).toContainText('Text');
-    await expect(target.getByAltText('Indigo')).toHaveJSProperty('naturalWidth',2048);
+    await expect(target.getByAltText('Indigo')).toHaveJSProperty('naturalWidth', 2048);
   }
-  const other = await browser.newPage({viewport:{width:390,height:844}});
-  await login(other,'pictures');
+  const other = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await login(other, 'pictures');
   await unlock(other);
   await preview(other);
-  await other.screenshot({path:info.outputPath('mobile-images.png'),fullPage:true});
+  await other.screenshot({ path: info.outputPath('mobile-images.png'), fullPage: true });
   await other.close();
-  await button(page,'Sicherung').click();
+  await button(page, 'Sicherung').click();
   const download = page.waitForEvent('download');
-  await button(page,'Backup herunterladen').click();
+  await button(page, 'Backup herunterladen').click();
   const file = await readFile(await (await download).path());
   expect(file.includes('Indigo')).toBe(false);
   expect(file.includes(puts[0])).toBe(true);
-  await button(page,'Abmelden').click();
-  await button(page,'Anmelden').waitFor();
-  await login(page,'album');
-  await button(page,'Backup importieren').click();
-  async function restore(buffer:Buffer) {
-    await page.getByLabel('Backup-Datei').setInputFiles({name:'images.diary',mimeType:'application/octet-stream',buffer});
+  await button(page, 'Abmelden').click();
+  await button(page, 'Anmelden').waitFor();
+  await login(page, 'album');
+  await button(page, 'Backup importieren').click();
+  async function restore(buffer: Buffer) {
+    await page
+      .getByLabel('Backup-Datei')
+      .setInputFiles({ name: 'images.diary', mimeType: 'application/octet-stream', buffer });
     await page.locator('#password').fill(pass);
-    await button(page,'Backup prüfen').click();
+    await button(page, 'Backup prüfen').click();
   }
-  await restore(file.subarray(0,-1));
+  await restore(file.subarray(0, -1));
   await expect(page.getByRole('alert')).toContainText('fehlen');
   const broken = Buffer.from(file);
-  broken[broken.length-1]^=1;
+  broken[broken.length - 1] ^= 1;
   await restore(broken);
   await expect(page.getByRole('alert')).toContainText('beschädigt');
-  page.once('dialog',d=>d.accept());
+  page.once('dialog', (d) => d.accept());
   await restore(file);
   await synced(page);
   await page.reload();
   await unlock(page);
   await preview(page);
-  await button(page,'Sicherung').click();
-  page.once('dialog',d=>d.accept());
+  await button(page, 'Sicherung').click();
+  page.once('dialog', (d) => d.accept());
   await restore(file);
   await preview(page);
   await synced(page);
 });
 
-test('nested lists use sibling dates and unwind one level at a time', async ({page}) => {
-  await create(page,'nested');
-  await button(page,'Zu den Notizen').click();
-  await button(page,'Neue Notiz').click();
+test('nested lists use sibling dates and unwind one level at a time', async ({ page }) => {
+  await create(page, 'nested');
+  await button(page, 'Zu den Notizen').click();
+  await button(page, 'Neue Notiz').click();
   await page.getByLabel('Titel').fill('Reise');
-  await button(page,'Speichern').click();
-  await button(page,'MD bearbeiten').click();
-  const editor = page.getByRole('textbox',{name:'Markdown',exact:true});
+  await button(page, 'Speichern').click();
+  await button(page, 'MD bearbeiten').click();
+  const editor = page.getByRole('textbox', { name: 'Markdown', exact: true });
   const last = editor.locator('.cm-line').last();
   const suggestion = page.locator('.cm-completionLabel');
   const key = page.keyboard;
@@ -1182,14 +1340,14 @@ test('nested lists use sibling dates and unwind one level at a time', async ({pa
   await key.type('- 30.12.2026: Reise');
   await key.press('Enter');
   await expect(suggestion).toHaveText('31.12.2026:');
-  await button(page,'Einrücken').click();
-  await expect(last).toHaveJSProperty('textContent','  - ');
+  await button(page, 'Einrücken').click();
+  await expect(last).toHaveJSProperty('textContent', '  - ');
   await expect(suggestion).toHaveCount(0);
   await key.type('01.02.2026: Ticket');
   await key.press('Enter');
   await expect(suggestion).toHaveText('02.02.2026:');
   await key.press('Shift+Tab');
-  await expect(last).toHaveJSProperty('textContent','- ');
+  await expect(last).toHaveJSProperty('textContent', '- ');
   await expect(suggestion).toHaveText('31.12.2026:');
   await key.press('Tab');
   await key.type('Ziel');
@@ -1204,16 +1362,16 @@ test('nested lists use sibling dates and unwind one level at a time', async ({pa
   await expect(suggestion).toHaveCount(0);
 });
 
-test('quiet date hints, mobile register and calendar tables', async ({page},info) => {
+test('quiet date hints, mobile register and calendar tables', async ({ page }, info) => {
   const issues: string[] = [];
-  page.on('pageerror', e=>issues.push(e.message));
-  await create(page,'calendarplan');
-  await button(page,'Notizen').click();
-  await button(page,'Neue Notiz').click();
+  page.on('pageerror', (e) => issues.push(e.message));
+  await create(page, 'calendarplan');
+  await button(page, 'Notizen').click();
+  await button(page, 'Neue Notiz').click();
   await page.getByLabel('Titel').fill('Reiseplanung');
-  await button(page,'Speichern').click();
-  await button(page,'MD bearbeiten').click();
-  const editor = page.getByRole('textbox',{name:'Markdown',exact:true});
+  await button(page, 'Speichern').click();
+  await button(page, 'MD bearbeiten').click();
+  const editor = page.getByRole('textbox', { name: 'Markdown', exact: true });
   const key = page.keyboard;
   const hint = page.locator('.date-hint');
   await editor.click();
@@ -1237,82 +1395,88 @@ test('quiet date hints, mobile register and calendar tables', async ({page},info
   await key.type('22.');
   await expect(hint).toHaveText('Dienstag, 22.12.2026');
   await key.press('Tab');
-  await expect(editor.locator('.cm-line').last()).toHaveText('- [Dienstag, 22.12.2026](diary-day:2026-12-22)');
+  await expect(editor.locator('.cm-line').last()).toHaveText(
+    '- [Dienstag, 22.12.2026](diary-day:2026-12-22)',
+  );
   await key.press('ControlOrMeta+a');
   await key.type('- So, 20.12.2026: Start');
   await key.press('Enter');
   await key.type('Mo, 21.');
   await expect(hint).toHaveText('Mo, 21.12.2026');
-  await page.screenshot({path:info.outputPath('hint.png')});
+  await page.screenshot({ path: info.outputPath('hint.png') });
   await key.press('Tab');
-  await expect(editor.locator('.cm-line').last()).toHaveText('- [Mo, 21.12.2026](diary-day:2026-12-21)');
+  await expect(editor.locator('.cm-line').last()).toHaveText(
+    '- [Mo, 21.12.2026](diary-day:2026-12-21)',
+  );
   await key.press('ControlOrMeta+z');
   await expect(editor.locator('.cm-line').last()).toHaveText('- Mo, 21.');
   await key.type(' Termin');
   await expect(hint).toHaveCount(0);
   await key.press('Enter');
   await key.press('Enter');
-  await button(page,'Tabelle einfügen').click();
+  await button(page, 'Tabelle einfügen').click();
   await key.type('So, 20.12.2026');
-  await button(page,'+ Zeile').click();
+  await button(page, '+ Zeile').click();
   await key.type('21.');
   await expect(hint).toHaveText('21.12.2026');
   await hint.click();
   await expect(editor).toContainText('21.12.2026');
-  await button(page,'Datum einfügen').click();
-  await button(page,'Zeitraum').click();
-  await button(page,'Spalte füllen').click();
+  await button(page, 'Datum einfügen').click();
+  await button(page, 'Zeitraum').click();
+  await button(page, 'Spalte füllen').click();
   await expect(page.getByRole('alert')).toContainText('überschreiben');
-  await button(page,'Datum einfügen').click();
-  await button(page,'+ Zeile').click();
+  await button(page, 'Datum einfügen').click();
+  await button(page, '+ Zeile').click();
   async function range() {
-    await button(page,'Datum einfügen').click();
-    await button(page,'Zeitraum').click();
+    await button(page, 'Datum einfügen').click();
+    await button(page, 'Zeitraum').click();
     await page.getByLabel('Datum für die Notiz').fill('2024-02-28');
     await page.getByLabel('Bis einschließlich').fill('2024-03-01');
   }
   await range();
-  await button(page,'Spalte füllen').click();
-  await button(page,'Lesen').click();
+  await button(page, 'Spalte füllen').click();
+  await button(page, 'Lesen').click();
   await expect(page.locator('article tbody tr')).toHaveCount(5);
   await expect(page.locator('article')).toContainText('Do, 29.02.2024');
-  await button(page,'MD bearbeiten').click();
+  await button(page, 'MD bearbeiten').click();
   await key.press('ControlOrMeta+z');
   await expect(editor).not.toContainText('29.02.2024');
   await key.press('ControlOrMeta+a');
   await key.press('Backspace');
-  await page.setViewportSize({width:390,height:844});
-  await button(page,'Hilfe zum Editor').click();
-  const help = page.getByRole('dialog',{name:'Schreibhilfe'});
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button(page, 'Hilfe zum Editor').click();
+  const help = page.getByRole('dialog', { name: 'Schreibhilfe' });
   await help.getByText('Datum und Wochentage').click();
   await expect(help).toContainText('zuerst der letzte Freitag');
-  await page.screenshot({path:info.outputPath('help.png')});
+  await page.screenshot({ path: info.outputPath('help.png') });
   await key.press('Escape');
   await expect(help).toBeHidden();
   await range();
-  await page.screenshot({path:info.outputPath('range.png'),fullPage:true});
-  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await button(page,'Tabelle anlegen').click();
-  await button(page,'Lesen').click();
+  await page.screenshot({ path: info.outputPath('range.png'), fullPage: true });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true);
+  await button(page, 'Tabelle anlegen').click();
+  await button(page, 'Lesen').click();
   await expect(page.locator('article tbody tr')).toHaveCount(3);
-  await page.getByRole('button',{name:/Liste \(/}).click();
+  await page.getByRole('button', { name: /Liste \(/ }).click();
   await expect(page.getByLabel('Notizen durchsuchen')).toBeVisible();
   expect(issues).toEqual([]);
 });
 
-test.describe('mobile note editor',()=>{
-  test.use({hasTouch:true,viewport:{width:360,height:800}});
-  test('tap a date in the second column and dismiss hints without inserting',async ({page})=>{
-    await create(page,'datephone');
-    await button(page,'Notizen').tap();
-    await button(page,'Neue Notiz').tap();
+test.describe('mobile note editor', () => {
+  test.use({ hasTouch: true, viewport: { width: 360, height: 800 } });
+  test('tap a date in the second column and dismiss hints without inserting', async ({ page }) => {
+    await create(page, 'datephone');
+    await button(page, 'Notizen').tap();
+    await button(page, 'Neue Notiz').tap();
     await page.getByLabel('Titel').fill('Termine');
-    await button(page,'Speichern').tap();
-    await button(page,'MD bearbeiten').tap();
-    await button(page,'Hilfe zum Editor').tap();
+    await button(page, 'Speichern').tap();
+    await button(page, 'MD bearbeiten').tap();
+    await button(page, 'Hilfe zum Editor').tap();
     await page.getByText('Datum und Wochentage').tap();
-    await button(page,'Hilfe schließen').tap();
-    const editor = page.getByLabel('Markdown',{exact:true});
+    await button(page, 'Hilfe schließen').tap();
+    const editor = page.getByLabel('Markdown', { exact: true });
     const key = page.keyboard;
     const hint = page.locator('.date-hint');
     await editor.tap();
@@ -1328,34 +1492,38 @@ test.describe('mobile note editor',()=>{
     await key.type('01.');
     await expect(hint).toHaveText('01.01.2032');
     await hint.tap();
-    await button(page,'Lesen').tap();
-    await expect(page.locator('article td')).toHaveText(['A | B','31.12.2031','C','01.01.2032']);
-    await button(page,'MD bearbeiten').tap();
+    await button(page, 'Lesen').tap();
+    await expect(page.locator('article td')).toHaveText(['A | B', '31.12.2031', 'C', '01.01.2032']);
+    await button(page, 'MD bearbeiten').tap();
     await editor.tap();
     await key.press('ControlOrMeta+a');
-    await button(page,'Ausschneiden und in neue Notiz einfügen').tap();
+    await button(page, 'Ausschneiden und in neue Notiz einfügen').tap();
     await expect(page.locator('.selection-preview')).toContainText('Ort');
-    await button(page,'Abbrechen').tap();
+    await button(page, 'Abbrechen').tap();
     await expect(editor).toContainText('01.01.2032');
   });
 });
 
-test('move three Markdown lines only on confirmation and preserve the source on cancel',async ({page},info)=>{
-  await create(page,'extract');
-  await button(page,'Notizen').click();
-  const lines = ['Davor','## Abschnitt','- Käse 🧀','- Brot','Danach'];
+test('move three Markdown lines only on confirmation and preserve the source on cancel', async ({
+  page,
+}, info) => {
+  await create(page, 'extract');
+  await button(page, 'Notizen').click();
+  const lines = ['Davor', '## Abschnitt', '- Käse 🧀', '- Brot', 'Danach'];
   await page.getByLabel('Markdown importieren').setInputFiles({
-    name:'Quelle.md',mimeType:'text/markdown',buffer:Buffer.from(lines.join('\r\n'))
+    name: 'Quelle.md',
+    mimeType: 'text/markdown',
+    buffer: Buffer.from(lines.join('\r\n')),
   });
-  const folder = page.getByRole('combobox',{name:'Ordner',exact:true});
-  const leaveLink = page.getByRole('checkbox',{name:'Link zur neuen Notiz hinterlassen'});
+  const folder = page.getByRole('combobox', { name: 'Ordner', exact: true });
+  const leaveLink = page.getByRole('checkbox', { name: 'Link zur neuen Notiz hinterlassen' });
   await expect(leaveLink).toHaveCount(0);
-  await folder.selectOption({label:'Neuer Ordner …'});
+  await folder.selectOption({ label: 'Neuer Ordner …' });
   await page.getByLabel('Ordnername').fill('Reise');
-  await button(page,'Speichern').click();
-  await button(page,'MD bearbeiten').click();
-  const editor = page.getByLabel('Markdown',{exact:true});
-  const move = button(page,'Ausschneiden und in neue Notiz einfügen');
+  await button(page, 'Speichern').click();
+  await button(page, 'MD bearbeiten').click();
+  const editor = page.getByLabel('Markdown', { exact: true });
+  const move = button(page, 'Ausschneiden und in neue Notiz einfügen');
   await editor.focus();
   const key = page.keyboard;
   await key.press('ControlOrMeta+a');
@@ -1368,286 +1536,375 @@ test('move three Markdown lines only on confirmation and preserve the source on 
   await move.click();
   await expect(page.getByLabel('Titel')).toBeFocused();
   await expect(folder.locator('option:checked')).toHaveText('Reise');
-  await expect(page.locator('.selection-preview p')).toHaveText('Inhalt zu Beginn: ## Abschnitt - Käse 🧀 - Brot');
+  await expect(page.locator('.selection-preview p')).toHaveText(
+    'Inhalt zu Beginn: ## Abschnitt - Käse 🧀 - Brot',
+  );
   await expect(leaveLink).not.toBeChecked();
   await leaveLink.check();
-  await button(page,'Abbrechen').click();
+  await button(page, 'Abbrechen').click();
   await expect(editor).toBeFocused();
   await expect(editor.locator('.cm-line')).toHaveText(lines);
   await expect(move).toBeVisible();
-  await page.setViewportSize({width:360,height:800});
+  await page.setViewportSize({ width: 360, height: 800 });
   await move.click();
   await expect(leaveLink).not.toBeChecked();
   await page.getByLabel('Titel').fill('Quelle');
-  await button(page,'Speichern').click();
+  await button(page, 'Speichern').click();
   await expect(page.getByRole('alert')).toContainText('schon');
   await page.getByLabel('Titel').fill('Einkauf');
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.screenshot({path:info.outputPath('move.png'),fullPage:true});
-  await button(page,'Speichern').click();
-  await button(page,'MD bearbeiten').click();
-  await expect(editor.locator('.cm-line')).toHaveText([...lines.slice(1,4),'']);
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true);
+  await page.screenshot({ path: info.outputPath('move.png'), fullPage: true });
+  await button(page, 'Speichern').click();
+  await button(page, 'MD bearbeiten').click();
+  await expect(editor.locator('.cm-line')).toHaveText([...lines.slice(1, 4), '']);
   await synced(page);
   await page.reload();
   await unlock(page);
-  await button(page,'Notizen').click();
-  await page.locator('.note-list button').filter({hasText:'Quelle'}).click();
-  await button(page,'MD bearbeiten').click();
-  await expect(editor.locator('.cm-line')).toHaveText(['Davor','Danach']);
+  await button(page, 'Notizen').click();
+  await page.locator('.note-list button').filter({ hasText: 'Quelle' }).click();
+  await button(page, 'MD bearbeiten').click();
+  await expect(editor.locator('.cm-line')).toHaveText(['Davor', 'Danach']);
 
-  await page.setViewportSize({width:1200,height:900});
+  await page.setViewportSize({ width: 1200, height: 900 });
   await editor.fill(lines.join('\n'));
   await key.press('ControlOrMeta+a');
   await key.press('ArrowLeft');
   await key.press('ArrowDown');
-  for (let i=0;i<3;i++) await key.press('Shift+ArrowDown');
+  for (let i = 0; i < 3; i++) await key.press('Shift+ArrowDown');
   await move.click();
   await leaveLink.check();
   await page.getByLabel('Titel').fill('Packliste');
-  await button(page,'Speichern').click();
-  await button(page,'MD bearbeiten').click();
-  await expect(editor.locator('.cm-line')).toHaveText([...lines.slice(1,4),'']);
+  await button(page, 'Speichern').click();
+  await button(page, 'MD bearbeiten').click();
+  await expect(editor.locator('.cm-line')).toHaveText([...lines.slice(1, 4), '']);
   await synced(page);
   await page.reload();
   await unlock(page);
-  await button(page,'Notizen').click();
-  await page.locator('.note-list button').filter({hasText:'Quelle'}).click();
-  await button(page,'MD bearbeiten').click();
-  await expect(editor.locator('.cm-line')).toHaveText(['Davor',/^\[\[[a-f0-9-]{36}\]\]$/,'Danach']);
-  await button(page,'Lesen').click();
-  await page.locator('article').getByRole('button',{name:'Packliste'}).click();
-  await button(page,'MD bearbeiten').click();
-  await expect(editor.locator('.cm-line')).toHaveText([...lines.slice(1,4),'']);
+  await button(page, 'Notizen').click();
+  await page.locator('.note-list button').filter({ hasText: 'Quelle' }).click();
+  await button(page, 'MD bearbeiten').click();
+  await expect(editor.locator('.cm-line')).toHaveText([
+    'Davor',
+    /^\[\[[a-f0-9-]{36}\]\]$/,
+    'Danach',
+  ]);
+  await button(page, 'Lesen').click();
+  await page.locator('article').getByRole('button', { name: 'Packliste' }).click();
+  await button(page, 'MD bearbeiten').click();
+  await expect(editor.locator('.cm-line')).toHaveText([...lines.slice(1, 4), '']);
 });
 
-test('profile artwork, automatic palette, contrast and account isolation',async ({page},info)=>{
-  await login(page,'profile');
-  const edit = button(page,'Willkommensbild ändern');
+test('profile artwork, automatic palette, contrast and account isolation', async ({
+  page,
+}, info) => {
+  await login(page, 'profile');
+  const edit = button(page, 'Willkommensbild ändern');
   await page.locator('.art').hover();
   await edit.click();
-  const dialog = page.getByRole('dialog',{name:'Profil und Farben'});
-  await button(page,'Nordlicht').click();
-  await expect(dialog).toHaveAttribute('data-theme','mint');
-  await page.screenshot({path:info.outputPath('profile.png')});
-  await button(page,'Abbrechen').click();
+  const dialog = page.getByRole('dialog', { name: 'Profil und Farben' });
+  await button(page, 'Nordlicht').click();
+  await expect(dialog).toHaveAttribute('data-theme', 'mint');
+  await page.screenshot({ path: info.outputPath('profile.png') });
+  await button(page, 'Abbrechen').click();
   await expect(dialog).toHaveCount(0);
   await expect(page.locator('.art > .lake')).toBeVisible();
-  await page.setViewportSize({width:375,height:760});
+  await page.setViewportSize({ width: 375, height: 760 });
   await edit.click();
   const file = dialog.locator('input[type=file]');
-  await file.setInputFiles({name:'invalid.png',mimeType:'image/png',buffer:Buffer.from('<svg/>')});
+  await file.setInputFiles({
+    name: 'invalid.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('<svg/>'),
+  });
   await expect(dialog.getByRole('alert')).toBeVisible();
-  const green = await page.evaluate(()=>{
-    const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d')!;
-    ctx.fillStyle='#22cc66'; ctx.fillRect(0,0,300,150);
+  const green = await page.evaluate(() => {
+    const canvas = document.createElement('canvas'),
+      ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#22cc66';
+    ctx.fillRect(0, 0, 300, 150);
     return canvas.toDataURL().split(',')[1];
   });
-  await file.setInputFiles({name:'green.png',mimeType:'image/png',buffer:Buffer.from(green,'base64')});
-  await expect(dialog).toHaveAttribute('data-theme','mint');
+  await file.setInputFiles({
+    name: 'green.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(green, 'base64'),
+  });
+  await expect(dialog).toHaveAttribute('data-theme', 'mint');
   await expect(dialog.locator('img')).toBeVisible();
-  await expect(button(page,'Speichern')).toBeInViewport({ratio:1});
-  await page.screenshot({path:info.outputPath('phone.png')});
-  expect(await dialog.evaluate(el=>el.scrollWidth <= el.clientWidth)).toBe(true);
-  await button(page,'Speichern').click();
+  await expect(button(page, 'Speichern')).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath('phone.png') });
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await button(page, 'Speichern').click();
   await expect(dialog).toHaveCount(0);
   await page.reload();
-  await expect(page.locator('.art > .scene img')).toHaveAttribute('src',/^blob:/);
-  await expect(page.locator('html')).toHaveAttribute('data-theme','mint');
+  await expect(page.locator('.art > .scene img')).toHaveAttribute('src', /^blob:/);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'mint');
   await setupVault(page);
   const selected = page.locator('.day[aria-pressed=true]');
   const day = await selected.getAttribute('aria-label');
-  await button(page,'Profil und Farben').click();
+  await button(page, 'Profil und Farben').click();
   await dialog.press('ArrowLeft');
-  await expect(selected).toHaveAttribute('aria-label',day!);
-  await button(page,'Weitere Farbschemata').click();
-  for (const [name,theme] of Object.entries({Indigo:'indigo',Beere:'berry',Bernstein:'amber',Minze:'mint',
-    Flieder:'lilac',Koralle:'coral',Limette:'lime',Sand:'sand',Eis:'ice',Ozean:'ocean'})) {
-    await button(page,name).click();
-    await expect(dialog).toHaveAttribute('data-theme',theme);
-    const ratios = await dialog.evaluate(el=>{
-      const ctx=document.createElement('canvas').getContext('2d')!;
-      const luminance=(color:string)=>{
-        ctx.fillStyle=color; ctx.fillRect(0,0,1,1);
-        const [r,g,b]=Array.from(ctx.getImageData(0,0,1,1).data,x=>x/255)
-          .map(c=>c<=0.04045 ? c/12.92 : ((c+.055)/1.055)**2.4);
-        return .2126*r+.7152*g+.0722*b+.05;
+  await expect(selected).toHaveAttribute('aria-label', day!);
+  await button(page, 'Weitere Farbschemata').click();
+  for (const [name, theme] of Object.entries({
+    Indigo: 'indigo',
+    Beere: 'berry',
+    Bernstein: 'amber',
+    Minze: 'mint',
+    Flieder: 'lilac',
+    Koralle: 'coral',
+    Limette: 'lime',
+    Sand: 'sand',
+    Eis: 'ice',
+    Ozean: 'ocean',
+  })) {
+    await button(page, name).click();
+    await expect(dialog).toHaveAttribute('data-theme', theme);
+    const ratios = await dialog.evaluate((el) => {
+      const ctx = document.createElement('canvas').getContext('2d')!;
+      const luminance = (color: string) => {
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data, (x) => x / 255).map((c) =>
+          c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
+        );
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
       };
-      const styles=getComputedStyle(el);
-      const lum=(key:string)=>luminance(styles.getPropertyValue('--'+key).trim());
-      return [lum('primary')/lum('on-primary'),lum('soft')/lum('surface'),
-        lum('accent')/lum('selected'),lum('contrast')/lum('surface')];
+      const styles = getComputedStyle(el);
+      const lum = (key: string) => luminance(styles.getPropertyValue('--' + key).trim());
+      return [
+        lum('primary') / lum('on-primary'),
+        lum('soft') / lum('surface'),
+        lum('accent') / lum('selected'),
+        lum('contrast') / lum('surface'),
+      ];
     });
     expect(Math.min(...ratios)).toBeGreaterThanOrEqual(4.5);
   }
-  await button(page,'Speichern').click();
+  await button(page, 'Speichern').click();
   await expect(dialog).toHaveCount(0);
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-theme','ocean');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'ocean');
   await expect(page.locator('.art > .scene img')).toBeVisible();
-  const csrf=(await (await page.request.get('/api/session')).json()).csrf;
+  const csrf = (await (await page.request.get('/api/session')).json()).csrf;
   expect((await page.request.get('/api/profile')).status()).toBe(403);
-  const put=(data:object)=>page.request.put('/api/profile',{headers:{'X-CSRF-Token':csrf},data});
-  expect((await put({art:'lake',scheme:'auto',revision:0})).status()).toBe(409);
-  expect((await put({art:'color',scheme:'auto',color:'url(unsafe)',revision:2})).status()).toBe(400);
-  expect((await put({art:'photo',photo:'abc',scheme:'auto',revision:2})).status()).toBe(400);
+  const put = (data: object) =>
+    page.request.put('/api/profile', { headers: { 'X-CSRF-Token': csrf }, data });
+  expect((await put({ art: 'lake', scheme: 'auto', revision: 0 })).status()).toBe(409);
+  expect(
+    (await put({ art: 'color', scheme: 'auto', color: 'url(unsafe)', revision: 2 })).status(),
+  ).toBe(400);
+  expect((await put({ art: 'photo', photo: 'abc', scheme: 'auto', revision: 2 })).status()).toBe(
+    400,
+  );
   await edit.click();
-  await button(page,'Abendrot').click();
-  await button(page,'Aus Bild wählen · Bernstein').click();
-  await button(page,'Speichern').click();
+  await button(page, 'Abendrot').click();
+  await button(page, 'Aus Bild wählen · Bernstein').click();
+  await button(page, 'Speichern').click();
   await expect(page.locator('.art > .dawn')).toBeVisible();
-  await button(page,'Abmelden').click();
-  await button(page,'Anmelden').waitFor();
-  await login(page,'otherprofile');
+  await button(page, 'Abmelden').click();
+  await button(page, 'Anmelden').waitFor();
+  await login(page, 'otherprofile');
   await expect(edit).toBeEnabled();
   await expect(page.locator('.art > .lake')).toBeVisible();
-  await expect(page.locator('html')).toHaveAttribute('data-theme','indigo');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'indigo');
 });
 
-test('copy weekly plan, continue daily, adjust pasted dates and undo',async ({page},info)=>{
-  await create(page,'datecopy');
-  await button(page,'Notizen').click();
-  await button(page,'Neue Notiz').click();
+test('copy weekly plan, continue daily, adjust pasted dates and undo', async ({ page }, info) => {
+  await create(page, 'datecopy');
+  await button(page, 'Notizen').click();
+  await button(page, 'Neue Notiz').click();
   await page.getByLabel('Titel').fill('Wochenplan');
-  await button(page,'Speichern').click();
-  await button(page,'MD bearbeiten').click();
-  const editor=page.getByLabel('Markdown',{exact:true});
-  const key=page.keyboard;
-  const lines=editor.locator('.cm-line');
-  const original=['- MO, 21.12.2026: A','- MI, 23.12.2026: B','- FR, 25.12.2026: C'];
-  const paste=async (text:string)=>editor.evaluate((el,text)=>{
-    const data=new DataTransfer();
-    data.setData('text/plain',text);
-    el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
-  },text);
+  await button(page, 'Speichern').click();
+  await button(page, 'MD bearbeiten').click();
+  const editor = page.getByLabel('Markdown', { exact: true });
+  const key = page.keyboard;
+  const lines = editor.locator('.cm-line');
+  const original = ['- MO, 21.12.2026: A', '- MI, 23.12.2026: B', '- FR, 25.12.2026: C'];
+  const paste = async (text: string) =>
+    editor.evaluate((el, text) => {
+      const data = new DataTransfer();
+      data.setData('text/plain', text);
+      el.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+      );
+    }, text);
   await editor.click();
   await paste(original.join('\n'));
-  await button(page,'Beibehalten').click();
+  await button(page, 'Beibehalten').click();
   await key.press('Enter');
   await expect(page.locator('.cm-completionLabel')).toHaveText('MO, 28.12.2026:');
   await key.press('Escape');
   await key.press('ControlOrMeta+z');
   await expect(lines).toHaveText(original);
   await key.press('ControlOrMeta+a');
-  await button(page,'Zeitraum kopieren').click();
+  await button(page, 'Zeitraum kopieren').click();
   await page.getByLabel('Erstes Datum').fill('2027-01-15');
-  await button(page,'Abbrechen').click();
-  await button(page,'Zeitraum kopieren').click();
+  await button(page, 'Abbrechen').click();
+  await button(page, 'Zeitraum kopieren').click();
   await expect(page.getByLabel('Erstes Datum')).toHaveValue('2026-12-28');
-  await button(page,'Kopie einfügen').click();
-  await expect(lines).toHaveText([...original,'- MO, 28.12.2026: A','- MI, 30.12.2026: B','- FR, 01.01.2027: C']);
+  await button(page, 'Kopie einfügen').click();
+  await expect(lines).toHaveText([
+    ...original,
+    '- MO, 28.12.2026: A',
+    '- MI, 30.12.2026: B',
+    '- FR, 01.01.2027: C',
+  ]);
   await key.press('ControlOrMeta+z');
   await expect(lines).toHaveText(original);
   await key.press('ControlOrMeta+a');
-  await button(page,'Zeitraum kopieren').click();
-  await button(page,'Täglich fortsetzen').click();
-  await button(page,'Kopie einfügen').click();
-  await expect(lines).toHaveText([...original,'- SA, 26.12.2026: A','- SO, 27.12.2026: B','- MO, 28.12.2026: C']);
+  await button(page, 'Zeitraum kopieren').click();
+  await button(page, 'Täglich fortsetzen').click();
+  await button(page, 'Kopie einfügen').click();
+  await expect(lines).toHaveText([
+    ...original,
+    '- SA, 26.12.2026: A',
+    '- SO, 27.12.2026: B',
+    '- MO, 28.12.2026: C',
+  ]);
   await key.press('ControlOrMeta+a');
   await paste('| Plan | Tag |\n| --- | --- |\n| A | 2024-02-28 |\n| B | 2024-02-29 |');
-  await button(page,'Eingefügte Daten anpassen').click();
+  await button(page, 'Eingefügte Daten anpassen').click();
   await page.getByLabel('Erstes Datum').fill('2025-02-28');
-  await button(page,'Übernehmen').click();
+  await button(page, 'Übernehmen').click();
   await expect(editor).toContainText('2025-03-01');
   await key.press('ControlOrMeta+z');
   await expect(editor).toContainText('2024-02-29');
   await key.press('ControlOrMeta+a');
-  await page.setViewportSize({width:360,height:800});
-  await button(page,'Zeitraum kopieren').click();
-  const dialog=page.getByRole('dialog',{name:'Zeitraum anpassen'});
-  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
-  await page.screenshot({path:info.outputPath('copy-mobile.png')});
-  await button(page,'Kopie einfügen').click();
+  await page.setViewportSize({ width: 360, height: 800 });
+  await button(page, 'Zeitraum kopieren').click();
+  const dialog = page.getByRole('dialog', { name: 'Zeitraum anpassen' });
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath('copy-mobile.png') });
+  await button(page, 'Kopie einfügen').click();
   await expect(lines).toHaveCount(6);
   await expect(lines.last()).toContainText('2024-03-07');
-  for (const ambiguous of ['- 01.01.2026\n- 31.02.2026\n- 03.03.2026',
-    '| A | B |\n| --- | --- |\n| 01.02.2026 | 02.02.2026 |\n| 03.02.2026 | 04.02.2026 |']) {
+  for (const ambiguous of [
+    '- 01.01.2026\n- 31.02.2026\n- 03.03.2026',
+    '| A | B |\n| --- | --- |\n| 01.02.2026 | 02.02.2026 |\n| 03.02.2026 | 04.02.2026 |',
+  ]) {
     await key.press('ControlOrMeta+a');
     await paste(ambiguous);
-    await expect(button(page,'Eingefügte Daten anpassen')).toHaveCount(0);
+    await expect(button(page, 'Eingefügte Daten anpassen')).toHaveCount(0);
   }
   await key.press('ControlOrMeta+a');
   await paste('```\n2026-01-01\n2026-01-02\n```');
-  await expect(button(page,'Eingefügte Daten anpassen')).toHaveCount(0);
+  await expect(button(page, 'Eingefügte Daten anpassen')).toHaveCount(0);
 });
 
-test('Markdown image dimensions, safe suffix handling and standalone help',async ({page,context},info)=>{
-  const issues:string[]=[];
-  page.on('pageerror',err=>issues.push(err.message));
-  page.on('request',req=>{ if (req.url().startsWith('https://')) issues.push('remote request'); });
-  await create(page,'sizes');
-  await button(page,'Notizen').click();
-  await button(page,'Neue Notiz').click();
+test('Markdown image dimensions, safe suffix handling and standalone help', async ({
+  page,
+  context,
+}, info) => {
+  const issues: string[] = [];
+  page.on('pageerror', (err) => issues.push(err.message));
+  page.on('request', (req) => {
+    if (req.url().startsWith('https://')) issues.push('remote request');
+  });
+  await create(page, 'sizes');
+  await button(page, 'Notizen').click();
+  await button(page, 'Neue Notiz').click();
   await page.getByLabel('Titel').fill('Bildgrößen');
-  await button(page,'Speichern').click();
-  await button(page,'MD bearbeiten').click();
-  const editor=page.getByLabel('Markdown',{exact:true});
+  await button(page, 'Speichern').click();
+  await button(page, 'MD bearbeiten').click();
+  const editor = page.getByLabel('Markdown', { exact: true });
   await editor.click();
-  const png = await page.evaluate(()=>{
-    const canvas=document.createElement('canvas');
-    canvas.width=800; canvas.height=400;
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 800;
+    canvas.height = 400;
     return canvas.toDataURL().split(',')[1];
   });
-  await page.getByLabel('Bild auswählen').setInputFiles({name:'bild.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+  await page
+    .getByLabel('Bild auswählen')
+    .setInputFiles({ name: 'bild.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
   await expect(editor).toContainText('diary-image:');
-  const raw=await editor.innerText();
+  const raw = await editor.innerText();
   const ref = raw.trim();
-  const lines=[
-    ref+'{width=320}',ref+'{height=60}',ref+'{width=320 height=100}',ref+'{height=180 width=90}',
-    ref+'{width=0}',ref+'{width=4097}',ref+'{width=33 width=22}',ref+'{width=10 onload=alert(1)}',
-    '`'+ref+'{width=100}`','![Extern](https://example.org/pixel.png){width=33}'
+  const lines = [
+    ref + '{width=320}',
+    ref + '{height=60}',
+    ref + '{width=320 height=100}',
+    ref + '{height=180 width=90}',
+    ref + '{width=0}',
+    ref + '{width=4097}',
+    ref + '{width=33 width=22}',
+    ref + '{width=10 onload=alert(1)}',
+    '`' + ref + '{width=100}`',
+    '![Extern](https://example.org/pixel.png){width=33}',
   ];
   await editor.fill(lines.join('\n\n'));
-  await button(page,'Lesen').click();
-  const images=page.locator('article img');
+  await button(page, 'Lesen').click();
+  const images = page.locator('article img');
   await expect(images).toHaveCount(8);
-  for (const [i,width] of [320,120,200,90].entries()) {
-    await expect(images.nth(i)).toHaveJSProperty('width',width);
-    await expect(images.nth(i)).toHaveJSProperty('height',width/2);
+  for (const [i, width] of [320, 120, 200, 90].entries()) {
+    await expect(images.nth(i)).toHaveJSProperty('width', width);
+    await expect(images.nth(i)).toHaveJSProperty('height', width / 2);
   }
-  for (const suffix of ['{width=0}','{width=4097}','{width=33 width=22}','{width=10 onload=alert(1)}']) {
+  for (const suffix of [
+    '{width=0}',
+    '{width=4097}',
+    '{width=33 width=22}',
+    '{width=10 onload=alert(1)}',
+  ]) {
     await expect(page.locator('article')).toContainText(suffix);
   }
-  await expect(page.locator('article code')).toContainText(ref+'{width=100}');
+  await expect(page.locator('article code')).toContainText(ref + '{width=100}');
   await expect(page.locator('article [onload],article [style]')).toHaveCount(0);
-  await page.setViewportSize({width:360,height:800});
-  await expect.poll(()=>images.first().evaluate(img=>img.getBoundingClientRect().width)).toBeLessThan(320);
-  await button(page,'MD bearbeiten').click();
-  await button(page,'Hilfe zum Editor').click();
-  const help=page.getByRole('dialog',{name:'Schreibhilfe'});
+  await page.setViewportSize({ width: 360, height: 800 });
+  await expect
+    .poll(() => images.first().evaluate((img) => img.getBoundingClientRect().width))
+    .toBeLessThan(320);
+  await button(page, 'MD bearbeiten').click();
+  await button(page, 'Hilfe zum Editor').click();
+  const help = page.getByRole('dialog', { name: 'Schreibhilfe' });
   await expect(help.locator('.format-guide')).toContainText('{width=320}');
-  await page.screenshot({path:info.outputPath('compact.png')});
-  const opened=context.waitForEvent('page');
-  await help.getByRole('link',{name:/Ausführliche Anleitung/}).click();
-  const guide=await opened;
-  await expect(guide.getByRole('heading',{name:'Schreibhilfe'})).toBeVisible();
+  await page.screenshot({ path: info.outputPath('compact.png') });
+  const opened = context.waitForEvent('page');
+  await help.getByRole('link', { name: /Ausführliche Anleitung/ }).click();
+  const guide = await opened;
+  await expect(guide.getByRole('heading', { name: 'Schreibhilfe' })).toBeVisible();
   await expect(guide.locator('main')).toContainText('{height=180}');
-  expect(await guide.evaluate(()=>window.opener===null && !performance.getEntriesByType('resource').some(r=>r.name.includes('/api/')))).toBe(true);
+  expect(
+    await guide.evaluate(
+      () =>
+        window.opener === null &&
+        !performance.getEntriesByType('resource').some((r) => r.name.includes('/api/')),
+    ),
+  ).toBe(true);
   await guide.close();
   expect(issues).toEqual([]);
 });
 
-test('image retention respects Undo and an older offline draft survives pruning on another device',async ({page,browser})=>{
+test('image retention respects Undo and an older offline draft survives pruning on another device', async ({
+  page,
+  browser,
+}) => {
   test.setTimeout(80000);
-  await create(page,'retention');
-  await button(page,'Zu den Notizen').click();
-  await button(page,'Neue Notiz').click();
+  await create(page, 'retention');
+  await button(page, 'Zu den Notizen').click();
+  await button(page, 'Neue Notiz').click();
   await page.getByLabel('Titel').fill('Reise');
-  await button(page,'Speichern').click();
-  await button(page,'MD bearbeiten').click();
-  const editor=page.getByLabel('Markdown',{exact:true});
+  await button(page, 'Speichern').click();
+  await button(page, 'MD bearbeiten').click();
+  const editor = page.getByLabel('Markdown', { exact: true });
   await editor.click();
-  let ciphertext:Buffer|undefined;
-  const lists:string[]=[];
-  page.on('request',req=>{
-    if (req.url().includes('/api/attachments/') && req.method()==='PUT') ciphertext=req.postDataBuffer()!;
-    if (req.url().endsWith('/api/vault') && ['PUT','PATCH'].includes(req.method())) lists.push(req.headers()['x-diary-images']);
+  let ciphertext: Buffer | undefined;
+  const lists: string[] = [];
+  page.on('request', (req) => {
+    if (req.url().includes('/api/attachments/') && req.method() === 'PUT')
+      ciphertext = req.postDataBuffer()!;
+    if (req.url().endsWith('/api/vault') && ['PUT', 'PATCH'].includes(req.method()))
+      lists.push(req.headers()['x-diary-images']);
   });
   await page.getByLabel('Bild auswählen').setInputFiles('templates/icon-192.png');
   await expect(editor).toContainText('diary-image:');
   await synced(page);
   expect(ciphertext).toBeTruthy();
-  const original=await editor.innerText();
+  const original = await editor.innerText();
   await editor.press('ControlOrMeta+a');
   await editor.press('Backspace');
   await synced(page);
@@ -1655,107 +1912,128 @@ test('image retention respects Undo and an older offline draft survives pruning 
   await editor.press('ControlOrMeta+z');
   await expect(editor).toHaveText(original);
   await synced(page);
-  const old=await browser.newPage();
+  const old = await browser.newPage();
   try {
-    await login(old,'retention');
-    let requests=0;
-    await old.route('**/api/attachments/*',route=>{ requests++; return route.fulfill({status:404}); });
+    await login(old, 'retention');
+    let requests = 0;
+    await old.route('**/api/attachments/*', (route) => {
+      requests++;
+      return route.fulfill({ status: 404 });
+    });
     await unlock(old);
     expect(requests).toBe(0);
-    await old.route('**/api/vault',r=>['PUT','PATCH'].includes(r.request().method())?r.abort():r.continue());
-    await button(old,'MD bearbeiten').click();
-    await old.getByLabel('Tagesrückblick',{exact:true}).fill('Offline-Änderung');
+    await old.route('**/api/vault', (r) =>
+      ['PUT', 'PATCH'].includes(r.request().method()) ? r.abort() : r.continue(),
+    );
+    await button(old, 'MD bearbeiten').click();
+    await old.getByLabel('Tagesrückblick', { exact: true }).fill('Offline-Änderung');
     await expect(old.getByRole('status')).toHaveText('Lokal verschlüsselt');
     await editor.press('ControlOrMeta+a');
     await editor.press('Backspace');
     await synced(page);
     await page.reload();
-    await button(page,'Entsperren').waitFor();
-    await page.setViewportSize({width:375,height:740});
+    await button(page, 'Entsperren').waitFor();
+    await page.setViewportSize({ width: 375, height: 740 });
     // Simulate a slow device and delay the scan's cooperative yield.
-    await page.evaluate(()=>{
-      const now=performance.now.bind(performance);
-      let extra=0;
-      performance.now=()=>now()+(extra+=12);
-      const schedule=window.setTimeout.bind(window);
-      window.setTimeout=((fn:TimerHandler,ms?:number,...args:unknown[])=>schedule(fn,ms===0 && typeof fn==='function' && fn.name==='' ? 1500 : ms,...args)) as typeof window.setTimeout;
+    await page.evaluate(() => {
+      const now = performance.now.bind(performance);
+      let extra = 0;
+      performance.now = () => now() + (extra += 12);
+      const schedule = window.setTimeout.bind(window);
+      window.setTimeout = ((fn: TimerHandler, ms?: number, ...args: unknown[]) =>
+        schedule(
+          fn,
+          ms === 0 && typeof fn === 'function' && fn.name === '' ? 1500 : ms,
+          ...args,
+        )) as typeof window.setTimeout;
     });
-    const writes=lists.length;
+    const writes = lists.length;
     await unlock(page);
-    await expect(page.getByRole('progressbar',{name:'Bildverweise prüfen'})).toBeVisible();
-    await button(page,'Einklappen').click();
-    await button(page,'Meldungen (1)').click();
-    await button(page,'Abbrechen').click();
+    await expect(page.getByRole('progressbar', { name: 'Bildverweise prüfen' })).toBeVisible();
+    await button(page, 'Einklappen').click();
+    await button(page, 'Meldungen (1)').click();
+    await button(page, 'Abbrechen').click();
     await expect(page.getByRole('progressbar')).toHaveCount(0);
     await page.waitForTimeout(1700);
     expect(lists.length).toBe(writes);
     await page.reload();
     await unlock(page);
-    await expect.poll(()=>lists.at(-1)).toMatch(/^[a-f0-9]{64}$/);
+    await expect.poll(() => lists.at(-1)).toMatch(/^[a-f0-9]{64}$/);
     await old.reload();
-    await button(old,'Export').click();
+    await button(old, 'Export').click();
     await expect(old.getByRole('alert')).toContainText('Backup unvollständig');
     await old.unroute('**/api/vault');
     await old.locator('.drafts .row button').first().click();
     await old.locator('#password').fill(pass);
-    await button(old,'Lokalen Stand öffnen').click();
+    await button(old, 'Lokalen Stand öffnen').click();
     await expect(old.getByRole('alert')).toContainText('anderen Gerät');
-    await button(old,'Zu den Notizen').click();
-    await button(old,'Lesen').click();
+    await button(old, 'Zu den Notizen').click();
+    await button(old, 'Lesen').click();
     await expect(old.locator('article')).toContainText('nicht verfügbar');
     await old.unroute('**/api/attachments/*');
-    await button(old,'MD bearbeiten').click();
-    await button(old,'Lesen').click();
-    await expect(old.locator('article img')).toHaveJSProperty('naturalWidth',192);
-  } finally { await old.close(); }
+    await button(old, 'MD bearbeiten').click();
+    await button(old, 'Lesen').click();
+    await expect(old.locator('article img')).toHaveJSProperty('naturalWidth', 192);
+  } finally {
+    await old.close();
+  }
 });
 
-test('session expiry in profile returns to login and open vault preserves a draft',async ({page,context})=>{
-  await create(page,'expiry');
-  await button(page,'Sperren').click();
+test('session expiry in profile returns to login and open vault preserves a draft', async ({
+  page,
+  context,
+}) => {
+  await create(page, 'expiry');
+  await button(page, 'Sperren').click();
   await page.locator('.art').hover();
-  await button(page,'Willkommensbild ändern').click();
-  await button(page,'Nordlicht').click();
+  await button(page, 'Willkommensbild ändern').click();
+  await button(page, 'Nordlicht').click();
   await context.clearCookies();
-  await button(page,'Speichern').click();
-  await expect(button(page,'Anmelden')).toBeVisible();
+  await button(page, 'Speichern').click();
+  await expect(button(page, 'Anmelden')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await login(page,'expiry');
+  await login(page, 'expiry');
   await unlock(page);
   await context.clearCookies();
-  await button(page,'MD bearbeiten').click();
-  await page.getByLabel('Tagesrückblick',{exact:true}).fill('Entwurf nach Ablauf');
-  await expect(button(page,'Anmelden')).toBeVisible();
-  await login(page,'expiry');
+  await button(page, 'MD bearbeiten').click();
+  await page.getByLabel('Tagesrückblick', { exact: true }).fill('Entwurf nach Ablauf');
+  await expect(button(page, 'Anmelden')).toBeVisible();
+  await login(page, 'expiry');
   await page.locator('.drafts .row button').first().click();
   await page.locator('#password').fill(pass);
-  await button(page,'Lokalen Stand öffnen').click();
+  await button(page, 'Lokalen Stand öffnen').click();
   await synced(page);
-  await button(page,'MD bearbeiten').click();
-  await expect(page.getByLabel('Tagesrückblick',{exact:true})).toHaveValue('Entwurf nach Ablauf');
+  await button(page, 'MD bearbeiten').click();
+  await expect(page.getByLabel('Tagesrückblick', { exact: true })).toHaveValue(
+    'Entwurf nach Ablauf',
+  );
 });
 
-test('desktop file drag over blank editor space and reading view',async ({page})=>{
-  await create(page,'dropfiles');
-  await button(page,'Notizen').click();
-  await button(page,'Neue Notiz').click();
+test('desktop file drag over blank editor space and reading view', async ({ page }) => {
+  await create(page, 'dropfiles');
+  await button(page, 'Notizen').click();
+  await button(page, 'Neue Notiz').click();
   await page.getByLabel('Titel').fill('Fotos');
-  await button(page,'Speichern').click();
-  await button(page,'MD bearbeiten').click();
-  const editor=page.getByRole('textbox',{name:'Markdown',exact:true});
+  await button(page, 'Speichern').click();
+  await button(page, 'MD bearbeiten').click();
+  const editor = page.getByRole('textbox', { name: 'Markdown', exact: true });
   await editor.fill('Ausflug');
-  const session=await page.context().newCDPSession(page);
-  async function drop(selector:string) {
-    const area=page.locator(selector);
+  const session = await page.context().newCDPSession(page);
+  async function drop(selector: string) {
+    const area = page.locator(selector);
     await area.scrollIntoViewIfNeeded();
-    const box=(await area.boundingBox())!;
-    const position={x:box.x+box.width/2,y:box.y+box.height-12};
-    const data={items:[],files:[process.cwd()+'/templates/icon-192.png'],dragOperationsMask:1};
-    for (const type of ['dragEnter','dragOver'] as const) {
-      await session.send('Input.dispatchDragEvent',{type,...position,data});
+    const box = (await area.boundingBox())!;
+    const position = { x: box.x + box.width / 2, y: box.y + box.height - 12 };
+    const data = {
+      items: [],
+      files: [process.cwd() + '/templates/icon-192.png'],
+      dragOperationsMask: 1,
+    };
+    for (const type of ['dragEnter', 'dragOver'] as const) {
+      await session.send('Input.dispatchDragEvent', { type, ...position, data });
     }
     await expect(page.locator('.drop-label')).toBeVisible();
-    await session.send('Input.dispatchDragEvent',{type:'drop',...position,data});
+    await session.send('Input.dispatchDragEvent', { type: 'drop', ...position, data });
     await expect(page.locator('.drop-label')).toHaveCount(0);
   }
   await drop('.cm-editor');
@@ -1763,179 +2041,201 @@ test('desktop file drag over blank editor space and reading view',async ({page})
   await synced(page);
   await page.reload();
   await unlock(page);
-  await button(page,'Notizen').click();
-  await button(page,'Lesen').click();
-  await expect(page.locator('article img')).toHaveJSProperty('naturalWidth',192);
+  await button(page, 'Notizen').click();
+  await button(page, 'Lesen').click();
+  await expect(page.locator('article img')).toHaveJSProperty('naturalWidth', 192);
   // Simulate a tall image acquiring its intrinsic size after the first layout.
-  const sheet=page.locator('.note-sheet');
-  const picture=page.locator('article img');
-  const before=await sheet.boundingBox();
-  await picture.evaluate(img=>img.style.height='150vh');
-  expect(await page.evaluate(()=>document.documentElement.scrollHeight>innerHeight)).toBe(true);
+  const sheet = page.locator('.note-sheet');
+  const picture = page.locator('article img');
+  const before = await sheet.boundingBox();
+  await picture.evaluate((img) => (img.style.height = '150vh'));
+  expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight)).toBe(true);
   expect((await sheet.boundingBox())!.width).toBe(before!.width);
   expect((await sheet.boundingBox())!.x).toBe(before!.x);
-  await picture.evaluate(img=>img.style.removeProperty('height'));
+  await picture.evaluate((img) => img.style.removeProperty('height'));
   await drop('article');
   await expect(editor).toHaveText(/diary-image:.*diary-image:/s);
   await editor.press('ControlOrMeta+z');
-  await button(page,'Lesen').click();
+  await button(page, 'Lesen').click();
   await expect(page.locator('article img')).toHaveCount(1);
   await session.detach();
 });
 
-test('calendar links from notes open absolute journal days and return to the source',async ({page})=>{
-  await create(page,'daylinks');
-  await button(page,'Notizen').click();
-  for (const name of ['Anfang','Wochenplan']) {
-    await button(page,'Neue Notiz').click();
+test('calendar links from notes open absolute journal days and return to the source', async ({
+  page,
+}) => {
+  await create(page, 'daylinks');
+  await button(page, 'Notizen').click();
+  for (const name of ['Anfang', 'Wochenplan']) {
+    await button(page, 'Neue Notiz').click();
     await page.getByLabel('Titel').fill(name);
-    await button(page,'Speichern').click();
+    await button(page, 'Speichern').click();
   }
-  await button(page,'MD bearbeiten').click();
-  const editor=page.getByRole('textbox',{name:'Markdown',exact:true});
-  await editor.fill('[Ungültig](diary-day:2025-02-29) [Relativ](diary-day:gestern) `[Code](diary-day:2026-01-01)` ');
+  await button(page, 'MD bearbeiten').click();
+  const editor = page.getByRole('textbox', { name: 'Markdown', exact: true });
+  await editor.fill(
+    '[Ungültig](diary-day:2025-02-29) [Relativ](diary-day:gestern) `[Code](diary-day:2026-01-01)` ',
+  );
   await editor.press('ControlOrMeta+End');
   await page.keyboard.type('[[29.02.2024');
   await expect(page.locator('.cm-completionLabel').first()).toHaveText('Do, 29.02.2024');
   await page.keyboard.press('Enter');
   await expect(editor).toContainText('[Do, 29.02.2024](diary-day:2024-02-29)');
-  await button(page,'Datum einfügen').click();
-  const linked=page.getByLabel('Mit Tagebuch verlinken');
+  await button(page, 'Datum einfügen').click();
+  const linked = page.getByLabel('Mit Tagebuch verlinken');
   await expect(linked).not.toBeChecked();
   await linked.check();
   await page.getByLabel('Datum für die Notiz').fill('2026-12-31');
-  await button(page,'Einfügen').click();
+  await button(page, 'Einfügen').click();
   await expect(editor).toContainText('diary-day:2026-12-31');
   await editor.press('ControlOrMeta+z');
   await expect(editor).not.toContainText('diary-day:2026-12-31');
-  await page.setViewportSize({width:390,height:844});
-  await button(page,'Datum einfügen').click();
-  await button(page,'Zeitraum').click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button(page, 'Datum einfügen').click();
+  await button(page, 'Zeitraum').click();
   await linked.check();
   await page.getByLabel('Datum für die Notiz').fill('2026-12-31');
   await page.getByLabel('Bis einschließlich').fill('2027-01-01');
-  await button(page,'Tabelle anlegen').click();
-  await button(page,'Lesen').click();
-  const article=page.locator('article');
+  await button(page, 'Tabelle anlegen').click();
+  await button(page, 'Lesen').click();
+  const article = page.locator('article');
   await expect(article.locator('button[data-day]')).toHaveCount(3);
   await expect(article.locator('a')).toHaveCount(0);
-  const url=page.url();
-  for (const [label,day] of [['Do, 29.02.2024','2024-02-29'],['Fr, 01.01.2027','2027-01-01']]) {
-    await article.getByRole('button',{name:label}).click();
+  const url = page.url();
+  for (const [label, day] of [
+    ['Do, 29.02.2024', '2024-02-29'],
+    ['Fr, 01.01.2027', '2027-01-01'],
+  ]) {
+    await article.getByRole('button', { name: label }).click();
     await expect(page.getByLabel('Datum auswählen')).toHaveValue(day);
     await expect(page.locator('.day[aria-pressed=true]')).toHaveCount(1);
     await expect(page).toHaveURL(url);
-    await button(page,'Notizen').click();
-    await expect(page.getByRole('heading',{name:'Wochenplan'})).toBeVisible();
-    await button(page,'Lesen').click();
+    await button(page, 'Notizen').click();
+    await expect(page.getByRole('heading', { name: 'Wochenplan' })).toBeVisible();
+    await button(page, 'Lesen').click();
   }
 });
 
-const milkdownModule=/\/assets\/milkdown(?:Visual)?-[^/]+\.js(?:\?|$)/;
+const milkdownModule = /\/assets\/milkdown(?:Visual)?-[^/]+\.js(?:\?|$)/;
 
-test('visual table edits preserve Markdown, follow dates, undo and survive reload',async ({page},info)=>{
-  const errors:string[]=[];
-  let loads=0;
-  page.on('pageerror',e=>errors.push(e.message));
-  page.on('console',m=>{if(m.type()==='error') errors.push(m.text());});
-  page.on('request',req=>{
-    if(milkdownModule.test(req.url())) loads++;
-    if(!req.url().startsWith('http://127.0.0.1:18746/')) errors.push(req.url());
+test('visual table edits preserve Markdown, follow dates, undo and survive reload', async ({
+  page,
+}, info) => {
+  const errors: string[] = [];
+  let loads = 0;
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
   });
-  await create(page,'visual');
-  const plan=(await readFile('concepts-archive/WYSIWYG.md','utf8')).split('```md\n')[1].split('```')[0];
-  await button(page,'Notizen').click();
-  await page.getByLabel('Markdown importieren').setInputFiles({name:'Test.md',mimeType:'text/markdown',buffer:Buffer.from(plan)});
-  await button(page,'Speichern').click();
-  await button(page,'Lesen').click();
-  const open=button(page,'Tabelle bearbeiten');
+  page.on('request', (req) => {
+    if (milkdownModule.test(req.url())) loads++;
+    if (!req.url().startsWith('http://127.0.0.1:18746/')) errors.push(req.url());
+  });
+  await create(page, 'visual');
+  const plan = (await readFile('concepts-archive/WYSIWYG.md', 'utf8'))
+    .split('```md\n')[1]
+    .split('```')[0];
+  await button(page, 'Notizen').click();
+  await page
+    .getByLabel('Markdown importieren')
+    .setInputFiles({ name: 'Test.md', mimeType: 'text/markdown', buffer: Buffer.from(plan) });
+  await button(page, 'Speichern').click();
+  await button(page, 'Lesen').click();
+  const open = button(page, 'Tabelle bearbeiten');
   await expect(open).toBeVisible();
   expect(loads).toBe(1);
   await open.click();
-  const pane=page.locator('.visual-table');
-  const cell=(i:number,j:number)=>pane.locator('tr').nth(i).locator('td,th').nth(j);
-  await expect(cell(2,1)).toHaveText('Suppe');
-  await cell(2,1).dblclick();
+  const pane = page.locator('.visual-table');
+  const cell = (i: number, j: number) => pane.locator('tr').nth(i).locator('td,th').nth(j);
+  await expect(cell(2, 1)).toHaveText('Suppe');
+  await cell(2, 1).dblclick();
   await page.keyboard.insertText('Pasta');
-  await expect(cell(2,1)).toHaveText('Pasta');
+  await expect(cell(2, 1)).toHaveText('Pasta');
   await page.keyboard.press('Tab');
-  await expect(cell(2,2)).toHaveAttribute('data-current','true');
+  await expect(cell(2, 2)).toHaveAttribute('data-current', 'true');
   await page.keyboard.press('Shift+Tab');
-  await expect(cell(2,1)).toHaveAttribute('data-current','true');
-  await button(page,'+ Zeile').click();
-  await expect(cell(3,0)).toHaveAttribute('data-current','true');
-  await button(page,'Mi, 23.12.2026').click();
-  await expect(cell(3,0)).toHaveText('Mi, 23.12.2026');
-  await page.screenshot({path:info.outputPath('table.png')});
-  await button(page,'Fertig').click();
+  await expect(cell(2, 1)).toHaveAttribute('data-current', 'true');
+  await button(page, '+ Zeile').click();
+  await expect(cell(3, 0)).toHaveAttribute('data-current', 'true');
+  await button(page, 'Mi, 23.12.2026').click();
+  await expect(cell(3, 0)).toHaveText('Mi, 23.12.2026');
+  await page.screenshot({ path: info.outputPath('table.png') });
+  await button(page, 'Fertig').click();
   await expect(page.locator('article')).toContainText('Pasta');
-  await button(page,'MD bearbeiten').click();
-  const exported=async()=>{
-    const wait=page.waitForEvent('download');
-    await button(page,'Markdown exportieren').click();
-    return readFile(await (await wait).path(),'utf8');
+  await button(page, 'MD bearbeiten').click();
+  const exported = async () => {
+    const wait = page.waitForEvent('download');
+    await button(page, 'Markdown exportieren').click();
+    return readFile(await (await wait).path(), 'utf8');
   };
-  const edited=plan.replace('22.12.2026 | Suppe','22.12.2026 | Pasta');
-  const row=edited.replace('\n\n![','\n|  |  |  |\n\n![');
-  const dated=row.replace('|  |  |  |','| Mi, 23.12.2026 |  |  |');
+  const edited = plan.replace('22.12.2026 | Suppe', '22.12.2026 | Pasta');
+  const row = edited.replace('\n\n![', '\n|  |  |  |\n\n![');
+  const dated = row.replace('|  |  |  |', '| Mi, 23.12.2026 |  |  |');
   expect(await exported()).toBe(dated);
-  for(const expected of [row,edited,plan]) {
-    await button(page,'Rückgängig').click();
+  for (const expected of [row, edited, plan]) {
+    await button(page, 'Rückgängig').click();
     expect(await exported()).toBe(expected);
   }
-  for(const expected of [edited,row,dated]) {
-    await button(page,'Wiederholen').click();
+  for (const expected of [edited, row, dated]) {
+    await button(page, 'Wiederholen').click();
     expect(await exported()).toBe(expected);
   }
-  await button(page,'Lesen').click();
+  await button(page, 'Lesen').click();
   await open.click();
-  await cell(2,1).click();
-  await button(page,'+ Spalte').click();
-  await expect(cell(2,3)).toHaveText('a|b');
-  await button(page,'Rechts ausrichten').click();
-  await expect(button(page,'Rechts ausrichten')).toHaveAttribute('aria-pressed','true');
-  await page.setViewportSize({width:390,height:844});
-  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  await page.screenshot({path:info.outputPath('table-mobile.png')});
-  page.once('dialog',d=>d.accept());
-  await button(page,'− Spalte').click();
-  await expect(cell(2,2)).toHaveText('a|b');
-  await cell(1,1).click();
-  page.once('dialog',d=>d.accept());
-  await button(page,'− Zeile').click();
-  await expect(cell(1,1)).toHaveText('Pasta');
-  await button(page,'Rückgängig').click();
-  await expect(cell(1,1)).toHaveText('Suppe');
-  await button(page,'Wiederholen').click();
-  await expect(cell(1,1)).toHaveText('Pasta');
-  await button(page,'Abbrechen').click();
+  await cell(2, 1).click();
+  await button(page, '+ Spalte').click();
+  await expect(cell(2, 3)).toHaveText('a|b');
+  await button(page, 'Rechts ausrichten').click();
+  await expect(button(page, 'Rechts ausrichten')).toHaveAttribute('aria-pressed', 'true');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true);
+  await page.screenshot({ path: info.outputPath('table-mobile.png') });
+  page.once('dialog', (d) => d.accept());
+  await button(page, '− Spalte').click();
+  await expect(cell(2, 2)).toHaveText('a|b');
+  await cell(1, 1).click();
+  page.once('dialog', (d) => d.accept());
+  await button(page, '− Zeile').click();
+  await expect(cell(1, 1)).toHaveText('Pasta');
+  await button(page, 'Rückgängig').click();
+  await expect(cell(1, 1)).toHaveText('Suppe');
+  await button(page, 'Wiederholen').click();
+  await expect(cell(1, 1)).toHaveText('Pasta');
+  await button(page, 'Abbrechen').click();
   expect(await exported()).toBe(dated);
   await synced(page);
   await page.reload();
   await unlock(page);
-  await button(page,'Notizen').click();
+  await button(page, 'Notizen').click();
   expect(await exported()).toBe(dated);
   expect(errors).toEqual([]);
 });
 
-test('visual table protects rich cells, rejects unsafe input and handles a missing module',async ({page})=>{
-  const issues:string[]=[];
-  page.on('pageerror',e=>issues.push(e.message));
-  page.on('request',r=>{
-    if (new URL(r.url()).hostname!=='127.0.0.1' || r.url().endsWith('/assets/app.js')) issues.push(r.url());
+test('visual table protects rich cells, rejects unsafe input and handles a missing module', async ({
+  page,
+}) => {
+  const issues: string[] = [];
+  page.on('pageerror', (e) => issues.push(e.message));
+  page.on('request', (r) => {
+    if (new URL(r.url()).hostname !== '127.0.0.1' || r.url().endsWith('/assets/app.js'))
+      issues.push(r.url());
   });
-  await create(page,'visualfail');
-  await button(page,'Notizen').click();
-  const raw='| Datum | Text |\n| --- | --- |\n| [Heute](diary-day:2026-12-24) | Brot |';
-  const original=raw+'\n\n'+raw+'\n\n| A | B |\n| --- | --- |\n| A |';
-  await page.getByLabel('Markdown importieren').setInputFiles({name:'Test.md',mimeType:'text/markdown',buffer:Buffer.from(original)});
-  await button(page,'Speichern').click();
-  await button(page,'Lesen').click();
-  const buttons=button(page,'Tabelle bearbeiten');
+  await create(page, 'visualfail');
+  await button(page, 'Notizen').click();
+  const raw = '| Datum | Text |\n| --- | --- |\n| [Heute](diary-day:2026-12-24) | Brot |';
+  const original = raw + '\n\n' + raw + '\n\n| A | B |\n| --- | --- |\n| A |';
+  await page
+    .getByLabel('Markdown importieren')
+    .setInputFiles({ name: 'Test.md', mimeType: 'text/markdown', buffer: Buffer.from(original) });
+  await button(page, 'Speichern').click();
+  await button(page, 'Lesen').click();
+  const buttons = button(page, 'Tabelle bearbeiten');
   await buttons.nth(1).click();
-  const pane=page.locator('.visual-table');
-  const cells=pane.locator('td');
-  await expect(cells.first()).toHaveAttribute('data-locked','true');
+  const pane = page.locator('.visual-table');
+  const cells = pane.locator('td');
+  await expect(cells.first()).toHaveAttribute('data-locked', 'true');
   await cells.first().dblclick();
   await page.keyboard.insertText('Verboten');
   await expect(pane.getByRole('alert')).toContainText('Markdown');
@@ -1952,140 +2252,159 @@ test('visual table protects rich cells, rejects unsafe input and handles a missi
   await expect(pane.getByRole('alert')).toContainText('Sonderzeichen');
   await expect(cells.last()).toHaveText('Gutes Brot');
   await cells.last().dblclick();
-  await cells.last().evaluate(td=>{
-    const data=new DataTransfer();
-    data.setData('text/plain','Obst');
-    data.setData('text/html','<img src="https://example.invalid/test.png">');
-    td.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
+  await cells.last().evaluate((td) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', 'Obst');
+    data.setData('text/html', '<img src="https://example.invalid/test.png">');
+    td.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+    );
   });
   await expect(cells.last()).toContainText('Obst');
-  await button(page,'Fertig').click();
+  await button(page, 'Fertig').click();
   await expect(page.locator('article table').first()).toContainText('Brot');
   await expect(page.locator('article table').nth(1)).toContainText('Obst');
   await expect(page.locator('article button[data-day]')).toHaveCount(2);
   await synced(page);
-  await page.route(milkdownModule,r=>r.abort());
+  await page.route(milkdownModule, (r) => r.abort());
   await page.reload();
   await unlock(page);
-  await button(page,'Notizen').click();
-  await button(page,'Lesen').click();
+  await button(page, 'Notizen').click();
+  await button(page, 'Lesen').click();
   await buttons.first().click();
   await expect(page.locator('article')).toContainText('Tabelleneditor nicht verfügbar');
-  await page.getByText('Tabelleneditor nicht verfügbar',{exact:false}).first().click();
-  await expect(page.getByRole('textbox',{name:'Markdown',exact:true})).toContainText('diary-day:2026-12-24');
+  await page.getByText('Tabelleneditor nicht verfügbar', { exact: false }).first().click();
+  await expect(page.getByRole('textbox', { name: 'Markdown', exact: true })).toContainText(
+    'diary-day:2026-12-24',
+  );
   expect(issues).toEqual([]);
 });
 
-test('visual note edits text and nested tasks through the Markdown history',async ({page},info)=>{
-  const errors:string[]=[];
-  let writes=0;
-  page.on('pageerror',e=>errors.push(e.message));
-  page.on('console',m=>{if(m.type()==='error') errors.push(m.text());});
-  page.on('request',req=>{
-    if (!req.url().startsWith('http://127.0.0.1:18746/')) errors.push(req.url());
-    if (req.url().endsWith('/api/vault') && ['PATCH','PUT'].includes(req.method())) writes++;
+test('visual note edits text and nested tasks through the Markdown history', async ({
+  page,
+}, info) => {
+  const errors: string[] = [];
+  let writes = 0;
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
   });
-  await create(page,'visualnote');
-  const original=[
+  page.on('request', (req) => {
+    if (!req.url().startsWith('http://127.0.0.1:18746/')) errors.push(req.url());
+    if (req.url().endsWith('/api/vault') && ['PATCH', 'PUT'].includes(req.method())) writes++;
+  });
+  await create(page, 'visualnote');
+  const original = [
     '## Wochenplan',
     'Frischer Text',
     '- [ ] Einkauf\n  - [x] Brot\n- [ ] Obst',
     '[Ausflug](diary-day:2026-12-24) und [[Altbestand]]',
     '![Fluss](diary-image:22222222-2222-4222-8222-222222222222){height=180 width=320}',
-    '<img src="https://example.invalid/no.png">'
+    '<img src="https://example.invalid/no.png">',
   ].join('\n\n');
-  await button(page,'Notizen').click();
+  await button(page, 'Notizen').click();
   await page.getByLabel('Markdown importieren').setInputFiles({
-    name:'Testnotiz.md',mimeType:'text/markdown',buffer:Buffer.from(original)
+    name: 'Testnotiz.md',
+    mimeType: 'text/markdown',
+    buffer: Buffer.from(original),
   });
-  await button(page,'Speichern').click();
-  const exported=async()=>{
-    const wait=page.waitForEvent('download');
-    await button(page,'Markdown exportieren').click();
-    return readFile((await (await wait).path())!,'utf8');
+  await button(page, 'Speichern').click();
+  const exported = async () => {
+    const wait = page.waitForEvent('download');
+    await button(page, 'Markdown exportieren').click();
+    return readFile((await (await wait).path())!, 'utf8');
   };
   await synced(page);
-  const initialWrites=writes;
-  const editor=page.getByRole('textbox',{name:'Visueller Text'});
-  const edit=async (value:string)=>{
-    await editor.getByText(value,{exact:true}).click();
+  const initialWrites = writes;
+  const editor = page.getByRole('textbox', { name: 'Visueller Text' });
+  const edit = async (value: string) => {
+    await editor.getByText(value, { exact: true }).click();
     await page.keyboard.press('ControlOrMeta+ArrowLeft');
   };
-  for (let i=0;i<10;i++) {
-    await button(page,'Visuell').click();
-    await button(page,'Lesen').click();
-    await button(page,'MD bearbeiten').click();
+  for (let i = 0; i < 10; i++) {
+    await button(page, 'Visuell').click();
+    await button(page, 'Lesen').click();
+    await button(page, 'MD bearbeiten').click();
   }
   expect(await exported()).toBe(original);
   expect(writes).toBe(initialWrites);
-  await button(page,'Visuell').click();
-  await expect(page.getByRole('button',{name:/Abschnitt bearbeiten|In Markdown bearbeiten/})).toHaveCount(0);
+  await button(page, 'Visuell').click();
+  await expect(
+    page.getByRole('button', { name: /Abschnitt bearbeiten|In Markdown bearbeiten/ }),
+  ).toHaveCount(0);
   await expect(editor).toContainText('Ausflug und Altbestand');
-  const began=await page.evaluate(()=>performance.now());
+  const began = await page.evaluate(() => performance.now());
   await expect(editor).toBeFocused();
   await edit('Frischer Text');
-  console.log('Visual note first focus (ms)',Math.round(await page.evaluate(()=>performance.now())-began));
+  console.log(
+    'Visual note first focus (ms)',
+    Math.round((await page.evaluate(() => performance.now())) - began),
+  );
   await page.keyboard.press('ControlOrMeta+ArrowRight');
   await page.keyboard.insertText(' am Morgen');
   await expect(editor).toContainText('Frischer Text am Morgen');
   await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
-  await button(page,'Fett').click();
+  await button(page, 'Fett').click();
   await expect(editor.locator('strong')).toHaveText('Frischer Text am Morgen');
-  await page.setViewportSize({width:390,height:844});
+  await page.setViewportSize({ width: 390, height: 844 });
   await edit('Einkauf');
   await expect(editor).toBeFocused();
   await editor.getByRole('checkbox').nth(1).uncheck();
   await expect(editor.getByRole('checkbox').nth(1)).not.toBeChecked();
-  const nested=editor.locator('ul ul p').first();
+  const nested = editor.locator('ul ul p').first();
   await nested.click();
   await page.keyboard.press('ControlOrMeta+ArrowRight');
   await page.keyboard.insertText(' 🥖');
   await expect(nested).toHaveText('Brot 🥖');
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  await page.screenshot({path:info.outputPath('visual-note-mobile.png')});
-  await button(page,'MD bearbeiten').click();
-  const changed=original.replace('Frischer Text','**Frischer Text am Morgen**').replace('[x] Brot','[ ] Brot 🥖');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: info.outputPath('visual-note-mobile.png') });
+  await button(page, 'MD bearbeiten').click();
+  const changed = original
+    .replace('Frischer Text', '**Frischer Text am Morgen**')
+    .replace('[x] Brot', '[ ] Brot 🥖');
   expect(await exported()).toBe(changed);
-  const markdown=page.getByRole('textbox',{name:'Markdown',exact:true});
+  const markdown = page.getByRole('textbox', { name: 'Markdown', exact: true });
   await markdown.press('ControlOrMeta+z');
-  expect(await exported()).toBe(changed.replace(' 🥖',''));
-  await button(page,'Visuell').click();
+  expect(await exported()).toBe(changed.replace(' 🥖', ''));
+  await button(page, 'Visuell').click();
   await edit('Einkauf');
-  await button(page,'Rückgängig').click();
-  expect(await exported()).toBe(changed.replace('[ ] Brot 🥖','[x] Brot'));
-  await button(page,'Rückgängig').click();
-  expect(await exported()).toBe(original.replace('Frischer Text','Frischer Text am Morgen'));
+  await button(page, 'Rückgängig').click();
+  expect(await exported()).toBe(changed.replace('[ ] Brot 🥖', '[x] Brot'));
+  await button(page, 'Rückgängig').click();
+  expect(await exported()).toBe(original.replace('Frischer Text', 'Frischer Text am Morgen'));
   await edit('Wochenplan');
   await page.getByLabel('Absatzformat').selectOption('3');
   await expect(editor.locator('h3')).toHaveText('Wochenplan');
-  await button(page,'Rückgängig').click();
+  await button(page, 'Rückgängig').click();
   await expect(editor.locator('h2')).toHaveText('Wochenplan');
   await edit('Frischer Text am Morgen');
-  await button(page,'Aufgabenliste').click();
+  await button(page, 'Aufgabenliste').click();
   await expect(editor.getByRole('checkbox').first()).not.toBeChecked();
   await page.keyboard.press('ControlOrMeta+ArrowRight');
   await page.keyboard.press('Enter');
   await page.keyboard.insertText('Zweite Aufgabe');
   await expect(editor.getByRole('checkbox')).toHaveCount(5);
-  await button(page,'Einrücken').click();
+  await button(page, 'Einrücken').click();
   await expect(editor.locator('ul ul').first()).toContainText('Zweite Aufgabe');
-  await button(page,'Ausrücken').click();
+  await button(page, 'Ausrücken').click();
   await expect(editor.locator('ul ul')).toHaveCount(1);
   await edit('Wochenplan');
-  await button(page,'Codeblock').click();
+  await button(page, 'Codeblock').click();
   await expect(editor.locator('pre')).toContainText('Wochenplan');
-  await editor.evaluate(el=>{
-    const data=new DataTransfer();
-    data.setData('text/html','<img src="https://example.invalid/paste.png">');
-    data.setData('text/plain','Nur Text');
-    el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
+  await editor.evaluate((el) => {
+    const data = new DataTransfer();
+    data.setData('text/html', '<img src="https://example.invalid/paste.png">');
+    data.setData('text/plain', 'Nur Text');
+    el.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+    );
   });
   await expect(editor).toContainText('Nur Text');
   await expect(editor.locator('img[src]')).toHaveCount(0);
   expect(await exported()).toContain('```');
-  await button(page,'MD bearbeiten').click();
+  await button(page, 'MD bearbeiten').click();
   await markdown.fill('# Altbestand\nText ohne Leerzeile');
-  await button(page,'Visuell').click();
+  await button(page, 'Visuell').click();
   await expect(editor).toBeFocused();
   await editor.getByText('Text ohne Leerzeile').click();
   await page.keyboard.press('ControlOrMeta+ArrowRight');
@@ -2093,9 +2412,13 @@ test('visual note edits text and nested tasks through the Markdown history',asyn
   await page.keyboard.type('Ein neuer Absatz');
   await page.keyboard.press('Enter');
   await page.keyboard.type('Noch einer');
-  await expect(editor.locator('p')).toHaveText(['Text ohne Leerzeile','Ein neuer Absatz','Noch einer']);
+  await expect(editor.locator('p')).toHaveText([
+    'Text ohne Leerzeile',
+    'Ein neuer Absatz',
+    'Noch einer',
+  ]);
   expect(await exported()).toContain('Ein neuer Absatz\n\nNoch einer');
-  for (const phrase of ['25.12.','gestern','Freitag']) {
+  for (const phrase of ['25.12.', 'gestern', 'Freitag']) {
     await editor.locator('p').last().click();
     await page.keyboard.press('ControlOrMeta+ArrowRight');
     await page.keyboard.press('Enter');
@@ -2105,287 +2428,325 @@ test('visual note edits text and nested tasks through the Markdown history',asyn
   expect(errors).toEqual([]);
 });
 
-test('visual diary tools reuse link, date, image and note workflows',async ({page})=>{
+test('visual diary tools reuse link, date, image and note workflows', async ({ page }) => {
   test.setTimeout(80000);
-  const errors:string[]=[];
-  const encrypted:Buffer[]=[];
-  page.on('pageerror',err=>errors.push(err.message));
-  page.on('console',m=>{ if (m.type()==='error') errors.push(m.text()); });
-  page.on('request',req=>{
-    if (new URL(req.url()).origin!=='http://127.0.0.1:18746') errors.push(req.url());
-    if (req.url().includes('/api/attachments/') && req.method()==='PUT') encrypted.push(req.postDataBuffer()!);
+  const errors: string[] = [];
+  const encrypted: Buffer[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
   });
-  const md=page.getByRole('textbox',{name:'Markdown',exact:true});
-  const visible=page.getByRole('region',{name:'Visueller Modus'});
-  const edit=async (text:string)=>{
-    await visible.getByRole('textbox',{name:'Visueller Text'}).getByText(text).first().click();
+  page.on('request', (req) => {
+    if (new URL(req.url()).origin !== 'http://127.0.0.1:18746') errors.push(req.url());
+    if (req.url().includes('/api/attachments/') && req.method() === 'PUT')
+      encrypted.push(req.postDataBuffer()!);
+  });
+  const md = page.getByRole('textbox', { name: 'Markdown', exact: true });
+  const visible = page.getByRole('region', { name: 'Visueller Modus' });
+  const edit = async (text: string) => {
+    await visible.getByRole('textbox', { name: 'Visueller Text' }).getByText(text).first().click();
   };
-  const exported=async()=>{
-    const wait=page.waitForEvent('download');
-    await button(page,'Markdown exportieren').click();
-    return readFile((await (await wait).path())!,'utf8');
+  const exported = async () => {
+    const wait = page.waitForEvent('download');
+    await button(page, 'Markdown exportieren').click();
+    return readFile((await (await wait).path())!, 'utf8');
   };
-  async function add(title:string,body:string) {
-    await button(page,'Neue Notiz').click();
-    await page.getByLabel('Titel',{exact:true}).fill(title);
-    await button(page,'Speichern').click();
-    await button(page,'MD bearbeiten').click();
+  async function add(title: string, body: string) {
+    await button(page, 'Neue Notiz').click();
+    await page.getByLabel('Titel', { exact: true }).fill(title);
+    await button(page, 'Speichern').click();
+    await button(page, 'MD bearbeiten').click();
     await md.fill(body);
   }
-  await create(page,'visualtools');
-  await button(page,'Notizen').click();
-  await add('Zielnotiz','Ziel');
-  await add('Werkzeuge','Link: hier\n\nDatum: hier\n\nZum Verschieben\n\n- Mo, 21.12.2026: Suppe\n- Mi, 23.12.2026: Tee');
-  await button(page,'Visuell').click();
+  await create(page, 'visualtools');
+  await button(page, 'Notizen').click();
+  await add('Zielnotiz', 'Ziel');
+  await add(
+    'Werkzeuge',
+    'Link: hier\n\nDatum: hier\n\nZum Verschieben\n\n- Mo, 21.12.2026: Suppe\n- Mi, 23.12.2026: Tee',
+  );
+  await button(page, 'Visuell').click();
   await edit('Link: hier');
-  const rich=page.getByRole('textbox',{name:'Visueller Text'});
+  const rich = page.getByRole('textbox', { name: 'Visueller Text' });
   await rich.press('ControlOrMeta+ArrowRight');
-  await button(page,'Link einfügen').click();
+  await button(page, 'Link einfügen').click();
   await page.getByLabel('Notiz oder Kalendertag').fill('Zielnotiz');
-  await visible.locator('.visual-links').getByRole('button',{name:'Zielnotiz',exact:true}).click();
-  const link=/\[\[([\da-f-]+)\]\]/.exec(await exported())?.[0];
+  await visible
+    .locator('.visual-links')
+    .getByRole('button', { name: 'Zielnotiz', exact: true })
+    .click();
+  const link = /\[\[([\da-f-]+)\]\]/.exec(await exported())?.[0];
   expect(link).toBeTruthy();
-  await visible.getByRole('button',{name:'Zielnotiz',exact:true}).click();
-  await page.getByRole('group',{name:'Linkaktionen'}).getByRole('button',{name:'Link öffnen'}).click();
-  await button(page,'Metadaten bearbeiten').click();
-  await page.getByLabel('Titel',{exact:true}).fill('Umbenannt');
-  await button(page,'Speichern').click();
-  await page.locator('.note-list').getByRole('button',{name:'Werkzeuge'}).click();
-  await button(page,'Visuell').click();
+  await visible.getByRole('button', { name: 'Zielnotiz', exact: true }).click();
+  await page
+    .getByRole('group', { name: 'Linkaktionen' })
+    .getByRole('button', { name: 'Link öffnen' })
+    .click();
+  await button(page, 'Metadaten bearbeiten').click();
+  await page.getByLabel('Titel', { exact: true }).fill('Umbenannt');
+  await button(page, 'Speichern').click();
+  await page.locator('.note-list').getByRole('button', { name: 'Werkzeuge' }).click();
+  await button(page, 'Visuell').click();
   expect(await exported()).toContain(link!);
   await edit('Datum: hier');
   await rich.press('ControlOrMeta+ArrowRight');
-  await button(page,'Datum einfügen').click();
+  await button(page, 'Datum einfügen').click();
   await page.getByLabel('Datum für die Notiz').fill('2026-12-24');
   await page.getByLabel('Mit Tagebuch verlinken').check();
-  await button(page,'Einfügen').click();
+  await button(page, 'Einfügen').click();
   expect(await exported()).toContain('(diary-day:2026-12-24)');
-  const dayLink=visible.locator('[data-day="2026-12-24"]');
+  const dayLink = visible.locator('[data-day="2026-12-24"]');
   await dayLink.scrollIntoViewIfNeeded();
-  const bounds=(await dayLink.boundingBox())!;
-  const y=bounds.y+bounds.height/2;
-  await page.mouse.move(bounds.x+2,y);
+  const bounds = (await dayLink.boundingBox())!;
+  const y = bounds.y + bounds.height / 2;
+  await page.mouse.move(bounds.x + 2, y);
   await page.mouse.down();
-  await page.mouse.move(bounds.x+bounds.width-2,y,{steps:8});
+  await page.mouse.move(bounds.x + bounds.width - 2, y, { steps: 8 });
   await page.mouse.up();
-  await expect.poll(()=>page.evaluate(()=>getSelection()?.toString())).toContain('24.12.');
-  await expect(page.getByRole('group',{name:'Linkaktionen'})).toBeHidden();
-  await dayLink.evaluate(element=>{
-    const range=document.createRange();
+  await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toContain('24.12.');
+  await expect(page.getByRole('group', { name: 'Linkaktionen' })).toBeHidden();
+  await dayLink.evaluate((element) => {
+    const range = document.createRange();
     range.selectNodeContents(element);
-    const selection=getSelection()!;
+    const selection = getSelection()!;
     selection.removeAllRanges();
     selection.addRange(range);
   });
-  await button(page,'Link einfügen').click();
-  const linkDialog=page.getByRole('dialog',{name:'Link bearbeiten'});
+  await button(page, 'Link einfügen').click();
+  const linkDialog = page.getByRole('dialog', { name: 'Link bearbeiten' });
   await expect(linkDialog).toBeVisible();
-  await linkDialog.getByLabel('Kalendertag',{exact:true}).fill('2026-12-25');
-  await linkDialog.getByRole('button',{name:'Link speichern'}).click();
+  await linkDialog.getByLabel('Kalendertag', { exact: true }).fill('2026-12-25');
+  await linkDialog.getByRole('button', { name: 'Link speichern' }).click();
   expect(await exported()).toContain('(diary-day:2026-12-25)');
   await edit('Suppe');
-  await button(page,'Zeitraum kopieren').click();
-  await button(page,'Kopie einfügen').click();
+  await button(page, 'Zeitraum kopieren').click();
+  await button(page, 'Kopie einfügen').click();
   expect(await exported()).toContain('28.12.2026');
   await expect(rich.getByText('Mo, 28.12.2026: Suppe')).toBeVisible();
-  await rich.getByText('Zum Verschieben',{exact:true}).evaluate(paragraph=>{
-    const range=document.createRange();
+  await rich.getByText('Zum Verschieben', { exact: true }).evaluate((paragraph) => {
+    const range = document.createRange();
     range.selectNodeContents(paragraph);
-    const selection=getSelection()!;
+    const selection = getSelection()!;
     selection.removeAllRanges();
     selection.addRange(range);
   });
-  await expect.poll(()=>page.evaluate(()=>getSelection()?.toString())).toBe('Zum Verschieben');
-  const move=button(page,'In neue Notiz verschieben');
+  await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe('Zum Verschieben');
+  const move = button(page, 'In neue Notiz verschieben');
   await expect(move).toBeVisible();
   await move.click();
   await expect(page.getByText('Inhalt zu Beginn: Zum Verschieben')).toBeVisible();
-  await page.getByLabel('Titel',{exact:true}).fill('Auszug');
+  await page.getByLabel('Titel', { exact: true }).fill('Auszug');
   await page.getByLabel('Link zur neuen Notiz hinterlassen').check();
-  await button(page,'Speichern').click();
+  await button(page, 'Speichern').click();
   expect(await exported()).toBe('Zum Verschieben');
-  await page.locator('.note-list').getByRole('button',{name:'Werkzeuge'}).click();
-  await button(page,'Visuell').click();
+  await page.locator('.note-list').getByRole('button', { name: 'Werkzeuge' }).click();
+  await button(page, 'Visuell').click();
   expect(await exported()).toMatch(/\[\[[\da-f-]{36}\]\]/);
 
-  const png=await page.evaluate(()=>{
-    const canvas=document.createElement('canvas');
-    canvas.width=800; canvas.height=400;
-    const context=canvas.getContext('2d')!;
-    context.fillStyle='#653aab'; context.fillRect(0,0,800,400);
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 800;
+    canvas.height = 400;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = '#653aab';
+    context.fillRect(0, 0, 800, 400);
     return canvas.toDataURL().split(',')[1];
   });
-  const bytes=Buffer.from(png,'base64');
-  const picker=page.waitForEvent('filechooser');
-  await button(page,'Bild einfügen').click();
-  await (await picker).setFiles({name:'probe.png',mimeType:'image/png',buffer:bytes});
+  const bytes = Buffer.from(png, 'base64');
+  const picker = page.waitForEvent('filechooser');
+  await button(page, 'Bild einfügen').click();
+  await (await picker).setFiles({ name: 'probe.png', mimeType: 'image/png', buffer: bytes });
   await expect(visible.locator('img[src]')).toHaveCount(1);
   await visible.locator('img[src]').scrollIntoViewIfNeeded();
-  await expect(visible.locator('img[src]')).toHaveJSProperty('naturalWidth',800);
-  await visible.evaluate((host,bytes)=>{
-    const data=new DataTransfer();
-    data.items.add(new File([new Uint8Array(bytes)],'drop.png',{type:'image/png'}));
-    host.dispatchEvent(new DragEvent('drop',{dataTransfer:data,bubbles:true,cancelable:true}));
-  },Array.from(bytes));
+  await expect(visible.locator('img[src]')).toHaveJSProperty('naturalWidth', 800);
+  await visible.evaluate((host, bytes) => {
+    const data = new DataTransfer();
+    data.items.add(new File([new Uint8Array(bytes)], 'drop.png', { type: 'image/png' }));
+    host.dispatchEvent(
+      new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }),
+    );
+  }, Array.from(bytes));
   await expect(visible.locator('img[src]')).toHaveCount(2);
-  await visible.getByRole('button',{name:'Anzeigegröße ändern',exact:true}).first().click();
+  await visible.getByRole('button', { name: 'Anzeigegröße ändern', exact: true }).first().click();
   await page.getByLabel('Alternativtext').fill('Fluss');
   await page.getByLabel('Breite (px)').fill('320');
   await page.getByLabel('Höhe (px)').fill('160');
-  await button(page,'Anzeigegröße speichern').click();
+  await button(page, 'Anzeigegröße speichern').click();
   await page.getByAltText('Fluss').scrollIntoViewIfNeeded();
-  await expect(page.getByAltText('Fluss')).toHaveJSProperty('width',320);
-  const withImages=await exported();
+  await expect(page.getByAltText('Fluss')).toHaveJSProperty('width', 320);
+  const withImages = await exported();
   expect(withImages).toMatch(/!\[Fluss\]\(diary-image:[\da-f-]+\)\{width=320 height=160\}/);
-  await visible.getByRole('button',{name:'Rückgängig',exact:true}).click();
+  await visible.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(page.getByAltText('Fluss')).toHaveCount(0);
-  await visible.getByRole('button',{name:'Rückgängig',exact:true}).click();
+  await visible.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(visible.locator('img[src]')).toHaveCount(1);
-  await visible.getByRole('button',{name:'Wiederholen',exact:true}).click();
-  await visible.getByRole('button',{name:'Wiederholen',exact:true}).click();
+  await visible.getByRole('button', { name: 'Wiederholen', exact: true }).click();
+  await visible.getByRole('button', { name: 'Wiederholen', exact: true }).click();
   expect(await exported()).toBe(withImages);
   // Reuse a picture through the clipboard, then cut only the selected reference.
-  const bodyBeforeClipboard=await exported();
-  const firstImage=visible.locator('img[src]').first();
+  const bodyBeforeClipboard = await exported();
+  const firstImage = visible.locator('img[src]').first();
   await firstImage.click();
-  const copied=await firstImage.evaluate(img=>{
-    const data=new DataTransfer();
-    img.closest('[contenteditable="true"]')!.dispatchEvent(new ClipboardEvent('copy',{clipboardData:data,bubbles:true,cancelable:true}));
+  const copied = await firstImage.evaluate((img) => {
+    const data = new DataTransfer();
+    img
+      .closest('[contenteditable="true"]')!
+      .dispatchEvent(
+        new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true }),
+      );
     return data.getData('text/plain');
   });
   expect(copied).toMatch(/^!\[Fluss\]\(diary-image:[\da-f-]+\)\{width=320 height=160\}$/);
-  await button(page,'MD bearbeiten').click();
-  await md.fill(copied+' danach.\n\n'+bodyBeforeClipboard.trimStart());
-  await button(page,'Visuell').click();
+  await button(page, 'MD bearbeiten').click();
+  await md.fill(copied + ' danach.\n\n' + bodyBeforeClipboard.trimStart());
+  await button(page, 'Visuell').click();
   await expect(rich).toBeFocused();
   await expect(rich.locator('p').first().getByAltText('Fluss')).toBeVisible();
   await page.keyboard.insertText('Vor dem Bild ');
-  expect(await exported()).toBe('Vor dem Bild '+copied+' danach.\n\n'+bodyBeforeClipboard.trimStart());
-  const cutImage=visible.locator('img[src]').first();
+  expect(await exported()).toBe(
+    'Vor dem Bild ' + copied + ' danach.\n\n' + bodyBeforeClipboard.trimStart(),
+  );
+  const cutImage = visible.locator('img[src]').first();
   await cutImage.click();
-  await cutImage.evaluate(img=>{
-    const data=new DataTransfer();
-    img.closest('[contenteditable="true"]')!.dispatchEvent(new ClipboardEvent('cut',{clipboardData:data,bubbles:true,cancelable:true}));
+  await cutImage.evaluate((img) => {
+    const data = new DataTransfer();
+    img
+      .closest('[contenteditable="true"]')!
+      .dispatchEvent(
+        new ClipboardEvent('cut', { clipboardData: data, bubbles: true, cancelable: true }),
+      );
   });
   await expect(visible.locator('img[src]')).toHaveCount(2);
-  await rich.evaluate((host,ref)=>{
-    const data=new DataTransfer();
-    data.setData('text/plain',ref);
-    host.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
-  },copied);
+  await rich.evaluate((host, ref) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', ref);
+    host.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+    );
+  }, copied);
   await expect(visible.locator('img[src]')).toHaveCount(3);
-  await button(page,'MD bearbeiten').click();
+  await button(page, 'MD bearbeiten').click();
   await md.fill(withImages);
-  await button(page,'Visuell').click();
-  await page.setViewportSize({width:390,height:844});
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await button(page, 'Visuell').click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await synced(page);
-  await button(page,'Sicherung').click();
-  const download=page.waitForEvent('download');
-  await button(page,'Backup herunterladen').click();
-  const file=await readFile((await (await download).path())!);
+  await button(page, 'Sicherung').click();
+  const download = page.waitForEvent('download');
+  await button(page, 'Backup herunterladen').click();
+  const file = await readFile((await (await download).path())!);
   expect(encrypted).toHaveLength(2);
-  expect(encrypted.every(data=>file.includes(data))).toBe(true);
-  await button(page,'Abmelden').click();
-  await login(page,'visualrestore');
-  await button(page,'Backup importieren').click();
-  await page.getByLabel('Backup-Datei').setInputFiles({name:'visual.diary',mimeType:'application/octet-stream',buffer:file});
+  expect(encrypted.every((data) => file.includes(data))).toBe(true);
+  await button(page, 'Abmelden').click();
+  await login(page, 'visualrestore');
+  await button(page, 'Backup importieren').click();
+  await page
+    .getByLabel('Backup-Datei')
+    .setInputFiles({ name: 'visual.diary', mimeType: 'application/octet-stream', buffer: file });
   await page.locator('#password').fill(pass);
-  page.once('dialog',d=>d.accept());
-  await button(page,'Backup prüfen').click();
+  page.once('dialog', (d) => d.accept());
+  await button(page, 'Backup prüfen').click();
   await synced(page);
-  await button(page,'Zu den Notizen').click();
-  await page.locator('.note-list').getByRole('button',{name:'Werkzeuge'}).click();
-  await button(page,'Visuell').click();
+  await button(page, 'Zu den Notizen').click();
+  await page.locator('.note-list').getByRole('button', { name: 'Werkzeuge' }).click();
+  await button(page, 'Visuell').click();
   expect(await exported()).toBe(withImages);
   await page.getByAltText('Fluss').scrollIntoViewIfNeeded();
-  await expect(page.getByAltText('Fluss')).toHaveJSProperty('naturalWidth',800);
+  await expect(page.getByAltText('Fluss')).toHaveJSProperty('naturalWidth', 800);
   // Pause the raster conversion until the original editor has been destroyed.
-  await page.evaluate(()=>{
-    const convert=window.createImageBitmap.bind(window);
-    window.createImageBitmap=async (file:ImageBitmapSource)=>{
-      await new Promise<void>(resolve=>{
-        window.addEventListener('resume-image',()=>resolve(),{once:true});
-        document.body.dataset.converting='yes';
+  await page.evaluate(() => {
+    const convert = window.createImageBitmap.bind(window);
+    window.createImageBitmap = async (file: ImageBitmapSource) => {
+      await new Promise<void>((resolve) => {
+        window.addEventListener('resume-image', () => resolve(), { once: true });
+        document.body.dataset.converting = 'yes';
       });
       return convert(file);
     };
   });
-  await rich.evaluate((host,bytes)=>{
-    const data=new DataTransfer();
-    data.items.add(new File([new Uint8Array(bytes)],'late.png',{type:'image/png'}));
-    host.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
-  },Array.from(bytes));
-  await expect(page.locator('body')).toHaveAttribute('data-converting','yes');
-  await button(page,'Sperren').click();
-  await expect(button(page,'Entsperren')).toBeVisible();
-  await page.evaluate(()=>window.dispatchEvent(new Event('resume-image')));
+  await rich.evaluate((host, bytes) => {
+    const data = new DataTransfer();
+    data.items.add(new File([new Uint8Array(bytes)], 'late.png', { type: 'image/png' }));
+    host.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+    );
+  }, Array.from(bytes));
+  await expect(page.locator('body')).toHaveAttribute('data-converting', 'yes');
+  await button(page, 'Sperren').click();
+  await expect(button(page, 'Entsperren')).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('resume-image')));
   await unlock(page);
-  await button(page,'Zu den Notizen').click();
-  await page.locator('.note-list').getByRole('button',{name:'Werkzeuge'}).click();
+  await button(page, 'Zu den Notizen').click();
+  await page.locator('.note-list').getByRole('button', { name: 'Werkzeuge' }).click();
   expect(await exported()).toBe(withImages);
   expect(errors).toEqual([]);
 });
 
-test('calendar Markdown modes save the same daily entry',async ({page})=>{
-  await create(page,'visualjournal');
-  const body='# Rückblick\n\nHeute war **gut**.\n\n| Zeit | Plan |\n| --- | --- |\n| 9 Uhr | Lesen |\n\nBis morgen';
-  await button(page,'MD bearbeiten').click();
-  const review=page.getByLabel('Tagesrückblick',{exact:true});
+test('calendar Markdown modes save the same daily entry', async ({ page }) => {
+  await create(page, 'visualjournal');
+  const body =
+    '# Rückblick\n\nHeute war **gut**.\n\n| Zeit | Plan |\n| --- | --- |\n| 9 Uhr | Lesen |\n\nBis morgen';
+  await button(page, 'MD bearbeiten').click();
+  const review = page.getByLabel('Tagesrückblick', { exact: true });
   await review.fill(body);
-  await button(page,'Lesen').click();
-  await expect(page.getByRole('heading',{name:'Rückblick'})).toBeVisible();
+  await button(page, 'Lesen').click();
+  await expect(page.getByRole('heading', { name: 'Rückblick' })).toBeVisible();
   await expect(page.getByRole('table')).toContainText('9 Uhr');
-  await button(page,'Visuell').click();
-  const visual=page.getByRole('textbox',{name:'Visueller Text'});
+  await button(page, 'Visuell').click();
+  const visual = page.getByRole('textbox', { name: 'Visueller Text' });
   await expect(visual.getByRole('table')).toContainText('9 Uhr');
-  await expect(visual.getByText('gut',{exact:true})).toBeVisible();
-  await visual.getByText('Bis morgen',{exact:true}).click();
+  await expect(visual.getByText('gut', { exact: true })).toBeVisible();
+  await visual.getByText('Bis morgen', { exact: true }).click();
   await page.keyboard.press('ControlOrMeta+ArrowRight');
   await page.keyboard.type(' und gute Nacht.');
-  await button(page,'MD bearbeiten').click();
-  await expect(review).toHaveValue(body+' und gute Nacht.');
+  await button(page, 'MD bearbeiten').click();
+  await expect(review).toHaveValue(body + ' und gute Nacht.');
   await synced(page);
   await page.reload();
   await unlock(page);
-  await button(page,'MD bearbeiten').click();
-  await expect(review).toHaveValue(body+' und gute Nacht.');
-  await button(page,'Visuell').click();
-  await button(page,'Tabelle bearbeiten').click();
-  const tableEditor=page.locator('.visual-table');
-  const cell=tableEditor.getByRole('cell',{name:'Lesen'});
+  await button(page, 'MD bearbeiten').click();
+  await expect(review).toHaveValue(body + ' und gute Nacht.');
+  await button(page, 'Visuell').click();
+  await button(page, 'Tabelle bearbeiten').click();
+  const tableEditor = page.locator('.visual-table');
+  const cell = tableEditor.getByRole('cell', { name: 'Lesen' });
   await cell.dblclick();
   await page.keyboard.insertText('Schreiben');
-  await expect(tableEditor.getByRole('cell',{name:'Schreiben'})).toBeVisible();
-  await tableEditor.getByRole('button',{name:'+ Zeile',exact:true}).click();
+  await expect(tableEditor.getByRole('cell', { name: 'Schreiben' })).toBeVisible();
+  await tableEditor.getByRole('button', { name: '+ Zeile', exact: true }).click();
   await expect(tableEditor.getByRole('row')).toHaveCount(3);
-  await tableEditor.getByRole('button',{name:'Rückgängig',exact:true}).click();
+  await tableEditor.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(tableEditor.getByRole('row')).toHaveCount(2);
-  await button(page,'Fertig').click();
+  await button(page, 'Fertig').click();
   await expect(tableEditor).toHaveCount(0);
   await expect(visual.getByRole('table')).toContainText('Schreiben');
-  const end=visual.getByText('Bis morgen und gute Nacht.',{exact:true});
+  const end = visual.getByText('Bis morgen und gute Nacht.', { exact: true });
   await end.click();
-  await button(page,'Tabelle einfügen').click();
+  await button(page, 'Tabelle einfügen').click();
   await expect(tableEditor).toBeVisible();
-  await tableEditor.getByRole('button',{name:'+ Spalte',exact:true}).click();
+  await tableEditor.getByRole('button', { name: '+ Spalte', exact: true }).click();
   await expect(tableEditor.getByRole('columnheader')).toHaveCount(3);
-  await button(page,'Fertig').click();
+  await button(page, 'Fertig').click();
   await expect(visual.getByRole('table')).toHaveCount(2);
-  await page.getByRole('group',{name:'Formatierung'}).getByRole('button',{name:'Rückgängig',exact:true}).click();
-  await page.getByRole('group',{name:'Formatierung'}).getByRole('button',{name:'Rückgängig',exact:true}).click();
+  await page
+    .getByRole('group', { name: 'Formatierung' })
+    .getByRole('button', { name: 'Rückgängig', exact: true })
+    .click();
+  await page
+    .getByRole('group', { name: 'Formatierung' })
+    .getByRole('button', { name: 'Rückgängig', exact: true })
+    .click();
   await expect(visual.getByRole('table')).toHaveCount(1);
-  await button(page,'MD bearbeiten').click();
-  await expect(review).toHaveValue(body.replace('Lesen','Schreiben')+' und gute Nacht.');
-
+  await button(page, 'MD bearbeiten').click();
+  await expect(review).toHaveValue(body.replace('Lesen', 'Schreiben') + ' und gute Nacht.');
 });
 
-test('date suggestions in both journal modes, preserving literal shortcuts',async({page})=>{
-  await create(page,'journalhints');
-  await button(page,'MD bearbeiten').click();
-  const raw=page.getByLabel('Tagesrückblick',{exact:true});
-  await button(page,'Visuell').click();
-  const visual=page.getByRole('textbox',{name:'Visueller Text'});
+test('date suggestions in both journal modes, preserving literal shortcuts', async ({ page }) => {
+  await create(page, 'journalhints');
+  await button(page, 'MD bearbeiten').click();
+  const raw = page.getByLabel('Tagesrückblick', { exact: true });
+  await button(page, 'Visuell').click();
+  const visual = page.getByRole('textbox', { name: 'Visueller Text' });
   await visual.click();
   await page.keyboard.type('@+7');
   await expect(visual).toHaveText('@+7');
@@ -2393,14 +2754,14 @@ test('date suggestions in both journal modes, preserving literal shortcuts',asyn
   await expect(page.locator('.visual-block-editor [role=alert]')).toHaveCount(0);
   await page.keyboard.press('Enter');
   await expect(page.locator('.visual-block-editor [role=alert]')).toHaveCount(0);
-  await button(page,'MD bearbeiten').click();
+  await button(page, 'MD bearbeiten').click();
   await expect(raw).toHaveValue('@+7');
-  const hint=page.locator('.date-hint').first();
-  for(const mode of ['MD bearbeiten','Visuell']){
-    await button(page,mode).click();
-    const editor=mode==='Visuell'?visual:raw;
+  const hint = page.locator('.date-hint').first();
+  for (const mode of ['MD bearbeiten', 'Visuell']) {
+    await button(page, mode).click();
+    const editor = mode === 'Visuell' ? visual : raw;
     await editor.click();
-    for(const word of ['gestern','12.12.','heute','Dienstag']){
+    for (const word of ['gestern', '12.12.', 'heute', 'Dienstag']) {
       await editor.press('ControlOrMeta+a');
       await page.keyboard.type(word);
       await expect(hint).toBeVisible();
@@ -2409,84 +2770,86 @@ test('date suggestions in both journal modes, preserving literal shortcuts',asyn
     }
     await editor.press('ControlOrMeta+a');
     await page.keyboard.type('heute');
-    const date=await hint.innerText();
+    const date = await hint.innerText();
     await editor.press('Tab');
-    await button(page,'MD bearbeiten').click();
-    const [,d,m,y]=date.match(/(\d+)\.(\d+)\.(\d{4})/)!;
-    await expect(raw).toHaveValue('['+date+'](diary-day:'+y+'-'+m+'-'+d+')');
+    await button(page, 'MD bearbeiten').click();
+    const [, d, m, y] = date.match(/(\d+)\.(\d+)\.(\d{4})/)!;
+    await expect(raw).toHaveValue('[' + date + '](diary-day:' + y + '-' + m + '-' + d + ')');
     await raw.fill('');
   }
   await raw.fill('Am  war ich im Zoo.\n\nDanach.');
-  await button(page,'Visuell').click();
-  const sentence=visual.locator('p').first();
+  await button(page, 'Visuell').click();
+  const sentence = visual.locator('p').first();
   await sentence.click();
-  await sentence.evaluate(p=>getSelection()!.collapse(p.firstChild,3));
+  await sentence.evaluate((p) => getSelection()!.collapse(p.firstChild, 3));
   await page.keyboard.type('Freitag');
-  const dates=page.locator('.date-hint');
+  const dates = page.locator('.date-hint');
   await expect(dates).toHaveCount(2);
   await visual.press('Escape');
   await expect(dates).toHaveCount(0);
   await visual.press('ArrowDown');
   await expect(dates).toHaveCount(2);
   await visual.press('ArrowDown');
-  const upcoming=await dates.nth(1).textContent();
-  await expect(dates.nth(1)).toHaveAttribute('aria-current','true');
+  const upcoming = await dates.nth(1).textContent();
+  await expect(dates.nth(1)).toHaveAttribute('aria-current', 'true');
   await visual.press('Tab');
-  await expect(sentence).toHaveText('Am '+upcoming+' war ich im Zoo.');
+  await expect(sentence).toHaveText('Am ' + upcoming + ' war ich im Zoo.');
   await page.keyboard.type(' wirklich');
-  await expect(sentence).toHaveText('Am '+upcoming+' wirklich war ich im Zoo.');
+  await expect(sentence).toHaveText('Am ' + upcoming + ' wirklich war ich im Zoo.');
   await expect(sentence.locator('[data-day]')).toHaveText(upcoming!);
-  await button(page,'MD bearbeiten').click();
-  await button(page,'Visuell').click();
+  await button(page, 'MD bearbeiten').click();
+  await button(page, 'Visuell').click();
   await sentence.click();
-  await sentence.evaluate(p=>getSelection()!.collapse(p,p.childNodes.length));
+  await sentence.evaluate((p) => getSelection()!.collapse(p, p.childNodes.length));
   await visual.press('Enter');
   await expect(visual.locator('p')).toHaveCount(3);
   await visual.press('Backspace');
   await expect(visual.locator('p')).toHaveCount(2);
   await expect(visual).toBeFocused();
-  await button(page,'MD bearbeiten').click();
+  await button(page, 'MD bearbeiten').click();
   await raw.fill('29.02.2024');
   await raw.selectText();
-  await button(page,'Link einfügen').click();
+  await button(page, 'Link einfügen').click();
   await expect(page.getByLabel('Datum für die Notiz')).toHaveValue('2024-02-29');
-  await button(page,'Abbrechen').click();
-  await button(page,'Visuell').click();
+  await button(page, 'Abbrechen').click();
+  await button(page, 'Visuell').click();
   await visual.press('ControlOrMeta+a');
-  await button(page,'Link einfügen').click();
-  await expect(page.getByLabel('Kalendertag',{exact:true})).toHaveValue('2024-02-29');
-  await button(page,'Link speichern').click();
+  await button(page, 'Link einfügen').click();
+  await expect(page.getByLabel('Kalendertag', { exact: true })).toHaveValue('2024-02-29');
+  await button(page, 'Link speichern').click();
   await expect(visual.locator('[data-day]')).toHaveText('29.02.2024');
 });
 
-test('visual note links keep surrounding text editable and selected dates offer a link',async({page})=>{
-  await create(page,'visualselection');
-  const raw=page.getByLabel('Tagesrückblick',{exact:true});
-  await button(page,'MD bearbeiten').click();
+test('visual note links keep surrounding text editable and selected dates offer a link', async ({
+  page,
+}) => {
+  await create(page, 'visualselection');
+  const raw = page.getByLabel('Tagesrückblick', { exact: true });
+  await button(page, 'MD bearbeiten').click();
   await raw.fill('- Di, 22.12.2026 und Mi, 23.12.2026\n\nWie in [[Salatrezept]].');
-  await button(page,'Visuell').click();
-  const visual=page.getByRole('textbox',{name:'Visueller Text'});
-  const paragraph=visual.locator('p').filter({hasText:'Wie i'});
+  await button(page, 'Visuell').click();
+  const visual = page.getByRole('textbox', { name: 'Visueller Text' });
+  const paragraph = visual.locator('p').filter({ hasText: 'Wie i' });
   await paragraph.click();
-  await paragraph.evaluate(p=>getSelection()!.collapse(p.firstChild,6));
+  await paragraph.evaluate((p) => getSelection()!.collapse(p.firstChild, 6));
   await page.keyboard.press('Backspace');
   await page.keyboard.type('m');
   await expect(paragraph).toHaveText('Wie im Salatrezept.');
-  await expect(paragraph.getByRole('button',{name:'Salatrezept'})).toBeVisible();
+  await expect(paragraph.getByRole('button', { name: 'Salatrezept' })).toBeVisible();
 
-  await paragraph.evaluate(p=>getSelection()!.collapse(p,p.childNodes.length));
+  await paragraph.evaluate((p) => getSelection()!.collapse(p, p.childNodes.length));
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.type(' nachlesen');
   await expect(paragraph).toHaveText('Wie im Salatrezept nachlesen.');
 
-  const row=visual.locator('li p');
+  const row = visual.locator('li p');
   await row.click();
-  await row.evaluate(p=>{
-    const text=p.firstChild!;
-    const start=text.textContent!.indexOf('Mi,');
-    getSelection()!.setBaseAndExtent(text,start,text,text.textContent!.length);
+  await row.evaluate((p) => {
+    const text = p.firstChild!;
+    const start = text.textContent!.indexOf('Mi,');
+    getSelection()!.setBaseAndExtent(text, start, text, text.textContent!.length);
   });
-  const suggestion=page.getByRole('button',{name:/^Mit Tagebuch verlinken/});
+  const suggestion = page.getByRole('button', { name: /^Mit Tagebuch verlinken/ });
   await expect(suggestion).toBeVisible();
   await visual.press('Escape');
   await expect(suggestion).toBeHidden();
@@ -2494,268 +2857,319 @@ test('visual note links keep surrounding text editable and selected dates offer 
   await expect(suggestion).toBeVisible();
   await visual.press('Tab');
   await expect(row.locator('[data-day="2026-12-23"]')).toHaveText('Mi, 23.12.2026');
-  await button(page,'MD bearbeiten').click();
-  await expect(raw).toHaveValue('- Di, 22.12.2026 und [Mi, 23.12.2026](diary-day:2026-12-23)\n\nWie im [[Salatrezept]] nachlesen.');
+  await button(page, 'MD bearbeiten').click();
+  await expect(raw).toHaveValue(
+    '- Di, 22.12.2026 und [Mi, 23.12.2026](diary-day:2026-12-23)\n\nWie im [[Salatrezept]] nachlesen.',
+  );
 });
 
-test('empty visual editor accepts clicks below the first line',async({page})=>{
-  await create(page,'emptyvisual');
-  const visual=page.getByRole('textbox',{name:'Visueller Text'});
-  const area=page.locator('article.visual-document');
+test('empty visual editor accepts clicks below the first line', async ({ page }) => {
+  await create(page, 'emptyvisual');
+  const visual = page.getByRole('textbox', { name: 'Visueller Text' });
+  const area = page.locator('article.visual-document');
   async function clickBlankSpace() {
     await expect(visual).toBeVisible();
     await visual.blur();
     await expect(visual).not.toBeFocused();
-    const box=(await area.boundingBox())!;
-    await area.click({position:{x:Math.floor(box.width/2),y:Math.floor(box.height*0.8)}});
+    const box = (await area.boundingBox())!;
+    await area.click({
+      position: { x: Math.floor(box.width / 2), y: Math.floor(box.height * 0.8) },
+    });
     await expect(visual).toBeFocused();
   }
   await clickBlankSpace();
-  await button(page,'Notizen').click();
-  await button(page,'Neue Notiz').click();
-  await page.getByLabel('Titel',{exact:true}).fill('Leere Notiz');
-  await button(page,'Speichern').click();
-  await button(page,'Visuell').click();
+  await button(page, 'Notizen').click();
+  await button(page, 'Neue Notiz').click();
+  await page.getByLabel('Titel', { exact: true }).fill('Leere Notiz');
+  await button(page, 'Speichern').click();
+  await button(page, 'Visuell').click();
   await clickBlankSpace();
-  await page.setViewportSize({width:390,height:844});
+  await page.setViewportSize({ width: 390, height: 844 });
   await clickBlankSpace();
   await page.keyboard.type('Hallo');
   await expect(visual).toHaveText('Hallo');
 });
 
-test('workspace history returns from a linked day to the same note',async({page})=>{
-  await create(page,'workspacehistory');
-  const url=page.url();
-  await button(page,'Notizen').click();
-  await button(page,'Neue Notiz').click();
-  await page.getByLabel('Titel',{exact:true}).fill('Ausgangsnotiz');
-  await button(page,'Speichern').click();
-  await button(page,'MD bearbeiten').click();
-  await page.getByRole('textbox',{name:'Markdown',exact:true}).fill('[Kalendertag](diary-day:2026-12-28)');
-  await button(page,'Visuell').click();
-  const link=page.getByRole('textbox',{name:'Visueller Text'}).getByText('Kalendertag',{exact:true});
+test('workspace history returns from a linked day to the same note', async ({ page }) => {
+  await create(page, 'workspacehistory');
+  const url = page.url();
+  await button(page, 'Notizen').click();
+  await button(page, 'Neue Notiz').click();
+  await page.getByLabel('Titel', { exact: true }).fill('Ausgangsnotiz');
+  await button(page, 'Speichern').click();
+  await button(page, 'MD bearbeiten').click();
+  await page
+    .getByRole('textbox', { name: 'Markdown', exact: true })
+    .fill('[Kalendertag](diary-day:2026-12-28)');
+  await button(page, 'Visuell').click();
+  const link = page
+    .getByRole('textbox', { name: 'Visueller Text' })
+    .getByText('Kalendertag', { exact: true });
   await link.click();
-  await button(page,'Link öffnen').click();
-  const day=page.getByRole('heading',{name:/28\. Dezember 2026/});
+  await button(page, 'Link öffnen').click();
+  const day = page.getByRole('heading', { name: /28\. Dezember 2026/ });
   await expect(day).toBeVisible();
   await expect(page).toHaveURL(url);
-  expect(Object.keys(await page.evaluate(()=>history.state)).sort()).toEqual(['diaryHistory','entry']);
+  expect(Object.keys(await page.evaluate(() => history.state)).sort()).toEqual([
+    'diaryHistory',
+    'entry',
+  ]);
 
-  await button(page,'Zurück').click();
-  await expect(page.getByRole('heading',{name:'Ausgangsnotiz'})).toBeVisible();
+  await button(page, 'Zurück').click();
+  await expect(page.getByRole('heading', { name: 'Ausgangsnotiz' })).toBeVisible();
   await expect(link).toBeVisible();
   await page.goForward();
   await expect(day).toBeVisible();
   await page.goBack();
   await expect(link).toBeVisible();
-  await button(page,'Sperren').click();
+  await button(page, 'Sperren').click();
   await unlock(page);
-  await expect(button(page,'Tagebuch')).toHaveAttribute('aria-current','page');
+  await expect(button(page, 'Tagebuch')).toHaveAttribute('aria-current', 'page');
   await page.goBack();
-  await expect(button(page,'Tagebuch')).toHaveAttribute('aria-current','page');
-  await expect(page.getByRole('heading',{name:'Ausgangsnotiz'})).toBeHidden();
+  await expect(button(page, 'Tagebuch')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('heading', { name: 'Ausgangsnotiz' })).toBeHidden();
 });
 
-test('editor preferences persist and old journal days are read-only by default',async({page})=>{
-  await page.clock.setFixedTime(new Date(2026,11,28,12));
-  await create(page,'editorpreferences');
-  const tabs=page.getByRole('group',{name:'Markdown-Ansicht'});
-  const modes=tabs.getByRole('button');
-  await expect(modes).toHaveText(['Visuell','MD bearbeiten','Lesen']);
-  await expect(button(page,'Visuell')).toHaveAttribute('aria-pressed','true');
-  const date=page.getByLabel('Datum auswählen');
+test('editor preferences persist and old journal days are read-only by default', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 28, 12));
+  await create(page, 'editorpreferences');
+  const tabs = page.getByRole('group', { name: 'Markdown-Ansicht' });
+  const modes = tabs.getByRole('button');
+  await expect(modes).toHaveText(['Visuell', 'MD bearbeiten', 'Lesen']);
+  await expect(button(page, 'Visuell')).toHaveAttribute('aria-pressed', 'true');
+  const date = page.getByLabel('Datum auswählen');
   await date.fill('2026-12-26');
-  await expect(button(page,'Visuell')).toBeEnabled();
+  await expect(button(page, 'Visuell')).toBeEnabled();
   await date.fill('2026-12-25');
-  await expect(button(page,'Lesen')).toHaveAttribute('aria-pressed','true');
-  await expect(button(page,'Visuell')).toBeDisabled();
-  await expect(button(page,'MD bearbeiten')).toBeDisabled();
-  await expect(page.getByRole('group',{name:'Gelesen?'}).getByRole('button',{name:'Ja'})).toBeDisabled();
+  await expect(button(page, 'Lesen')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(page, 'Visuell')).toBeDisabled();
+  await expect(button(page, 'MD bearbeiten')).toBeDisabled();
+  await expect(
+    page.getByRole('group', { name: 'Gelesen?' }).getByRole('button', { name: 'Ja' }),
+  ).toBeDisabled();
 
-  await button(page,'Profil und Farben').click();
-  await page.getByLabel('Standardeditor').selectOption({label:'Markdown'});
+  await button(page, 'Profil und Farben').click();
+  await page.getByLabel('Standardeditor').selectOption({ label: 'Markdown' });
   await page.getByLabel('Tagebucheinträge, die älter als zwei Tage sind, nur lesen').uncheck();
-  await button(page,'Speichern').click();
-  await expect(modes).toHaveText(['MD bearbeiten','Visuell','Lesen']);
-  await expect(button(page,'MD bearbeiten')).toHaveAttribute('aria-pressed','true');
-  await expect(page.getByLabel('Tagesrückblick',{exact:true})).toBeEditable();
-  await button(page,'Notizen').click();
-  await button(page,'Neue Notiz').click();
-  await page.getByLabel('Titel',{exact:true}).fill('Editorwahl');
-  await button(page,'Speichern').click();
-  await expect(page.getByRole('textbox',{name:'Markdown',exact:true})).toBeEditable();
-  await button(page,'Visuell').click();
-  await button(page,'Tagebuch').click();
-  await button(page,'Notizen').click();
-  await expect(button(page,'MD bearbeiten')).toHaveAttribute('aria-pressed','true');
+  await button(page, 'Speichern').click();
+  await expect(modes).toHaveText(['MD bearbeiten', 'Visuell', 'Lesen']);
+  await expect(button(page, 'MD bearbeiten')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('Tagesrückblick', { exact: true })).toBeEditable();
+  await button(page, 'Notizen').click();
+  await button(page, 'Neue Notiz').click();
+  await page.getByLabel('Titel', { exact: true }).fill('Editorwahl');
+  await button(page, 'Speichern').click();
+  await expect(page.getByRole('textbox', { name: 'Markdown', exact: true })).toBeEditable();
+  await button(page, 'Visuell').click();
+  await button(page, 'Tagebuch').click();
+  await button(page, 'Notizen').click();
+  await expect(button(page, 'MD bearbeiten')).toHaveAttribute('aria-pressed', 'true');
   await synced(page);
   await page.reload();
   await unlock(page);
   await date.fill('2026-12-25');
-  await expect(button(page,'MD bearbeiten')).toHaveAttribute('aria-pressed','true');
+  await expect(button(page, 'MD bearbeiten')).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('external links omit the referrer and remote resources stay blocked',async({page,context})=>{
-  const origin='http://127.0.0.1:18747';
-  const requests:{url:string;headers:Record<string,string>}[]=[];
-  await context.route(origin+'/**',async route=>{
-    requests.push({url:route.request().url(),headers:await route.request().allHeaders()});
-    await route.fulfill({contentType:'text/plain',body:'Extern'});
+test('external links omit the referrer and remote resources stay blocked', async ({
+  page,
+  context,
+}) => {
+  const origin = 'http://127.0.0.1:18747';
+  const requests: { url: string; headers: Record<string, string> }[] = [];
+  await context.route(origin + '/**', async (route) => {
+    requests.push({ url: route.request().url(), headers: await route.request().allHeaders() });
+    await route.fulfill({ contentType: 'text/plain', body: 'Extern' });
   });
-  await create(page,'linkprivacy');
-  const response=await page.request.get('/',{headers:{Origin:origin}});
+  await create(page, 'linkprivacy');
+  const response = await page.request.get('/', { headers: { Origin: origin } });
   expect(response.headers()['access-control-allow-origin']).toBeUndefined();
   expect(response.headers()['cross-origin-resource-policy']).toBe('same-origin');
   expect(response.headers()['referrer-policy']).toBe('no-referrer');
   expect(response.headers()['content-security-policy']).toContain("img-src 'self' blob:");
-  await expect(page.locator('meta[name=referrer]')).toHaveAttribute('content','no-referrer');
-  const icon=await page.locator('link[rel=icon][type="image/svg+xml"]').getAttribute('href');
+  await expect(page.locator('meta[name=referrer]')).toHaveAttribute('content', 'no-referrer');
+  const icon = await page.locator('link[rel=icon][type="image/svg+xml"]').getAttribute('href');
   expect((await page.request.get(icon!)).ok()).toBe(true);
 
-  await button(page,'MD bearbeiten').click();
-  await page.getByLabel('Tagesrückblick',{exact:true}).fill(`[Externe Seite](${origin}/link) ![Bild](${origin}/markdown.png)`);
-  await button(page,'Lesen').click();
+  await button(page, 'MD bearbeiten').click();
+  await page
+    .getByLabel('Tagesrückblick', { exact: true })
+    .fill(`[Externe Seite](${origin}/link) ![Bild](${origin}/markdown.png)`);
+  await button(page, 'Lesen').click();
   await expect(page.locator('.journal-markdown article img')).toHaveCount(0);
-  const external=page.getByRole('link',{name:'Externe Seite'});
-  await expect(external).toHaveAttribute('rel','noopener noreferrer nofollow');
-  await expect(external).toHaveAttribute('referrerpolicy','no-referrer');
-  const popup=page.waitForEvent('popup');
+  const external = page.getByRole('link', { name: 'Externe Seite' });
+  await expect(external).toHaveAttribute('rel', 'noopener noreferrer nofollow');
+  await expect(external).toHaveAttribute('referrerpolicy', 'no-referrer');
+  const popup = page.waitForEvent('popup');
   await external.click();
   await (await popup).close();
-  await button(page,'Visuell').click();
+  await button(page, 'Visuell').click();
   await external.click();
-  const visualPopup=page.waitForEvent('popup');
-  await button(page,'Link öffnen').click();
+  const visualPopup = page.waitForEvent('popup');
+  await button(page, 'Link öffnen').click();
   await (await visualPopup).close();
 
-  const blocked=await page.evaluate(url=>new Promise<string>(resolve=>{
-    document.addEventListener('securitypolicyviolation',event=>resolve(event.effectiveDirective),{once:true});
-    const image=new Image();
-    image.src=url;
-    document.body.append(image);
-  }),origin+'/blocked.png');
+  const blocked = await page.evaluate(
+    (url) =>
+      new Promise<string>((resolve) => {
+        document.addEventListener(
+          'securitypolicyviolation',
+          (event) => resolve(event.effectiveDirective),
+          { once: true },
+        );
+        const image = new Image();
+        image.src = url;
+        document.body.append(image);
+      }),
+    origin + '/blocked.png',
+  );
   expect(blocked).toBe('img-src');
-  expect(requests.map(request=>request.url)).toEqual([origin+'/link',origin+'/link']);
+  expect(requests.map((request) => request.url)).toEqual([origin + '/link', origin + '/link']);
   for (const request of requests) expect(request.headers.referer).toBeUndefined();
 });
 
-test.describe('mobile editor gestures',()=>{
-  test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:844},
-    userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1'});
-  test('iOS viewport and a tap open calendar link actions',async({page})=>{
-    await create(page,'ioseditor');
-    await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content',/maximum-scale=1/);
-    await button(page,'MD bearbeiten').tap();
-    const raw=page.getByLabel('Tagesrückblick',{exact:true});
+test.describe('mobile editor gestures', () => {
+  test.use({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+    userAgent:
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1',
+  });
+  test('iOS viewport and a tap open calendar link actions', async ({ page }) => {
+    await create(page, 'ioseditor');
+    await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content', /maximum-scale=1/);
+    await button(page, 'MD bearbeiten').tap();
+    const raw = page.getByLabel('Tagesrückblick', { exact: true });
     await raw.fill('Vorher [Mo, 28.12.2026](diary-day:2026-12-28) nachher.');
-    await button(page,'Visuell').tap();
-    const link=page.locator('.visual-day-link');
-    const actions=page.getByRole('group',{name:'Linkaktionen'});
+    await button(page, 'Visuell').tap();
+    const link = page.locator('.visual-day-link');
+    const actions = page.getByRole('group', { name: 'Linkaktionen' });
     await expect(link).toBeVisible();
-    await expect(page.getByRole('textbox',{name:'Visueller Text'})).not.toBeFocused();
-    await page.evaluate(()=>{
-      document.addEventListener('click',event=>{
-        if (event.target instanceof Element && event.target.closest('.visual-day-link')) {
-          event.preventDefault();
-          event.stopPropagation();
-        }
-      },true);
+    await expect(page.getByRole('textbox', { name: 'Visueller Text' })).not.toBeFocused();
+    await page.evaluate(() => {
+      document.addEventListener(
+        'click',
+        (event) => {
+          if (event.target instanceof Element && event.target.closest('.visual-day-link')) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        },
+        true,
+      );
     });
     await link.tap();
     await expect(actions).toBeVisible();
-    await actions.getByRole('button',{name:'Link bearbeiten'}).tap();
-    const dialog=page.getByRole('dialog',{name:'Link bearbeiten'});
-    await expect(dialog.getByLabel('Kalendertag',{exact:true})).toHaveValue('2026-12-28');
-    await dialog.getByLabel('Kalendertag',{exact:true}).fill('2026-12-29');
-    await dialog.getByRole('button',{name:'Link speichern'}).tap();
-    await expect(link).toHaveAttribute('data-day','2026-12-29');
+    await actions.getByRole('button', { name: 'Link bearbeiten' }).tap();
+    const dialog = page.getByRole('dialog', { name: 'Link bearbeiten' });
+    await expect(dialog.getByLabel('Kalendertag', { exact: true })).toHaveValue('2026-12-28');
+    await dialog.getByLabel('Kalendertag', { exact: true }).fill('2026-12-29');
+    await dialog.getByRole('button', { name: 'Link speichern' }).tap();
+    await expect(link).toHaveAttribute('data-day', '2026-12-29');
     await link.tap();
-    await actions.getByRole('button',{name:'Link öffnen'}).tap();
-    await expect(page.getByRole('heading',{name:/29\. Dezember 2026/})).toBeVisible();
+    await actions.getByRole('button', { name: 'Link öffnen' }).tap();
+    await expect(page.getByRole('heading', { name: /29\. Dezember 2026/ })).toBeVisible();
   });
-  test('date suggestions sit near the mobile caret in Markdown and Visuell',async({page})=>{
-    await create(page,'mobiledateposition');
-    const first='Erste Zeile\n\nZweiter Absatz\n\nDritter Absatz\n\n';
-    const raw=page.getByLabel('Tagesrückblick',{exact:true});
-    await button(page,'MD bearbeiten').tap();
+  test('date suggestions sit near the mobile caret in Markdown and Visuell', async ({ page }) => {
+    await create(page, 'mobiledateposition');
+    const first = 'Erste Zeile\n\nZweiter Absatz\n\nDritter Absatz\n\n';
+    const raw = page.getByLabel('Tagesrückblick', { exact: true });
+    await button(page, 'MD bearbeiten').tap();
     await raw.fill(first);
     await raw.press('ControlOrMeta+End');
     await page.keyboard.type('gestern');
-    const popup=page.locator('.date-popup');
+    const popup = page.locator('.date-popup');
     await expect(popup).toBeVisible();
-    const textarea=(await raw.boundingBox())!;
-    expect((await popup.boundingBox())!.y).toBeGreaterThan(textarea.y+65);
-    await button(page,'Visuell').tap();
-    const visual=page.getByRole('textbox',{name:'Visueller Text'});
-    const last=visual.locator('p').last();
+    const textarea = (await raw.boundingBox())!;
+    expect((await popup.boundingBox())!.y).toBeGreaterThan(textarea.y + 65);
+    await button(page, 'Visuell').tap();
+    const visual = page.getByRole('textbox', { name: 'Visueller Text' });
+    const last = visual.locator('p').last();
     await last.tap();
-    await last.evaluate(p=>getSelection()!.collapse(p,p.childNodes.length));
+    await last.evaluate((p) => getSelection()!.collapse(p, p.childNodes.length));
     await page.keyboard.press('Enter');
     await page.keyboard.type('heute');
     await expect(popup).toBeVisible();
-    const caret=await page.evaluate(()=>getSelection()!.getRangeAt(0).getBoundingClientRect().bottom);
-    expect(Math.abs((await popup.boundingBox())!.y-caret)).toBeLessThan(72);
+    const caret = await page.evaluate(
+      () => getSelection()!.getRangeAt(0).getBoundingClientRect().bottom,
+    );
+    expect(Math.abs((await popup.boundingBox())!.y - caret)).toBeLessThan(72);
   });
-  test('touch date selection offers a separate action that preserves the selected text',async({page})=>{
-    await create(page,'touchdateselection');
-    await button(page,'MD bearbeiten').tap();
-    await page.getByLabel('Tagesrückblick',{exact:true}).fill('Siehe Montag, 28.12.2026\n\nDanach geht es weiter.');
-    await button(page,'Visuell').tap();
-    const paragraph=page.getByRole('textbox',{name:'Visueller Text'}).locator('p').first();
+  test('touch date selection offers a separate action that preserves the selected text', async ({
+    page,
+  }) => {
+    await create(page, 'touchdateselection');
+    await button(page, 'MD bearbeiten').tap();
+    await page
+      .getByLabel('Tagesrückblick', { exact: true })
+      .fill('Siehe Montag, 28.12.2026\n\nDanach geht es weiter.');
+    await button(page, 'Visuell').tap();
+    const paragraph = page.getByRole('textbox', { name: 'Visueller Text' }).locator('p').first();
     await paragraph.tap();
-    await paragraph.evaluate(element=>{
-      const text=element.firstChild!;
-      getSelection()!.setBaseAndExtent(text,6,text,text.textContent!.length);
+    await paragraph.evaluate((element) => {
+      const text = element.firstChild!;
+      getSelection()!.setBaseAndExtent(text, 6, text, text.textContent!.length);
     });
-    const action=button(page,'Mit Tagebuch verlinken');
+    const action = button(page, 'Mit Tagebuch verlinken');
     await expect(action).toBeVisible();
-    const box=(await action.boundingBox())!;
-    const selected=await page.evaluate(()=>getSelection()!.getRangeAt(0).getBoundingClientRect().toJSON());
-    expect(box.y>=selected.bottom+44 || box.y+box.height<=selected.top-44).toBe(true);
+    const box = (await action.boundingBox())!;
+    const selected = await page.evaluate(() =>
+      getSelection()!.getRangeAt(0).getBoundingClientRect().toJSON(),
+    );
+    expect(box.y >= selected.bottom + 44 || box.y + box.height <= selected.top - 44).toBe(true);
     await action.tap();
     await expect(paragraph.locator('[data-day="2026-12-28"]')).toHaveText('Montag, 28.12.2026');
   });
 });
 
-test.describe('mobile visual editor',()=>{
-  test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
-  test('touch editing, composition, nested tasks and image undo across modes',async({page})=>{
-    await create(page,'touchvisual');
-    await button(page,'Notizen').tap();
-    await button(page,'Neue Notiz').tap();
-    await page.getByLabel('Titel',{exact:true}).fill('Einkauf');
-    await button(page,'Speichern').tap();
-    await button(page,'MD bearbeiten').tap();
-    const markdown=page.getByRole('textbox',{name:'Markdown',exact:true});
+test.describe('mobile visual editor', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  test('touch editing, composition, nested tasks and image undo across modes', async ({ page }) => {
+    await create(page, 'touchvisual');
+    await button(page, 'Notizen').tap();
+    await button(page, 'Neue Notiz').tap();
+    await page.getByLabel('Titel', { exact: true }).fill('Einkauf');
+    await button(page, 'Speichern').tap();
+    await button(page, 'MD bearbeiten').tap();
+    const markdown = page.getByRole('textbox', { name: 'Markdown', exact: true });
     await markdown.fill('- [ ] Einkauf\n  - [ ] Brot\n\nFoto');
-    await button(page,'Visuell').tap();
-    const editor=page.getByRole('textbox',{name:'Visueller Text'});
-    const nested=editor.locator('ul ul');
+    await button(page, 'Visuell').tap();
+    const editor = page.getByRole('textbox', { name: 'Visueller Text' });
+    const nested = editor.locator('ul ul');
     await nested.getByRole('checkbox').tap();
     await expect(nested.getByRole('checkbox')).toBeChecked();
-    const item=nested.locator('p');
+    const item = nested.locator('p');
     await item.tap();
-    await item.evaluate(p=>getSelection()!.selectAllChildren(p));
-    const input=await page.context().newCDPSession(page);
-    await input.send('Input.imeSetComposition',{text:'Apfel',selectionStart:5,selectionEnd:5});
-    await input.send('Input.insertText',{text:'Äpfel'});
+    await item.evaluate((p) => getSelection()!.selectAllChildren(p));
+    const input = await page.context().newCDPSession(page);
+    await input.send('Input.imeSetComposition', {
+      text: 'Apfel',
+      selectionStart: 5,
+      selectionEnd: 5,
+    });
+    await input.send('Input.insertText', { text: 'Äpfel' });
     await expect(item).toHaveText('Äpfel');
-    await editor.getByText('Foto',{exact:true}).tap();
-    const picker=page.waitForEvent('filechooser');
-    await button(page,'Bild einfügen').tap();
+    await editor.getByText('Foto', { exact: true }).tap();
+    const picker = page.waitForEvent('filechooser');
+    await button(page, 'Bild einfügen').tap();
     await (await picker).setFiles('templates/icon-192.png');
-    const image=editor.locator('img[src]');
+    const image = editor.locator('img[src]');
     await image.scrollIntoViewIfNeeded();
-    await expect(image).toHaveJSProperty('naturalWidth',192);
-    await button(page,'MD bearbeiten').tap();
+    await expect(image).toHaveJSProperty('naturalWidth', 192);
+    await button(page, 'MD bearbeiten').tap();
     await expect(markdown).toContainText('diary-image:');
-    await button(page,'Visuell').tap();
-    await button(page,'Rückgängig').tap();
+    await button(page, 'Visuell').tap();
+    await button(page, 'Rückgängig').tap();
     await expect(image).toHaveCount(0);
     await expect(item).toHaveText('Äpfel');
     await expect(nested.getByRole('checkbox')).toBeChecked();
-    await button(page,'Wiederholen').tap();
+    await button(page, 'Wiederholen').tap();
     await expect(image).toHaveCount(1);
-    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390,
+    );
   });
 });

@@ -37,18 +37,19 @@ function caret(input: HTMLTextAreaElement) {
   });
   const cursor = document.createElement('span');
   cursor.textContent = input.value.slice(input.selectionStart) || '\u200b';
-  mirror.append(
-    input.value.slice(0, input.selectionStart),
-    cursor,
-  );
+  mirror.append(input.value.slice(0, input.selectionStart), cursor);
   document.body.append(mirror);
   const pos = cursor.getClientRects()[0] ?? cursor.getBoundingClientRect();
-  const origin=mirror.getBoundingClientRect();
+  const origin = mirror.getBoundingClientRect();
   mirror.remove();
   const box = input.getBoundingClientRect();
   const top = box.top + input.clientTop + pos.top - origin.top - input.scrollTop;
-  if (top>=box.bottom || top+pos.height<=box.top) return;
-  return { top, left: box.left + input.clientLeft + pos.left - origin.left - input.scrollLeft, bottom: top + pos.height };
+  if (top >= box.bottom || top + pos.height <= box.top) return;
+  return {
+    top,
+    left: box.left + input.clientLeft + pos.left - origin.left - input.scrollLeft,
+    bottom: top + pos.height,
+  };
 }
 
 export function JournalSource({
@@ -78,7 +79,7 @@ export function JournalSource({
       selection: { anchor: pos },
       extensions: [language],
     });
-    const available=dateHintAt(state);
+    const available = dateHintAt(state);
     show(available);
     return !!available;
   }
@@ -110,12 +111,19 @@ export function JournalSource({
         placeholder="Was möchtest du festhalten?"
         onInput={(e) => {
           if (!save(e.currentTarget.value)) e.currentTarget.value = read();
-          suggestions(e.currentTarget,e.isComposing);
+          suggestions(e.currentTarget, e.isComposing);
         }}
         onPointerDown={() => show(undefined)}
         onKeyDown={(e) => {
-          if (e.key==='ArrowDown' && !hint && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey &&
-              suggestions(e.currentTarget,e.isComposing)) {
+          if (
+            e.key === 'ArrowDown' &&
+            !hint &&
+            !e.shiftKey &&
+            !e.ctrlKey &&
+            !e.metaKey &&
+            !e.altKey &&
+            suggestions(e.currentTarget, e.isComposing)
+          ) {
             e.preventDefault();
             return;
           }
@@ -124,7 +132,7 @@ export function JournalSource({
       />
       {hint && raw.current && (
         <DatePopup
-          key={hint.pos+hint.fragment}
+          key={hint.pos + hint.fragment}
           host={raw.current}
           options={hint.options}
           accept={accept}

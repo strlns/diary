@@ -7,7 +7,7 @@ declare module '@susisu/mte-kernel' {
   interface TextEditor {
     getCursorPosition(): Point;
     setCursorPosition(pos: Point): void;
-    setSelectionRange(range: {start: Point; end: Point}): void;
+    setSelectionRange(range: { start: Point; end: Point }): void;
     getLastRow(): number;
     acceptsTableEdit(row: number): boolean;
     getLine(row: number): string;

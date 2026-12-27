@@ -6,7 +6,13 @@ import { sealPages, type PageState } from './pages';
 import { derive, unseal, seal, type Secret, type Bytes } from './crypto';
 import type { Book } from './database';
 
-export type Status = { label: string; error: string; conflict: boolean; clean: boolean; local: boolean };
+export type Status = {
+  label: string;
+  error: string;
+  conflict: boolean;
+  clean: boolean;
+  local: boolean;
+};
 type Saved = { draft: Draft; generation: number };
 export function same(a: Uint8Array, b: Uint8Array) {
   return a.length === b.length && a.every((byte, i) => byte === b[i]);
@@ -39,7 +45,16 @@ export class Sync {
   private baseImages: ImageRef[];
   notify = () => {};
 
-  constructor(book: Book, secret: Secret, owner: string, csrf: string, revision: number, recovered?: Draft, initial?: PageState, previousImages?: ImageRef[]) {
+  constructor(
+    book: Book,
+    secret: Secret,
+    owner: string,
+    csrf: string,
+    revision: number,
+    recovered?: Draft,
+    initial?: PageState,
+    previousImages?: ImageRef[],
+  ) {
     this.book = book;
     this.secret = secret;
     this.owner = owner;
@@ -49,32 +64,42 @@ export class Sync {
     if (recovered) book.pending = [...(recovered.pending ?? [])];
     // A restore reactivates every imported file, including IDs shared with the old vault.
     const current = publicRefs(book.images());
-    const imported = new Set(current.map(i=>i.id));
-    this.baseImages = previousImages ? previousImages.filter(i=>!imported.has(i.id))
-      : recovered ? recovered.baseImages ?? current.filter(i=>!book.pending.some(p=>p.id===i.id))
-      : initial ? current : [];
+    const imported = new Set(current.map((i) => i.id));
+    this.baseImages = previousImages
+      ? previousImages.filter((i) => !imported.has(i.id))
+      : recovered
+        ? (recovered.baseImages ?? current.filter((i) => !book.pending.some((p) => p.id === i.id)))
+        : initial
+          ? current
+          : [];
     this.previous = initial;
     this.server = initial?.bytes;
   }
 
-  get currentSecret() { return this.secret; }
+  get currentSecret() {
+    return this.secret;
+  }
 
-  async changePassword(old:string,next:string) {
+  async changePassword(old: string, next: string) {
     if (!(await this.flush(true)).clean) throw Error('Zuerst den aktuellen Stand synchronisieren.');
     // Check the active key locally, including after opening a recovery copy.
-    await unseal(await seal(this.secret,new Uint8Array(4096)),old);
-    const secret=await derive(next);
+    await unseal(await seal(this.secret, new Uint8Array(4096)), old);
+    const secret = await derive(next);
     if (this.closed || !this.status.clean) throw Error('Stand geändert. Bitte erneut versuchen.');
-    this.secret=secret;
-    this.previous=undefined;
-    this.server=undefined;
+    this.secret = secret;
+    this.previous = undefined;
+    this.server = undefined;
     this.change();
     if (!(await this.flush()).clean) {
-      throw Error('Wechsel nicht bestätigt. Dieser Tab verwendet bereits das neue Tresor-Passwort. Beide Passwörter aufbewahren und Backup exportieren.');
+      throw Error(
+        'Wechsel nicht bestätigt. Dieser Tab verwendet bereits das neue Tresor-Passwort. Beide Passwörter aufbewahren und Backup exportieren.',
+      );
     }
   }
 
-  get base() { return this.revision; }
+  get base() {
+    return this.revision;
+  }
 
   get status(): Status {
     const clean = this.confirmed === this.generation;
@@ -105,10 +130,16 @@ export class Sync {
     return this.checkpoint();
   };
 
-  async backup(progress?:(done:number,total:number)=>void) {
+  async backup(progress?: (done: number, total: number) => void) {
     const images = this.book.images();
     const pending = [...this.book.copies];
-    return bundle(this.csrf,await seal(this.secret,this.book.snapshot()),images,pending,progress);
+    return bundle(
+      this.csrf,
+      await seal(this.secret, this.book.snapshot()),
+      images,
+      pending,
+      progress,
+    );
   }
 
   private checkpoint = () => {
@@ -120,13 +151,15 @@ export class Sync {
       this.pump();
       return;
     }
-    this.writing = this.capture().catch(() => {
-      this.error = 'Verschlüsselung fehlgeschlagen. Bitte erneut versuchen.';
-    }).finally(() => {
-      this.writing = undefined;
-      this.notify();
-      this.pump();
-    });
+    this.writing = this.capture()
+      .catch(() => {
+        this.error = 'Verschlüsselung fehlgeschlagen. Bitte erneut versuchen.';
+      })
+      .finally(() => {
+        this.writing = undefined;
+        this.notify();
+        this.pump();
+      });
     return this.writing;
   };
 
@@ -137,16 +170,27 @@ export class Sync {
       const pending = [...this.book.pending];
       // Keep local bytes for unconfirmed additions only. A large restore should
       // not be copied back into IndexedDB with every later text edit.
-      const confirmed = new Set(this.baseImages.map(i=>i.id));
-      const copies = this.book.copies.filter(i=>!confirmed.has(i.id));
+      const confirmed = new Set(this.baseImages.map((i) => i.id));
+      const copies = this.book.copies.filter((i) => !confirmed.has(i.id));
       const plain = this.book.snapshot();
       // Keep support for legacy backups within a few pages of the 32 MiB limit.
-      const bytes = plain.length / 4096 > 8136
-        ? await seal(this.secret,plain)
-        : await sealPages(this.secret,plain,this.previous);
-      this.previous = { bytes,plain };
-      const draft = { id: this.id, owner: this.owner, time: Date.now(), token: crypto.randomUUID(),
-        revision: this.revision, bytes, images, baseImages:this.baseImages, pending, copies };
+      const bytes =
+        plain.length / 4096 > 8136
+          ? await seal(this.secret, plain)
+          : await sealPages(this.secret, plain, this.previous);
+      this.previous = { bytes, plain };
+      const draft = {
+        id: this.id,
+        owner: this.owner,
+        time: Date.now(),
+        token: crypto.randomUUID(),
+        revision: this.revision,
+        bytes,
+        images,
+        baseImages: this.baseImages,
+        pending,
+        copies,
+      };
       try {
         await keep(draft);
         this.cached = generation;
@@ -169,29 +213,36 @@ export class Sync {
     if (this.dueGeneration <= this.confirmed || this.ready.generation < this.dueGeneration) return;
     // A newer checkpoint can cover the pending request while the network was busy.
     if (this.ready.generation === this.generation) this.clearUploadTimers();
-    this.sending = this.send(this.ready).catch((e: unknown) => {
-      this.conflict = e instanceof HttpError && e.status === 409;
-      this.error = e instanceof Error ? e.message : 'Upload fehlgeschlagen.';
-      if (!this.cached) this.error += ' Kein lokaler Speicher verfügbar. Backup herunterladen!';
-    }).finally(() => {
-      this.sending = undefined;
-      this.notify();
-      this.pump();
-    });
+    this.sending = this.send(this.ready)
+      .catch((e: unknown) => {
+        this.conflict = e instanceof HttpError && e.status === 409;
+        this.error = e instanceof Error ? e.message : 'Upload fehlgeschlagen.';
+        if (!this.cached) this.error += ' Kein lokaler Speicher verfügbar. Backup herunterladen!';
+      })
+      .finally(() => {
+        this.sending = undefined;
+        this.notify();
+        this.pump();
+      });
   }
 
   private async send({ draft, generation }: Saved) {
     // A more recent checkpoint may include the same image as an in-flight
     // generation. Keep its durable copy for recovery, skip confirmed uploads.
-    const pending = (draft.pending ?? []).filter(image => this.book.pending.includes(image));
-    if (pending.length) await publish(this.csrf,this.book.images(),pending);
+    const pending = (draft.pending ?? []).filter((image) => this.book.pending.includes(image));
+    if (pending.length) await publish(this.csrf, this.book.images(), pending);
     const images = draft.images ?? [];
-    const changes = await imageChanges(this.baseImages,images);
-    if (changes && await stageImages(this.csrf,changes.body)!==changes.hash) {
+    const changes = await imageChanges(this.baseImages, images);
+    if (changes && (await stageImages(this.csrf, changes.body)) !== changes.hash) {
       throw Error('Bildänderungen nicht bestätigt.');
     }
     try {
-      this.revision = await upload(this.csrf, { bytes: draft.bytes, revision: this.revision }, this.server, changes?.hash ?? 'unchanged');
+      this.revision = await upload(
+        this.csrf,
+        { bytes: draft.bytes, revision: this.revision },
+        this.server,
+        changes?.hash ?? 'unchanged',
+      );
     } catch (e) {
       // A lost response can mean a committed upload. Only acknowledge identical bytes.
       if (e instanceof HttpError && e.status === 409) {
@@ -203,7 +254,7 @@ export class Sync {
     this.baseImages = images;
     this.server = draft.bytes;
     this.confirmed = generation;
-    this.book.pending = this.book.pending.filter(image => !pending.includes(image));
+    this.book.pending = this.book.pending.filter((image) => !pending.includes(image));
     await forget(draft).catch(() => {});
     if (this.recovered) {
       await forget(this.recovered).catch(() => {});

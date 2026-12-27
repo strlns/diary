@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace Diary\Command;
@@ -43,7 +44,9 @@ final class Operations
         $output->writeln('SSH-PHP ' . PHP_VERSION . '. Web-PHP kann andere Einstellungen haben.');
         $output->writeln('open_basedir (CLI): ' . (ini_get('open_basedir') ?: 'nicht eingeschränkt'), OutputInterface::OUTPUT_RAW);
         $root = dirname(__DIR__, 2);
-        if (!is_readable(\diary_entry_root($root) . '/index.php')) throw new RuntimeException('Öffentlicher Einstieg fehlt.');
+        if (!is_readable(\diary_entry_root($root) . '/index.php')) {
+            throw new RuntimeException('Öffentlicher Einstieg fehlt.');
+        }
         \diary_storage();
         $output->writeln('[OK] PHP-Code, Webroot und beschreibbarer Datenordner geprüft.');
         return Command::SUCCESS;
@@ -54,7 +57,9 @@ final class Operations
         $id = Release::id();
         $output->writeln($id);
         $expected = $input->getArgument('expected');
-        if ($expected !== null && !hash_equals($expected, $id)) throw new RuntimeException('Abweichender Versionswert!');
+        if ($expected !== null && !hash_equals($expected, $id)) {
+            throw new RuntimeException('Abweichender Versionswert!');
+        }
         return Command::SUCCESS;
     }
 
@@ -65,7 +70,9 @@ final class Operations
             session_save_path("$dir/sessions");
             ini_set('session.gc_maxlifetime', (string) \diary_timeout('DIARY_LOGIN_IDLE_SECONDS', 7200));
             ini_set('session.save_handler', 'files');
-            if (!session_start() || session_gc() === false) return Command::FAILURE;
+            if (!session_start() || session_gc() === false) {
+                return Command::FAILURE;
+            }
             session_destroy();
         }
         if (is_file("$dir/server.sqlite")) {
@@ -100,26 +107,44 @@ final class Operations
         // Images are immutable and always published before their vault revision.
         // Copy after VACUUM so the snapshot cannot reference a later upload.
         $root = diary_storage() . '/attachments';
-        if (is_link($root)) throw new RuntimeException('Ungültiger Bildordner.');
+        if (is_link($root)) {
+            throw new RuntimeException('Ungültiger Bildordner.');
+        }
         if (is_dir($root)) {
             $targetDir = $file . '.attachments';
-            if (!mkdir($targetDir, 0700)) throw new RuntimeException('Bildsicherung fehlgeschlagen.');
+            if (!mkdir($targetDir, 0700)) {
+                throw new RuntimeException('Bildsicherung fehlgeschlagen.');
+            }
             $users = $copy->query('SELECT id FROM users');
-            if (!$users) throw new RuntimeException('Bildsicherung fehlgeschlagen.');
+            if (!$users) {
+                throw new RuntimeException('Bildsicherung fehlgeschlagen.');
+            }
             foreach ($users->fetchAll(PDO::FETCH_COLUMN) as $user) {
                 $dir = "$root/$user";
-                if (is_link($dir)) throw new RuntimeException('Ungültiger Bildordner.');
-                if (!is_dir($dir)) continue;
+                if (is_link($dir)) {
+                    throw new RuntimeException('Ungültiger Bildordner.');
+                }
+                if (!is_dir($dir)) {
+                    continue;
+                }
                 $store = new Attachments((int)$user);
-                if (!mkdir("$targetDir/$user", 0700)) throw new RuntimeException('Bildsicherung fehlgeschlagen.');
+                if (!mkdir("$targetDir/$user", 0700)) {
+                    throw new RuntimeException('Bildsicherung fehlgeschlagen.');
+                }
                 foreach (new FilesystemIterator($dir) as $entry) {
-                    if (!$entry instanceof \SplFileInfo) throw new RuntimeException();
+                    if (!$entry instanceof \SplFileInfo) {
+                        throw new RuntimeException();
+                    }
                     $name = $entry->getFilename();
-                    if (!preg_match('~^(' . Attachments::ID . ')\.bin$~D', $name, $match)) continue;
+                    if (!preg_match('~^(' . Attachments::ID . ')\.bin$~D', $name, $match)) {
+                        continue;
+                    }
                     $bytes = $store->read($match[1]);
                     $dest = "$targetDir/$user/$name";
                     if ($bytes === null || file_put_contents($dest, $bytes) !== strlen($bytes)
-                        || file_get_contents($dest) !== $bytes) throw new RuntimeException('Bildsicherung fehlgeschlagen.');
+                        || file_get_contents($dest) !== $bytes) {
+                        throw new RuntimeException('Bildsicherung fehlgeschlagen.');
+                    }
                 }
             }
         }
@@ -136,17 +161,21 @@ final class Operations
             return Command::INVALID;
         }
         try {
-            if (!is_file(diary_storage().'/server.sqlite')) throw new RuntimeException();
+            if (!is_file(diary_storage().'/server.sqlite')) {
+                throw new RuntimeException();
+            }
             $db = new Storage();
             $users = $name === null ? $db->query('SELECT id FROM users ORDER BY id')->fetchAll(PDO::FETCH_COLUMN)
-                : $db->query('SELECT id FROM users WHERE username=?',[$name])->fetchAll(PDO::FETCH_COLUMN);
-            if ($name !== null && count($users)!==1) {
+                : $db->query('SELECT id FROM users WHERE username=?', [$name])->fetchAll(PDO::FETCH_COLUMN);
+            if ($name !== null && count($users) !== 1) {
                 $output->writeln('Unbekanntes Konto. Abbruch.');
                 return Command::INVALID;
             }
             $service = new ImageCleanup($db);
             $count = 0;
-            foreach ($users as $user) $count += $service->collect((int)$user,$dry,1024);
+            foreach ($users as $user) {
+                $count += $service->collect((int)$user, $dry, 1024);
+            }
             $output->writeln(($dry ? 'Probelauf. Zur Löschung fällig' : 'Gelöschte Bilder').": $count");
             return Command::SUCCESS;
         } catch (Throwable) {

@@ -1,5 +1,7 @@
 <?php
+
 declare(strict_types=1);
+
 namespace Diary;
 
 /** The server handles opaque bytes only. Authentication takes place in the browser. */
@@ -25,26 +27,36 @@ final class Vault
     {
         if (strlen($patch) < self::PATCH_HEADER || (strlen($patch) - self::PATCH_HEADER) % self::PATCH_RECORD
             || !self::valid($base) || !str_starts_with($base, 'DIARY002')
-            || substr($base, 0, 24) !== substr($patch, 0, 24)) return null;
+            || substr($base, 0, 24) !== substr($patch, 0, 24)) {
+            return null;
+        }
 
         $count = unpack('N', $patch, self::HEADER)[1] ?? 0;
         $end = self::HEADER + $count * self::RECORD;
-        if (!$count || $end > self::MAX_BYTES) return null;
+        if (!$count || $end > self::MAX_BYTES) {
+            return null;
+        }
         $output = substr($patch, 0, self::HEADER);
         $cursor = self::HEADER;
         for ($pos = self::PATCH_HEADER; $pos < strlen($patch); $pos += self::PATCH_RECORD) {
             $index = unpack('N', $patch, $pos)[1] ?? $count;
             $start = self::HEADER + $index * self::RECORD;
-            if ($start < $cursor || $index >= $count) return null;
+            if ($start < $cursor || $index >= $count) {
+                return null;
+            }
             if ($start > $cursor) {
-                if ($start > strlen($base)) return null;
+                if ($start > strlen($base)) {
+                    return null;
+                }
                 $output .= substr($base, $cursor, $start - $cursor);
             }
             $output .= substr($patch, $pos + 4, self::RECORD);
             $cursor = $start + self::RECORD;
         }
         if ($cursor < $end) {
-            if ($end > strlen($base)) return null;
+            if ($end > strlen($base)) {
+                return null;
+            }
             $output .= substr($base, $cursor, $end - $cursor);
         }
         return $output;

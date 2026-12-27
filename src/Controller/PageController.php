@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace Diary\Controller;
@@ -19,7 +20,9 @@ final class PageController
         'icon-512.png' => ['templates/icon-512.png', 'image/png'],
     ];
 
-    public function __construct(private string $root, private string $nonce) {}
+    public function __construct(private string $root, private string $nonce)
+    {
+    }
 
     public function app(Request $request): Response
     {
@@ -42,9 +45,13 @@ final class PageController
     /** @return array{release:string,boot:string,css:string,app:string} */
     private function metadata(): array
     {
-        if (is_dir($this->root . '/public')) return Release::metadata();
+        if (is_dir($this->root . '/public')) {
+            return Release::metadata();
+        }
         $raw = file_get_contents($this->root . '/release.json', false, null, 0, 1024);
-        if ($raw === false) throw new \RuntimeException('Release-Datei fehlt.');
+        if ($raw === false) {
+            throw new \RuntimeException('Release-Datei fehlt.');
+        }
         $data = json_decode($raw, true, 3, JSON_THROW_ON_ERROR);
         $release = $data['release'] ?? null;
         $boot = $data['boot'] ?? null;
@@ -56,16 +63,20 @@ final class PageController
             !is_string($app) || !preg_match('~^sha384-[a-zA-Z0-9+/]{64}$~D', $app)) {
             throw new \RuntimeException('Release-Datei ungültig.');
         }
-        return ['release'=>$release, 'boot'=>$boot, 'css'=>$css, 'app'=>$app];
+        return ['release' => $release, 'boot' => $boot, 'css' => $css, 'app' => $app];
     }
 
     public function file(string $name): Response
     {
         [$relative, $type] = self::PUBLIC_FILES[$name];
         $file = $this->root . '/' . $relative;
-        if (!is_file($file) || realpath($file) !== $file) throw new NotFoundHttpException();
+        if (!is_file($file) || realpath($file) !== $file) {
+            throw new NotFoundHttpException();
+        }
         $data = file_get_contents($file);
-        if ($data === false) throw new \RuntimeException('Öffentliche Datei nicht lesbar.');
+        if ($data === false) {
+            throw new \RuntimeException('Öffentliche Datei nicht lesbar.');
+        }
         return new Response($data, 200, ['Content-Type' => $type]);
     }
 }

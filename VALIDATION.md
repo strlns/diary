@@ -114,12 +114,12 @@ HTTP-Header und die Medianzeiten des neuen Verfahrens. Die lokale Zeit beginnt
 mit der Eingabe und umfasst die Wartezeit von rund 250 ms. Die Gesamtzeit
 enthält die Bündelung von rund 1,1 s. Die Uploadzeit stammt aus Resource Timing.
 
-| SQLite-Seiten | DIARY001 in Bytes | DIARY002 in Bytes | PATCH in Bytes | Lokal | PATCH | Gesamt |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 8 | 32.820 | 33.044 | 8.312 | 258 ms | 6 ms | 1.111 ms |
-| 264 | 1.081.396 | 1.088.788 | 8.312 | 265 ms | 7 ms | 1.117 ms |
-| 1.034 | 4.235.316 | 4.264.268 | 8.312 | 277 ms | 10 ms | 1.132 ms |
-| 2.572 | 10.534.964 | 10.606.980 | 8.312 | 300 ms | 18 ms | 1.159 ms |
+| SQLite-Seiten | DIARY001 in Bytes | DIARY002 in Bytes | PATCH in Bytes |  Lokal | PATCH |   Gesamt |
+| ------------: | ----------------: | ----------------: | -------------: | -----: | ----: | -------: |
+|             8 |            32.820 |            33.044 |          8.312 | 258 ms |  6 ms | 1.111 ms |
+|           264 |         1.081.396 |         1.088.788 |          8.312 | 265 ms |  7 ms | 1.117 ms |
+|         1.034 |         4.235.316 |         4.264.268 |          8.312 | 277 ms | 10 ms | 1.132 ms |
+|         2.572 |        10.534.964 |        10.606.980 |          8.312 | 300 ms | 18 ms | 1.159 ms |
 
 Beim größten Beispiel änderten sich zwei SQLite-Seiten. Beim alten
 Gesamtexport unterschieden sich 99,61 % der verschlüsselten Bytes. Der
@@ -134,7 +134,6 @@ weiterhin die ganze Datenbank und schreibt einen vollständigen verschlüsselten
 Stand in IndexedDB. PHP ersetzt das gesamte BLOB in einer Transaktion. Beim
 Entsperren lädt der Browser den gesamten Tresor. Die Tests messen weder
 schwache Mobilgeräte noch eine reale Internetverbindung.
-
 
 ## Profil und Farben
 

@@ -5,7 +5,20 @@ import { Notifications, useNotifications } from './Notifications';
 import { ProfileButton, type AccountProfile } from './Profile';
 import { publish, publicRefs, type ImageRef } from './images';
 import { useLayoutEffect, useState, useRef } from 'preact/hooks';
-import { ArrowLeft, BookOpen, CalendarDays, CloudCheck, CloudUpload, Download, FileText, HardDrive, LockKeyhole, LogOut, SlidersHorizontal, Upload } from 'lucide-preact';
+import {
+  ArrowLeft,
+  BookOpen,
+  CalendarDays,
+  CloudCheck,
+  CloudUpload,
+  Download,
+  FileText,
+  HardDrive,
+  LockKeyhole,
+  LogOut,
+  SlidersHorizontal,
+  Upload,
+} from 'lucide-preact';
 import type { Book } from './database';
 import { readBackup } from './backup';
 import type { Secret } from './crypto';
@@ -16,91 +29,179 @@ import { Sync } from './sync';
 import { Fields } from './Fields';
 import { linkedNote, Notes } from './Notes';
 import { iso, Journal } from './Journal';
-import { backupFile, Brand, LicenseLinks, message, Password, password, UpdateNotice } from './common';
+import {
+  backupFile,
+  Brand,
+  LicenseLinks,
+  message,
+  Password,
+  password,
+  UpdateNotice,
+} from './common';
 import { useWorkspaceHistory } from './workspaceHistory';
 import type { MarkdownMode } from './MarkdownTabs';
 
-export type Vault = { book: Book; secret: Secret; revision: number; draft?: Draft; restored?: boolean; scan?:boolean; previousImages?: ImageRef[]; initial?: PageState };
-type Props = { expired:boolean; account: AccountProfile; vault: Vault; user: User; csrf: string; updateAvailable: boolean; leave: (logout: boolean, broadcast?: boolean) => void; replace: (v: Vault) => void };
-const pages = { Tagebuch: BookOpen, Notizen: FileText, Kalender: CalendarDays, Felder: SlidersHorizontal, Sicherung: HardDrive };
+export type Vault = {
+  book: Book;
+  secret: Secret;
+  revision: number;
+  draft?: Draft;
+  restored?: boolean;
+  scan?: boolean;
+  previousImages?: ImageRef[];
+  initial?: PageState;
+};
+type Props = {
+  expired: boolean;
+  account: AccountProfile;
+  vault: Vault;
+  user: User;
+  csrf: string;
+  updateAvailable: boolean;
+  leave: (logout: boolean, broadcast?: boolean) => void;
+  replace: (v: Vault) => void;
+};
+const pages = {
+  Tagebuch: BookOpen,
+  Notizen: FileText,
+  Kalender: CalendarDays,
+  Felder: SlidersHorizontal,
+  Sicherung: HardDrive,
+};
 type Page = keyof typeof pages;
 
-export function Workspace({ expired, account, vault, user, csrf, leave, replace, updateAvailable }: Props) {
+export function Workspace({
+  expired,
+  account,
+  vault,
+  user,
+  csrf,
+  leave,
+  replace,
+  updateAvailable,
+}: Props) {
   const notices = useNotifications();
-  const [scan] = useState(()=>new AbortController());
+  const [scan] = useState(() => new AbortController());
   const [shield, cover] = useState(false);
   const locking = useRef(false);
   const [rescue, setRescue] = useState<Awaited<ReturnType<Sync['backup']>>>();
   const { book, secret } = vault;
-  const [sync] = useState(() => new Sync(book,secret,owner(user),csrf,vault.revision,vault.draft,vault.initial,vault.previousImages));
-  const nav=useWorkspaceHistory({page:'Tagebuch',day:iso()});
-  const {page,day,noteId}=nav.route;
-  const [large,enlarge]=useState(false);
-  useLayoutEffect(()=>enlarge(false),[nav.restored]);
-  function navigate(next:Page) {
+  const [sync] = useState(
+    () =>
+      new Sync(
+        book,
+        secret,
+        owner(user),
+        csrf,
+        vault.revision,
+        vault.draft,
+        vault.initial,
+        vault.previousImages,
+      ),
+  );
+  const nav = useWorkspaceHistory({ page: 'Tagebuch', day: iso() });
+  const { page, day, noteId } = nav.route;
+  const [large, enlarge] = useState(false);
+  useLayoutEffect(() => enlarge(false), [nav.restored]);
+  function navigate(next: Page) {
     enlarge(false);
-    const current=nav.current();
-    const id=next==='Notizen' ? current.noteId ?? book.recentNote() ?? book.notes()[0]?.id : current.noteId;
-    nav.navigate({...current,page:next,noteId:id,noteMode:next==='Notizen' ? undefined : current.noteMode});
+    const current = nav.current();
+    const id =
+      next === 'Notizen'
+        ? (current.noteId ?? book.recentNote() ?? book.notes()[0]?.id)
+        : current.noteId;
+    nav.navigate({
+      ...current,
+      page: next,
+      noteId: id,
+      noteMode: next === 'Notizen' ? undefined : current.noteMode,
+    });
   }
-  function chooseNote(id:number,mode:MarkdownMode) {
+  function chooseNote(id: number, mode: MarkdownMode) {
     enlarge(false);
-    nav.navigate({...nav.current(),page:'Notizen',noteId:id,noteMode:mode});
+    nav.navigate({ ...nav.current(), page: 'Notizen', noteId: id, noteMode: mode });
     nav.noteMode(mode);
   }
-  function openDay(day:string) {
+  function openDay(day: string) {
     enlarge(false);
-    nav.navigate({...nav.current(),page:'Tagebuch',day});
-    window.scrollTo(0,0);
+    nav.navigate({ ...nav.current(), page: 'Tagebuch', day });
+    window.scrollTo(0, 0);
   }
   const [focus, search] = useState(0);
   const [status, update] = useState(sync.status);
   const [busy, block] = useState(false);
   const [error, fail] = useState('');
   useLayoutEffect(() => {
-    book.changed = () => { scan.abort(); sync.change(); };
-    book.rejected = reason => {
+    book.changed = () => {
+      scan.abort();
+      sync.change();
+    };
+    book.rejected = (reason) => {
       fail(reason);
       update(sync.status);
-      window.scrollTo(0,0);
+      window.scrollTo(0, 0);
     };
     sync.notify = () => update(sync.status);
     if (vault.scan && book.images().length) {
-      const task = notices.show({title:'Bildverweise prüfen',action:{label:'Abbrechen',run:()=>scan.abort()}},500);
-      void book.pruneImages(scan.signal,task.progress).then(changed=>{
-        if (changed) void sync.flush();
-      }).catch(()=>{
-        if (!scan.signal.aborted) notices.show({title:'Bildprüfung ausgesetzt',kind:'warning',
-          detail:'Beim nächsten Entsperren wird die Prüfung wiederholt.'});
-      }).finally(task.close);
+      const task = notices.show(
+        { title: 'Bildverweise prüfen', action: { label: 'Abbrechen', run: () => scan.abort() } },
+        500,
+      );
+      void book
+        .pruneImages(scan.signal, task.progress)
+        .then((changed) => {
+          if (changed) void sync.flush();
+        })
+        .catch(() => {
+          if (!scan.signal.aborted)
+            notices.show({
+              title: 'Bildprüfung ausgesetzt',
+              kind: 'warning',
+              detail: 'Beim nächsten Entsperren wird die Prüfung wiederholt.',
+            });
+        })
+        .finally(task.close);
     }
     if (!vault.revision || vault.draft || vault.restored) {
       sync.change();
       void sync.flush();
     }
     function key(e: KeyboardEvent) {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !document.querySelector('.workspace[inert], dialog[open]')) {
-        e.preventDefault(); navigate('Notizen'); search(i => i+1);
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === 'k' &&
+        !document.querySelector('.workspace[inert], dialog[open]')
+      ) {
+        e.preventDefault();
+        navigate('Notizen');
+        search((i) => i + 1);
       }
     }
     function warn(e: BeforeUnloadEvent) {
-      if (!sync.status.clean && !sync.status.local) { e.preventDefault(); e.returnValue = true; }
+      if (!sync.status.clean && !sync.status.local) {
+        e.preventDefault();
+        e.returnValue = true;
+      }
     }
-    function hide() { if (document.hidden) void sync.flush(); }
-    function retry() { void sync.flush(true); }
-    window.addEventListener('keydown',key);
-    window.addEventListener('beforeunload',warn);
-    window.addEventListener('online',retry);
-    document.addEventListener('visibilitychange',hide);
+    function hide() {
+      if (document.hidden) void sync.flush();
+    }
+    function retry() {
+      void sync.flush(true);
+    }
+    window.addEventListener('keydown', key);
+    window.addEventListener('beforeunload', warn);
+    window.addEventListener('online', retry);
+    document.addEventListener('visibilitychange', hide);
     return () => {
-      window.removeEventListener('keydown',key);
-      window.removeEventListener('beforeunload',warn);
-      window.removeEventListener('online',retry);
-      document.removeEventListener('visibilitychange',hide);
+      window.removeEventListener('keydown', key);
+      window.removeEventListener('beforeunload', warn);
+      window.removeEventListener('online', retry);
+      document.removeEventListener('visibilitychange', hide);
       scan.abort();
       sync.close();
     };
-  },[sync]);
+  }, [sync]);
 
   function lock() {
     scan.abort();
@@ -108,12 +209,15 @@ export function Workspace({ expired, account, vault, user, csrf, leave, replace,
     fail('');
     cover(true);
   }
-  useLayoutEffect(()=>{ if (expired) lock(); },[expired]);
+  useLayoutEffect(() => {
+    if (expired) lock();
+  }, [expired]);
 
   // Cover immediately, even when a write or network request is still in flight.
   useLayoutEffect(() => {
-    const seconds=Number(document.getElementById('app')?.dataset.vaultIdle);
-    const timeout=(Number.isInteger(seconds) && seconds>0 && seconds<=2592000 ? seconds : 600)*1000;
+    const seconds = Number(document.getElementById('app')?.dataset.vaultIdle);
+    const timeout =
+      (Number.isInteger(seconds) && seconds > 0 && seconds <= 2592000 ? seconds : 600) * 1000;
     let deadline = Date.now() + timeout;
     let timer: number;
     const channel = new BroadcastChannel('diary-lock');
@@ -123,21 +227,21 @@ export function Workspace({ expired, account, vault, user, csrf, leave, replace,
         lock();
         return;
       }
-      if (event?.isTrusted && ['keydown','pointerdown','input','wheel'].includes(event.type)) {
+      if (event?.isTrusted && ['keydown', 'pointerdown', 'input', 'wheel'].includes(event.type)) {
         deadline = Date.now() + timeout;
       }
       clearTimeout(timer);
       timer = window.setTimeout(check, Math.min(deadline - Date.now(), 2147483647));
     }
-    const events = ['keydown','pointerdown','input','wheel','focus','pageshow'];
-    events.forEach(name => window.addEventListener(name,check,true));
-    document.addEventListener('visibilitychange',check);
+    const events = ['keydown', 'pointerdown', 'input', 'wheel', 'focus', 'pageshow'];
+    events.forEach((name) => window.addEventListener(name, check, true));
+    document.addEventListener('visibilitychange', check);
     channel.onmessage = check;
     check();
     return () => {
       clearTimeout(timer);
-      events.forEach(name => window.removeEventListener(name,check,true));
-      document.removeEventListener('visibilitychange',check);
+      events.forEach((name) => window.removeEventListener(name, check, true));
+      document.removeEventListener('visibilitychange', check);
       channel.close();
     };
   }, []);
@@ -156,23 +260,39 @@ export function Workspace({ expired, account, vault, user, csrf, leave, replace,
         }
       }
     })().catch(() => fail('Sicherung fehlgeschlagen. Tab offen lassen und erneut versuchen.'));
-    return () => { active = false; };
-  }, [shield,busy,rescue]);
+    return () => {
+      active = false;
+    };
+  }, [shield, busy, rescue]);
 
   async function run(action: () => Promise<void>) {
     if (busy) return;
     scan.abort();
-    block(true); fail('');
-    try { await action(); } catch (e) { fail(message(e)); }
-    finally { block(false); }
+    block(true);
+    fail('');
+    try {
+      await action();
+    } catch (e) {
+      fail(message(e));
+    } finally {
+      block(false);
+    }
   }
   async function backup() {
-    const task = notices.show({title:'Backup erstellen'},500);
-    try { backupFile(await sync.backup(task.progress)); }
-    finally { task.close(); }
+    const task = notices.show({ title: 'Backup erstellen' }, 500);
+    try {
+      backupFile(await sync.backup(task.progress));
+    } finally {
+      task.close();
+    }
   }
   function reload() {
-    if (!confirm('Änderungen synchronisieren und neu laden? Der Tresor wird gesperrt. Offene Formularentwürfe gehen verloren.')) return;
+    if (
+      !confirm(
+        'Änderungen synchronisieren und neu laden? Der Tresor wird gesperrt. Offene Formularentwürfe gehen verloren.',
+      )
+    )
+      return;
     void run(async () => {
       const result = await sync.flush(true);
       if (result.clean && !locking.current) location.reload();
@@ -184,8 +304,18 @@ export function Workspace({ expired, account, vault, user, csrf, leave, replace,
       if (!result.clean) {
         if (!result.local) {
           await backup();
-          if (!confirm('Weder Upload noch lokaler Speicher verfügbar. Nur schließen, wenn du den Backup-Download geprüft hast. Jetzt schließen?')) return;
-        } else if (!confirm('Upload nicht bestätigt. Der verschlüsselte Stand bleibt in diesem Browser zur Wiederherstellung. Trotzdem schließen?')) return;
+          if (
+            !confirm(
+              'Weder Upload noch lokaler Speicher verfügbar. Nur schließen, wenn du den Backup-Download geprüft hast. Jetzt schließen?',
+            )
+          )
+            return;
+        } else if (
+          !confirm(
+            'Upload nicht bestätigt. Der verschlüsselte Stand bleibt in diesem Browser zur Wiederherstellung. Trotzdem schließen?',
+          )
+        )
+          return;
       }
       leave(logout);
     });
@@ -199,95 +329,257 @@ export function Workspace({ expired, account, vault, user, csrf, leave, replace,
       const restored = await readBackup(file, pass);
       let adopted = false;
       try {
-        if (!(await sync.flush(true)).clean) throw Error('Zuerst den aktuellen Stand synchronisieren.');
-        if (!confirm('Geprüftes Backup einspielen? Alle Notizen, Felder und Einträge werden ersetzt. Das aktuelle Tresor-Passwort bleibt gültig.')) return;
+        if (!(await sync.flush(true)).clean)
+          throw Error('Zuerst den aktuellen Stand synchronisieren.');
+        if (
+          !confirm(
+            'Geprüftes Backup einspielen? Alle Notizen, Felder und Einträge werden ersetzt. Das aktuelle Tresor-Passwort bleibt gültig.',
+          )
+        )
+          return;
         await backup();
         if (locking.current) return;
-        await publish(csrf,restored.images(),restored.pending);
+        await publish(csrf, restored.images(), restored.pending);
         restored.copies = restored.pending;
         restored.pending = [];
         if (locking.current) return;
         adopted = true;
-        replace({ book: restored, secret:sync.currentSecret, revision: sync.base, restored: true, previousImages:publicRefs(book.images()) });
-      } finally { if (!adopted) restored.close(); }
+        replace({
+          book: restored,
+          secret: sync.currentSecret,
+          revision: sync.base,
+          restored: true,
+          previousImages: publicRefs(book.images()),
+        });
+      } finally {
+        if (!adopted) restored.close();
+      }
     });
   }
 
-  if (shield) return <main class="auth"><section class="panel stack">
-    <h1>Tresor gesperrt</h1>
-    {rescue ? <>
-      <p role="alert">Änderungen sind nur in diesem Tab verfügbar. Lade vor dem Schließen das verschlüsselte Backup herunter.</p>
-      <button onClick={() => backupFile(rescue)}>Backup herunterladen</button>
-      <button onClick={() => { if (confirm('Backup gesichert? Ungesicherte Änderungen gehen verloren.')) leave(false, false); }}>Zur Anmeldung</button>
-    </> : error ? <><p role="alert">{error}</p><button onClick={() => run(async () => {})}>Erneut versuchen</button></> :
-      <p>Änderungen werden gesichert …</p>}
-  </section></main>;
-  return <><Notifications {...notices}/><div class="workspace" inert={busy} aria-busy={busy} onInputCapture={() => fail('')}>
-    <aside><Brand/>
-      <nav>{(Object.keys(pages) as Page[]).map(name => {
-        const Icon = pages[name];
-        return <button aria-current={page === name ? 'page' : undefined} onClick={() => navigate(name)}><Icon/>{name}
-          {name==='Tagebuch' && large && <small aria-hidden="true">{format(day,{day:'2-digit',month:'2-digit',year:'numeric'})}</small>}
-        </button>;
-      })}</nav>
-      <div class="account">
-        <ProfileButton account={account}/>
-        <span class="grow" title={user.username}>{user.username}</span>
-        <button class="icon" aria-label="Abmelden" title="Abmelden" onClick={() => exit(true)}><LogOut/></button>
+  if (shield)
+    return (
+      <main class="auth">
+        <section class="panel stack">
+          <h1>Tresor gesperrt</h1>
+          {rescue ? (
+            <>
+              <p role="alert">
+                Änderungen sind nur in diesem Tab verfügbar. Lade vor dem Schließen das
+                verschlüsselte Backup herunter.
+              </p>
+              <button onClick={() => backupFile(rescue)}>Backup herunterladen</button>
+              <button
+                onClick={() => {
+                  if (confirm('Backup gesichert? Ungesicherte Änderungen gehen verloren.'))
+                    leave(false, false);
+                }}
+              >
+                Zur Anmeldung
+              </button>
+            </>
+          ) : error ? (
+            <>
+              <p role="alert">{error}</p>
+              <button onClick={() => run(async () => {})}>Erneut versuchen</button>
+            </>
+          ) : (
+            <p>Änderungen werden gesichert …</p>
+          )}
+        </section>
+      </main>
+    );
+  return (
+    <>
+      <Notifications {...notices} />
+      <div class="workspace" inert={busy} aria-busy={busy} onInputCapture={() => fail('')}>
+        <aside>
+          <Brand />
+          <nav>
+            {(Object.keys(pages) as Page[]).map((name) => {
+              const Icon = pages[name];
+              return (
+                <button
+                  aria-current={page === name ? 'page' : undefined}
+                  onClick={() => navigate(name)}
+                >
+                  <Icon />
+                  {name}
+                  {name === 'Tagebuch' && large && (
+                    <small aria-hidden="true">
+                      {format(day, { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                    </small>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+          <div class="account">
+            <ProfileButton account={account} />
+            <span class="grow" title={user.username}>
+              {user.username}
+            </span>
+            <button class="icon" aria-label="Abmelden" title="Abmelden" onClick={() => exit(true)}>
+              <LogOut />
+            </button>
+          </div>
+          <span class="status" role="status">
+            {status.clean ? <CloudCheck /> : <CloudUpload />}
+            {status.label}
+          </span>
+          <button class="lock" onClick={() => exit(false)} aria-label="Sperren">
+            <LockKeyhole />
+            <span>Sperren</span>
+          </button>
+        </aside>
+        <main>
+          {nav.back && (
+            <div class="workspace-back">
+              <button type="button" class="plain" onClick={() => history.back()}>
+                <ArrowLeft />
+                Zurück
+              </button>
+            </div>
+          )}
+          {page !== 'Tagebuch' && page !== 'Kalender' && (
+            <header class="row">
+              <h1>{page}</h1>
+            </header>
+          )}
+          {updateAvailable && <UpdateNotice reload={reload} />}
+          {(error || status.error) && (
+            <div role="alert" class="alert">
+              {error || status.error}
+              <div class="row wrap">
+                {status.error && !status.conflict && (
+                  <button
+                    onClick={() =>
+                      run(async () => {
+                        await sync.flush(true);
+                      })
+                    }
+                  >
+                    Erneut versuchen
+                  </button>
+                )}
+                <button onClick={() => run(backup)}>Backup exportieren</button>
+                {status.error && (
+                  <button onClick={() => exit(false)}>
+                    {status.conflict ? 'Serverstand laden' : 'Zur Anmeldung'}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+          {(page === 'Tagebuch' || page === 'Kalender') && (
+            <Journal
+              large={large}
+              enlarge={enlarge}
+              overview={page === 'Kalender'}
+              showCalendar={() => navigate('Kalender')}
+              writeDay={() => navigate('Tagebuch')}
+              book={book}
+              csrf={csrf}
+              day={day}
+              select={(day) => nav.navigate({ ...nav.current(), day }, true)}
+              openDay={openDay}
+              tabMode={account.value.tabMode}
+              defaultEditor={account.value.defaultEditor}
+              readOlderEntries={account.value.readOlderEntries}
+              openNote={(target) => {
+                const note = linkedNote(book.notes(), target);
+                if (note) chooseNote(note.id, account.value.defaultEditor);
+              }}
+              notes={() => navigate('Notizen')}
+              fields={() => navigate('Felder')}
+            />
+          )}
+          {page === 'Notizen' && (
+            <Notes
+              key={nav.restored}
+              account={account}
+              csrf={csrf}
+              book={book}
+              focus={focus}
+              id={noteId}
+              choose={chooseNote}
+              openDay={openDay}
+              initialMode={nav.route.noteMode}
+              rememberMode={nav.noteMode}
+            />
+          )}
+          {page === 'Felder' && <Fields book={book} />}
+          {page === 'Sicherung' && (
+            <section class="panel stack">
+              <h2>Verschlüsseltes Backup</h2>
+              <p>
+                Enthält alle Notizen, Bildanhänge, Tagesrückblicke, Felder und Antworten. Bewahre
+                die Datei getrennt vom Tresor-Passwort auf.
+              </p>
+              {book.images().length > 0 && (
+                <small>
+                  Bilder ohne Verweis bleiben bis zum nächsten regulären Entsperren im Tresor.
+                  Sichere sie bei Bedarf vorher.
+                </small>
+              )}
+              <button class="primary" onClick={() => run(backup)}>
+                <Download />
+                Backup herunterladen
+              </button>
+              <hr />
+              <h2>Wiederherstellen</h2>
+              <p>
+                Vor dem Ersetzen wird der aktuelle Stand als Backup heruntergeladen. Dein jetziges
+                Tresor-Passwort bleibt erhalten.
+              </p>
+              <form
+                autoComplete="off"
+                class="stack"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  restore(e.currentTarget);
+                }}
+              >
+                <label>
+                  Backup-Datei
+                  <input type="file" required accept=".diary" />
+                </label>
+                <Password label="Passwort des Backups" />
+                <button>
+                  <Upload />
+                  Backup prüfen
+                </button>
+              </form>
+              <h2>Passwörter</h2>
+              <PasswordChange
+                kind="Login"
+                change={(old, next) =>
+                  run(async () => {
+                    await changeLoginPassword(csrf, old, next);
+                    notices.show({ kind: 'success', title: 'Login-Passwort geändert' });
+                  })
+                }
+              />
+              <PasswordChange
+                kind="Tresor"
+                change={(old, next) =>
+                  run(async () => {
+                    await sync.changePassword(old, next);
+                    notices.show({ kind: 'success', title: 'Tresor-Passwort geändert' });
+                  })
+                }
+              />
+              <LicenseLinks />
+            </section>
+          )}
+          {page === 'Tagebuch' && (
+            <footer>
+              ← → Tag wechseln · ↑ ↓ Woche wechseln &nbsp; · &nbsp; Umschalt + ← → Monat wechseln
+              &nbsp; · &nbsp; H Heute &nbsp; · &nbsp; Strg / ⌘ + K Suche
+            </footer>
+          )}
+        </main>
       </div>
-      <span class="status" role="status">{status.clean ? <CloudCheck/> : <CloudUpload/>}{status.label}</span>
-      <button class="lock" onClick={() => exit(false)} aria-label="Sperren"><LockKeyhole/><span>Sperren</span></button>
-    </aside>
-    <main>
-      {nav.back && <div class="workspace-back">
-        <button type="button" class="plain" onClick={()=>history.back()}><ArrowLeft/>Zurück</button>
-      </div>}
-      {page!=='Tagebuch' && page!=='Kalender' && <header class="row"><h1>{page}</h1></header>}
-      {updateAvailable && <UpdateNotice reload={reload}/>}
-      {(error || status.error) && <div role="alert" class="alert">
-        {error || status.error}
-        <div class="row wrap">
-          {status.error && !status.conflict && <button onClick={() => run(async () => { await sync.flush(true); })}>Erneut versuchen</button>}
-          <button onClick={() => run(backup)}>Backup exportieren</button>
-          {status.error && <button onClick={() => exit(false)}>{status.conflict ? 'Serverstand laden' : 'Zur Anmeldung'}</button>}
-        </div>
-      </div>}
-      {(page === 'Tagebuch' || page === 'Kalender') && <Journal large={large} enlarge={enlarge} overview={page==='Kalender'}
-        showCalendar={()=>navigate('Kalender')} writeDay={()=>navigate('Tagebuch')}
-        book={book} csrf={csrf} day={day} select={day=>nav.navigate({...nav.current(),day},true)}
-        openDay={openDay} tabMode={account.value.tabMode} defaultEditor={account.value.defaultEditor}
-        readOlderEntries={account.value.readOlderEntries} openNote={target=>{
-        const note=linkedNote(book.notes(),target);
-        if (note) chooseNote(note.id,account.value.defaultEditor);
-      }} notes={() => navigate('Notizen')} fields={() => navigate('Felder')}/>}
-      {page === 'Notizen' && <Notes key={nav.restored} account={account} csrf={csrf} book={book} focus={focus}
-        id={noteId} choose={chooseNote} openDay={openDay} initialMode={nav.route.noteMode} rememberMode={nav.noteMode}/>}
-      {page === 'Felder' && <Fields book={book}/>}
-      {page === 'Sicherung' && <section class="panel stack">
-        <h2>Verschlüsseltes Backup</h2>
-        <p>Enthält alle Notizen, Bildanhänge, Tagesrückblicke, Felder und Antworten. Bewahre die Datei getrennt vom Tresor-Passwort auf.</p>
-        {book.images().length > 0 && <small>Bilder ohne Verweis bleiben bis zum nächsten regulären Entsperren im Tresor. Sichere sie bei Bedarf vorher.</small>}
-        <button class="primary" onClick={() => run(backup)}><Download/>Backup herunterladen</button>
-        <hr/>
-        <h2>Wiederherstellen</h2>
-        <p>Vor dem Ersetzen wird der aktuelle Stand als Backup heruntergeladen. Dein jetziges Tresor-Passwort bleibt erhalten.</p>
-        <form autoComplete="off" class="stack" onSubmit={e => {e.preventDefault(); restore(e.currentTarget);}}>
-          <label>Backup-Datei<input type="file" required accept=".diary"/></label>
-          <Password label="Passwort des Backups"/>
-          <button><Upload/>Backup prüfen</button>
-        </form>
-        <h2>Passwörter</h2>
-        <PasswordChange kind="Login" change={(old,next)=>run(async()=>{
-          await changeLoginPassword(csrf,old,next);
-          notices.show({kind:'success',title:'Login-Passwort geändert'});
-        })}/>
-        <PasswordChange kind="Tresor" change={(old,next)=>run(async()=>{
-          await sync.changePassword(old,next);
-          notices.show({kind:'success',title:'Tresor-Passwort geändert'});
-        })}/>
-        <LicenseLinks/>
-      </section>}
-      {page === 'Tagebuch' && <footer>← → Tag wechseln · ↑ ↓ Woche wechseln &nbsp; · &nbsp; Umschalt + ← → Monat wechseln &nbsp; · &nbsp; H Heute &nbsp; · &nbsp; Strg / ⌘ + K Suche</footer>}
-    </main>
-  </div></>;
+    </>
+  );
 }

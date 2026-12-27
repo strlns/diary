@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace Diary\Command;
@@ -51,7 +52,9 @@ final class UserCommand extends Command
             if ($this->action === 'delete') {
                 $storage = new Storage();
                 $id = $storage->query('SELECT id FROM users WHERE username=?', [$username])->fetchColumn();
-                if (!$id) throw new RuntimeException('Benutzer nicht gefunden.');
+                if (!$id) {
+                    throw new RuntimeException('Benutzer nicht gefunden.');
+                }
                 $question = new Question("Konto, Profil, Tresor und Bilder endgültig löschen? Zur Bestätigung $username eingeben: ");
                 if ((new QuestionHelper())->ask($input, $error, $question) !== $username) {
                     throw new RuntimeException('Bestätigung fehlt.');
@@ -74,7 +77,9 @@ final class UserCommand extends Command
                 $added = $storage->query('INSERT INTO users(id,username,password_hash)
                     SELECT coalesce(max(id),0)+1,?,? FROM (SELECT id FROM users UNION ALL SELECT id FROM retired_users) WHERE true
                     ON CONFLICT(username) DO NOTHING', [$username, $hash]);
-                if (!$added->rowCount()) throw new RuntimeException('Benutzer existiert bereits.');
+                if (!$added->rowCount()) {
+                    throw new RuntimeException('Benutzer existiert bereits.');
+                }
             } elseif (!$storage->query('UPDATE users SET password_hash=? WHERE username=?', [$hash, $username])->rowCount()) {
                 throw new RuntimeException('Benutzer nicht gefunden.');
             }
@@ -90,7 +95,9 @@ final class UserCommand extends Command
     {
         if ($input->getOption('stdin')) {
             $value = fgets(STDIN);
-            if ($value === false) throw new RuntimeException('Eingabe abgebrochen.');
+            if ($value === false) {
+                throw new RuntimeException('Eingabe abgebrochen.');
+            }
             return rtrim($value, "\r\n");
         }
         if ($input->isInteractive() && DIRECTORY_SEPARATOR === '/' && stream_isatty(STDIN)
@@ -99,7 +106,9 @@ final class UserCommand extends Command
         }
         $question = (new Question($label))->setHidden(true)->setHiddenFallback(false)->setTrimmable(false);
         $value = (new QuestionHelper())->ask($input, $error, $question);
-        if (!is_string($value)) throw new RuntimeException('Eingabe abgebrochen.');
+        if (!is_string($value)) {
+            throw new RuntimeException('Eingabe abgebrochen.');
+        }
         return $value;
     }
 
@@ -118,7 +127,9 @@ final class UserCommand extends Command
             $pipes,
             env_vars: [],
         );
-        if (!is_resource($process)) throw new RuntimeException('Verdeckte Eingabe konnte nicht gestartet werden.');
+        if (!is_resource($process)) {
+            throw new RuntimeException('Verdeckte Eingabe konnte nicht gestartet werden.');
+        }
         try {
             $value = stream_get_contents($pipes[1], 74);
         } finally {
@@ -151,14 +162,24 @@ final class UserCommand extends Command
 
         try {
             $directory = \diary_storage() . "/attachments/$id";
-            if (!is_dir($directory) && !is_link($directory)) return;
-            if (realpath($directory) !== $directory) throw new RuntimeException();
-            foreach (new FilesystemIterator($directory) as $entry) {
-                if (!$entry instanceof \SplFileInfo) throw new RuntimeException();
-                if ($entry->isLink() || !$entry->isFile() ||
-                    !preg_match('~^(?:\.lock|' . Attachments::ID . '\.bin)$~D', $entry->getFilename()) || !unlink($entry->getPathname())) throw new RuntimeException();
+            if (!is_dir($directory) && !is_link($directory)) {
+                return;
             }
-            if (!rmdir($directory)) throw new RuntimeException();
+            if (realpath($directory) !== $directory) {
+                throw new RuntimeException();
+            }
+            foreach (new FilesystemIterator($directory) as $entry) {
+                if (!$entry instanceof \SplFileInfo) {
+                    throw new RuntimeException();
+                }
+                if ($entry->isLink() || !$entry->isFile() ||
+                    !preg_match('~^(?:\.lock|' . Attachments::ID . '\.bin)$~D', $entry->getFilename()) || !unlink($entry->getPathname())) {
+                    throw new RuntimeException();
+                }
+            }
+            if (!rmdir($directory)) {
+                throw new RuntimeException();
+            }
         } catch (Throwable) {
             throw new RuntimeException("Konto gelöscht. Bildordner attachments/$id manuell prüfen.");
         }

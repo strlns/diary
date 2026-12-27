@@ -8,11 +8,11 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:18746',
     channel: process.env.DIARY_BROWSER || 'chrome',
-    viewport: { width: 1400, height: 980 }
+    viewport: { width: 1400, height: 980 },
   },
   webServer: {
     command: 'node tests/server.mjs',
     url: 'http://127.0.0.1:18746',
-    gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 }
-  }
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
+  },
 });

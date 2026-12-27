@@ -1,8 +1,11 @@
 #!/usr/bin/env php
 <?php
+
 declare(strict_types=1);
 
-if (PHP_SAPI !== 'cli') exit(1);
+if (PHP_SAPI !== 'cli') {
+    exit(1);
+}
 require dirname(__DIR__) . '/src/bootstrap.php';
 
 use Diary\Command\UserCommand;
@@ -10,6 +13,8 @@ use Diary\Command\Operations;
 use Symfony\Component\Console\Application;
 
 $app = new Application('diary');
-foreach (['add', 'password', 'delete'] as $action) $app->addCommand(new UserCommand($action));
+foreach (['add', 'password', 'delete'] as $action) {
+    $app->addCommand(new UserCommand($action));
+}
 Operations::register($app);
 $app->run();

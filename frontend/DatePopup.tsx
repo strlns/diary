@@ -9,8 +9,8 @@ export function DatePopup({
   accept,
   close,
   coords,
-  touch=matchMedia('(pointer:coarse)').matches,
-  selection=false,
+  touch = matchMedia('(pointer:coarse)').matches,
+  selection = false,
 }: {
   host: HTMLElement;
   options: string[];
@@ -32,17 +32,22 @@ export function DatePopup({
       e.stopPropagation();
     }
     const hide = () => close();
-    const outside=(event:PointerEvent)=>{
-      if (event.target instanceof Node && !box.contains(event.target) && !host.contains(event.target)) hide();
+    const outside = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !box.contains(event.target) &&
+        !host.contains(event.target)
+      )
+        hide();
     };
-    const stop=followAnchor(box,coords,{observe:host,touch,selection:touch && selection});
+    const stop = followAnchor(box, coords, { observe: host, touch, selection: touch && selection });
     host.addEventListener('keydown', key, true);
-    if (selection) host.ownerDocument.addEventListener('pointerdown',outside,true);
+    if (selection) host.ownerDocument.addEventListener('pointerdown', outside, true);
     else host.addEventListener('blur', hide);
     return () => {
       stop();
       host.removeEventListener('keydown', key, true);
-      host.ownerDocument.removeEventListener('pointerdown',outside,true);
+      host.ownerDocument.removeEventListener('pointerdown', outside, true);
       host.removeEventListener('blur', hide);
     };
   });
@@ -53,13 +58,14 @@ export function DatePopup({
           class="date-hint"
           type="button"
           tabIndex={-1}
-          aria-current={i===index}
+          aria-current={i === index}
           onPointerDown={(e) => e.preventDefault()}
           onClick={() => accept(i)}
         >
           {date}
         </button>
       ))}
-    </div>, document.body
+    </div>,
+    document.body,
   );
 }

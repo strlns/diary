@@ -11,18 +11,18 @@ Build. Auf dem Webserver läuft PHP. Das gebaute Frontend läuft im Browser.
 
 ## Projektstruktur
 
-| Pfad | Inhalt |
-| --- | --- |
-| `src/` | PHP-Backend mit HTTP-Controllern, Konsolenbefehlen und SQLite-Zugriff. |
-| `frontend/` | TypeScript und CSS für die Browser-App. Vite bündelt diese Dateien. |
-| `templates/` | HTML-Einstieg, Boot-Skript, Manifest und App-Symbole. |
-| `public/` | Webroot für die lokale Vorschau. Enthält den PHP-Einstieg und die fertigen Browser-Dateien unter `assets/`. |
-| `dist/apache/` | Fertiges Serverpaket mit `httpdocs/diary/` und privatem App-Ordner daneben. |
-| `npm-packages/`, `php-packages/` | Eingecheckte Paketarchive für die Offline-Installation. |
-| `node_modules/`, `vendor/` | Lokal installierte npm- bzw. Composer-Abhängigkeiten. |
-| `bin/` | `console` für die App-Verwaltung, `build.mjs` für das Paket, `deploy.mjs` für den Upload. `deploy-config.mjs` liest die Zieleinstellungen. |
-| `var/` | Private Daten, Sitzungen und Logs der lokalen App. |
-| `tests/` | Tests für Browser, Backend und Serverpaket. |
+| Pfad                             | Inhalt                                                                                                                                     |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/`                           | PHP-Backend mit HTTP-Controllern, Konsolenbefehlen und SQLite-Zugriff.                                                                     |
+| `frontend/`                      | TypeScript und CSS für die Browser-App. Vite bündelt diese Dateien.                                                                        |
+| `templates/`                     | HTML-Einstieg, Boot-Skript, Manifest und App-Symbole.                                                                                      |
+| `public/`                        | Webroot für die lokale Vorschau. Enthält den PHP-Einstieg und die fertigen Browser-Dateien unter `assets/`.                                |
+| `dist/apache/`                   | Fertiges Serverpaket mit `httpdocs/diary/` und privatem App-Ordner daneben.                                                                |
+| `npm-packages/`, `php-packages/` | Eingecheckte Paketarchive für die Offline-Installation.                                                                                    |
+| `node_modules/`, `vendor/`       | Lokal installierte npm- bzw. Composer-Abhängigkeiten.                                                                                      |
+| `bin/`                           | `console` für die App-Verwaltung, `build.mjs` für das Paket, `deploy.mjs` für den Upload. `deploy-config.mjs` liest die Zieleinstellungen. |
+| `var/`                           | Private Daten, Sitzungen und Logs der lokalen App.                                                                                         |
+| `tests/`                         | Tests für Browser, Backend und Serverpaket.                                                                                                |
 
 ## Build
 

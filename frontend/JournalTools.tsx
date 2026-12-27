@@ -35,14 +35,14 @@ const tools = [
 ] as const;
 
 export function JournalTools({ input }: { input: RefObject<HTMLTextAreaElement> }) {
-  const [calendar,setCalendar]=useState<{from:number;to:number;label:string}>();
+  const [calendar, setCalendar] = useState<{ from: number; to: number; label: string }>();
   function insert(prefix: string, suffix?: string) {
     const el = input.current!;
     el.focus();
     const { value, selectionStart: start, selectionEnd: end } = el;
-    const label=value.slice(start,end);
-    if (prefix==='[' && selectedDay(label)) {
-      setCalendar({from:start,to:end,label});
+    const label = value.slice(start, end);
+    if (prefix === '[' && selectedDay(label)) {
+      setCalendar({ from: start, to: end, label });
       return;
     }
     const line = value.lastIndexOf('\n', start - 1) + 1;
@@ -64,57 +64,68 @@ export function JournalTools({ input }: { input: RefObject<HTMLTextAreaElement> 
     }
     if (suffix) el.setSelectionRange(from + prefix.length, from + prefix.length + selected.length);
   }
-  return (<>
-    <div
-      class="tools journal-tools"
-      role="group"
-      aria-label="Markdown-Werkzeuge"
-      onMouseDown={(e) => e.preventDefault()}
-    >
-      {tools.map(([label, Icon, before, after]) => (
-        <button
-          type="button"
-          class="icon"
-          title={label}
-          aria-label={label}
-          onClick={() => insert(before, after)}
-        >
-          <Icon />
-        </button>
-      ))}
-      {(
-        [
-          ['Rückgängig', Undo2, 'undo'],
-          ['Wiederholen', Redo2, 'redo'],
-        ] as const
-      ).map(([label, Icon, command]) => (
-        <button
-          type="button"
-          class="icon"
-          title={label}
-          aria-label={label}
-          onClick={() => {
+  return (
+    <>
+      <div
+        class="tools journal-tools"
+        role="group"
+        aria-label="Markdown-Werkzeuge"
+        onMouseDown={(e) => e.preventDefault()}
+      >
+        {tools.map(([label, Icon, before, after]) => (
+          <button
+            type="button"
+            class="icon"
+            title={label}
+            aria-label={label}
+            onClick={() => insert(before, after)}
+          >
+            <Icon />
+          </button>
+        ))}
+        {(
+          [
+            ['Rückgängig', Undo2, 'undo'],
+            ['Wiederholen', Redo2, 'redo'],
+          ] as const
+        ).map(([label, Icon, command]) => (
+          <button
+            type="button"
+            class="icon"
+            title={label}
+            aria-label={label}
+            onClick={() => {
+              input.current?.focus();
+              document.execCommand(command);
+            }}
+          >
+            <Icon />
+          </button>
+        ))}
+      </div>
+      {calendar && (
+        <DateInsert
+          table={false}
+          selected={calendar.label}
+          linkByDefault
+          close={() => {
+            setCalendar(undefined);
             input.current?.focus();
-            document.execCommand(command);
           }}
-        >
-          <Icon />
-        </button>
-      ))}
-    </div>
-    {calendar && <DateInsert table={false} selected={calendar.label} linkByDefault
-      close={()=>{setCalendar(undefined);input.current?.focus();}}
-      insert={(dates,range)=>{
-        const el=input.current!;
-        if (el.value.slice(calendar.from,calendar.to)!==calendar.label) throw Error('Auswahl geändert. Markiere das Datum erneut.');
-        el.focus();
-        el.setSelectionRange(calendar.from,calendar.to);
-        const text=range?dates.join('\n'):dates[0];
-        if(!document.execCommand('insertText',false,text)){
-          el.setRangeText(text,calendar.from,calendar.to,'end');
-          el.dispatchEvent(new Event('input',{bubbles:true}));
-        }
-      }}/>}
+          insert={(dates, range) => {
+            const el = input.current!;
+            if (el.value.slice(calendar.from, calendar.to) !== calendar.label)
+              throw Error('Auswahl geändert. Markiere das Datum erneut.');
+            el.focus();
+            el.setSelectionRange(calendar.from, calendar.to);
+            const text = range ? dates.join('\n') : dates[0];
+            if (!document.execCommand('insertText', false, text)) {
+              el.setRangeText(text, calendar.from, calendar.to, 'end');
+              el.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+          }}
+        />
+      )}
     </>
   );
 }

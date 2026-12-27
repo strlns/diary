@@ -11,7 +11,10 @@ export function useUpdateAvailable() {
       checking = true;
       try {
         const response = await fetch('./', {
-          method:'HEAD', cache:'no-store', redirect:'error', signal:AbortSignal.timeout(10000)
+          method: 'HEAD',
+          cache: 'no-store',
+          redirect: 'error',
+          signal: AbortSignal.timeout(10000),
         });
         const release = response.headers.get('X-Diary-Release');
         if (response.ok && release && /^[a-f0-9]{64}$/.test(release)) {
@@ -19,7 +22,9 @@ export function useUpdateAvailable() {
         }
       } catch {
         // A failed check must not interrupt editing or local recovery.
-      } finally { checking = false; }
+      } finally {
+        checking = false;
+      }
     }
     function restored(event: PageTransitionEvent) {
       if (event.persisted) void check();

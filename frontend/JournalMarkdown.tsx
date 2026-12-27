@@ -14,61 +14,150 @@ import type { NoteTarget } from './noteLinks';
 import { VisualEditor } from './VisualEditor';
 import { VisualDiaryTools } from './VisualDiaryTools';
 
-export function JournalMarkdown({book,csrf,day,openNote,openDay,tabMode,defaultEditor,readOnly}:{
-  book:Book; csrf:string; day:string; openNote:(target:NoteTarget)=>void; openDay:(day:string)=>void; tabMode:'cursor'|'line';
-  defaultEditor:DefaultEditor; readOnly:boolean;
+export function JournalMarkdown({
+  book,
+  csrf,
+  day,
+  openNote,
+  openDay,
+  tabMode,
+  defaultEditor,
+  readOnly,
+}: {
+  book: Book;
+  csrf: string;
+  day: string;
+  openNote: (target: NoteTarget) => void;
+  openDay: (day: string) => void;
+  tabMode: 'cursor' | 'line';
+  defaultEditor: DefaultEditor;
+  readOnly: boolean;
 }) {
-  const [revision,refresh]=useState(0);
-  const [selected,show]=useState<MarkdownMode>();
-  const mode=readOnly ? 'read' : selected ?? defaultEditor;
-  useLayoutEffect(()=>show(undefined),[defaultEditor]);
-  const raw=useRef<HTMLTextAreaElement>(null);
-  const hidden=useRef<HTMLDivElement>(null);
-  const source=useRef<EditorView>();
-  const body=book.entry(day);
-  useLayoutEffect(()=>{
-    if (mode!=='visual') return;
-    const view=new EditorView({
-      parent:hidden.current!,
-      doc:book.entry(day),
-      extensions:[history(),markdown({extensions:[GFM,legacyWiki],addKeymap:false}),EditorView.cspNonce.of(document.getElementById('app')!.dataset.styleNonce!)],
-      dispatchTransactions(transactions,active) {
-        const updated=transactions.at(-1)?.state;
-        if (updated && transactions.some(tr=>tr.docChanged) && !book.setEntry(day,updated.sliceDoc())) return;
+  const [revision, refresh] = useState(0);
+  const [selected, show] = useState<MarkdownMode>();
+  const mode = readOnly ? 'read' : (selected ?? defaultEditor);
+  useLayoutEffect(() => show(undefined), [defaultEditor]);
+  const raw = useRef<HTMLTextAreaElement>(null);
+  const hidden = useRef<HTMLDivElement>(null);
+  const source = useRef<EditorView>();
+  const body = book.entry(day);
+  useLayoutEffect(() => {
+    if (mode !== 'visual') return;
+    const view = new EditorView({
+      parent: hidden.current!,
+      doc: book.entry(day),
+      extensions: [
+        history(),
+        markdown({ extensions: [GFM, legacyWiki], addKeymap: false }),
+        EditorView.cspNonce.of(document.getElementById('app')!.dataset.styleNonce!),
+      ],
+      dispatchTransactions(transactions, active) {
+        const updated = transactions.at(-1)?.state;
+        if (
+          updated &&
+          transactions.some((tr) => tr.docChanged) &&
+          !book.setEntry(day, updated.sliceDoc())
+        )
+          return;
         active.update(transactions);
-      }
+      },
     });
-    source.current=view;
-    return ()=>{source.current=undefined;view.destroy();};
-  },[mode,book,day]);
+    source.current = view;
+    return () => {
+      source.current = undefined;
+      view.destroy();
+    };
+  }, [mode, book, day]);
 
-  return <section class="journal-markdown">
-    <MarkdownTabs mode={mode} defaultEditor={defaultEditor} readOnly={readOnly} change={next=>{
-      show(next);
-      if (next==='source' && !matchMedia('(pointer:coarse)').matches)
-        requestAnimationFrame(()=>raw.current?.focus({preventScroll:true}));
-    }}/>
-    <div hidden ref={hidden}/>
-    <div class="paper-content">
-    {mode==='source' && <JournalSource raw={raw} body={body} save={value=>book.setEntry(day,value)} read={()=>book.entry(day)}/>}
-    {mode==='read' && <NoteArticle book={book} csrf={csrf} body={body} open={openNote} openDay={openDay} empty="Kein Tagesrückblick."/>}
-    {mode==='visual' && <div class="visual-note">
-      <VisualEditor key={revision} book={book} openNote={openNote} openDay={openDay} source={()=>source.current} write={()=>show('source')} tabMode={tabMode}
-        tools={(block,selection,focus,selectedLink)=>{
-          const view=source.current;
-          return view && <VisualDiaryTools view={view} block={block} selection={selection} focus={focus}
-            selectedLink={selectedLink} book={book} close={()=>refresh(n=>n+1)}/>;
+  return (
+    <section class="journal-markdown">
+      <MarkdownTabs
+        mode={mode}
+        defaultEditor={defaultEditor}
+        readOnly={readOnly}
+        change={(next) => {
+          show(next);
+          if (next === 'source' && !matchMedia('(pointer:coarse)').matches)
+            requestAnimationFrame(() => raw.current?.focus({ preventScroll: true }));
         }}
-        renderImage={(host,markdown,save)=>{
-          render(<InlineVisualImage props={{book,csrf,open:openNote,openDay}} raw={markdown} save={save}/>,host);
-          return ()=>render(null,host);
-        }}
-        renderMarkdown={(host,markdown,_locate,inline)=>{
-          render(<NoteArticle book={book} csrf={csrf} body={markdown} visualPreview inline={inline} open={openNote} openDay={openDay}/>,host);
-          return ()=>render(null,host);
-        }}/>
-    </div>}
-    </div>
-    <ResizeHandle pane="paper"/>
-  </section>;
+      />
+      <div hidden ref={hidden} />
+      <div class="paper-content">
+        {mode === 'source' && (
+          <JournalSource
+            raw={raw}
+            body={body}
+            save={(value) => book.setEntry(day, value)}
+            read={() => book.entry(day)}
+          />
+        )}
+        {mode === 'read' && (
+          <NoteArticle
+            book={book}
+            csrf={csrf}
+            body={body}
+            open={openNote}
+            openDay={openDay}
+            empty="Kein Tagesrückblick."
+          />
+        )}
+        {mode === 'visual' && (
+          <div class="visual-note">
+            <VisualEditor
+              key={revision}
+              book={book}
+              openNote={openNote}
+              openDay={openDay}
+              source={() => source.current}
+              write={() => show('source')}
+              tabMode={tabMode}
+              tools={(block, selection, focus, selectedLink) => {
+                const view = source.current;
+                return (
+                  view && (
+                    <VisualDiaryTools
+                      view={view}
+                      block={block}
+                      selection={selection}
+                      focus={focus}
+                      selectedLink={selectedLink}
+                      book={book}
+                      close={() => refresh((n) => n + 1)}
+                    />
+                  )
+                );
+              }}
+              renderImage={(host, markdown, save) => {
+                render(
+                  <InlineVisualImage
+                    props={{ book, csrf, open: openNote, openDay }}
+                    raw={markdown}
+                    save={save}
+                  />,
+                  host,
+                );
+                return () => render(null, host);
+              }}
+              renderMarkdown={(host, markdown, _locate, inline) => {
+                render(
+                  <NoteArticle
+                    book={book}
+                    csrf={csrf}
+                    body={markdown}
+                    visualPreview
+                    inline={inline}
+                    open={openNote}
+                    openDay={openDay}
+                  />,
+                  host,
+                );
+                return () => render(null, host);
+              }}
+            />
+          </div>
+        )}
+      </div>
+      <ResizeHandle pane="paper" />
+    </section>
+  );
 }

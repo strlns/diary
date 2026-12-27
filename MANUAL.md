@@ -379,16 +379,16 @@ alle Einträge, Felder und Notizen.
 Die folgenden Befehle im privaten App-Ordner `diary-app-data/` mit PHP ab 8.2
 ausführen. Im lokalen Checkout steht dieselbe Konsole zur Verfügung.
 
-| Befehl | Aufgabe |
-| --- | --- |
-| `php bin/console user:add NAME` | Erstes Login anlegen. Das getrennte Tresor-Passwort legst du im Browser fest. |
-| `php bin/console user:password NAME` | Login-Passwort ändern. Bestehende Anmeldungen laufen bei der nächsten Anfrage aus. |
-| `php bin/console user:delete NAME` | Das Konto mit seinem Tresor und den Anhängen nach Eingabe des Kontonamens löschen. Vorher sichern. |
-| `php bin/console system:check` | PHP-Umgebung und Schreibrechte aus SSH-Sicht prüfen. |
-| `php bin/console system:maintain` | Sitzungen und Anmeldeversuche pflegen und verfügbaren Speicher prüfen. |
-| `php bin/console backup:create ZIELORDNER` | SQLite-Datenbank und Anhänge in einem privaten Zielverzeichnis sichern. |
-| `php bin/console images:cleanup --dry-run --user NAME` | Fällige Bildlöschungen für ein Konto anzeigen. |
-| `php bin/console system:release` | Versionswert des Pakets für den Vergleich mit `X-Diary-Release` ausgeben. |
+| Befehl                                                 | Aufgabe                                                                                            |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `php bin/console user:add NAME`                        | Erstes Login anlegen. Das getrennte Tresor-Passwort legst du im Browser fest.                      |
+| `php bin/console user:password NAME`                   | Login-Passwort ändern. Bestehende Anmeldungen laufen bei der nächsten Anfrage aus.                 |
+| `php bin/console user:delete NAME`                     | Das Konto mit seinem Tresor und den Anhängen nach Eingabe des Kontonamens löschen. Vorher sichern. |
+| `php bin/console system:check`                         | PHP-Umgebung und Schreibrechte aus SSH-Sicht prüfen.                                               |
+| `php bin/console system:maintain`                      | Sitzungen und Anmeldeversuche pflegen und verfügbaren Speicher prüfen.                             |
+| `php bin/console backup:create ZIELORDNER`             | SQLite-Datenbank und Anhänge in einem privaten Zielverzeichnis sichern.                            |
+| `php bin/console images:cleanup --dry-run --user NAME` | Fällige Bildlöschungen für ein Konto anzeigen.                                                     |
+| `php bin/console system:release`                       | Versionswert des Pakets für den Vergleich mit `X-Diary-Release` ausgeben.                          |
 
 Die interaktive Passworteingabe ist verdeckt. Wenn `stty` fehlt, nutzt sie
 Bashs `read -s`. Für Skripte liest `--stdin` Passwort und Wiederholung als zwei

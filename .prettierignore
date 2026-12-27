@@ -6,3 +6,9 @@ var/
 test-results/
 package-lock.json
 tooling/package-lock.json
+npm-packages/
+php-packages/
+tests/evidence/
+experiments/
+concepts-archive/
+THIRD_PARTY_NOTICES.md
