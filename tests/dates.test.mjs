@@ -22,8 +22,8 @@ test('Date choices use local days, next weekdays and valid German dates', async 
   assert.equal(dateChoices('montag',new Date(2025,0,3,12))[0].date,'Mo, 06.01.2025');
   assert.equal(date('montag'),'Mo, 06.01.2025');
   assert.equal(date('Di'),'Di, 31.12.2024');
-  assert.equal(date('d+2'),'Mi, 01.01.2025');
-  assert.equal(date('d-1'),'So, 29.12.2024');
+  assert.equal(date('d+2'),undefined);
+  assert.equal(date('d-1'),undefined);
   assert.equal(date('+3'),undefined);
   assert.equal(date('-2'),undefined);
   assert.equal(date('29.2.'),'Do, 29.02.2024');
@@ -49,8 +49,10 @@ test('Contextual dates respect weekdays, nearby years and leap days', async () =
 });
 
 test('Plain weekdays follow the plan and keep the typed prefix', async ()=>{
-  const {completeDate,dateFragment} = await import('../frontend/noteDates.ts');
+  const {completeDate,dateFragment,dateOptions} = await import('../frontend/noteDates.ts');
   const friday = new Date(2025,0,3,12);
+  assert.deepEqual(dateOptions('Sonntag','',friday),['Sonntag, 29.12.2024','Sonntag, 05.01.2025']);
+  assert.deepEqual(dateOptions('Freitag','',friday),['Freitag, 27.12.2024','Freitag, 10.01.2025']);
   const plan = 'Montag, 21.12.2026: [Salatrezept](diary-note:example)';
   for (const prefix of ['Dienstag','Dienstag,','Dienstag, ','Dienstag, 2','Dienstag, 22','Dienstag, 22.','Dienstag, 22.12.20']) {
     assert.equal(dateFragment.exec('- '+prefix)?.[1],prefix);

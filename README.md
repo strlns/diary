@@ -180,23 +180,22 @@ auf anderen Geräten nach dem erneuten Laden.
   Das Ziel enthält immer das Jahr, auch wenn der sichtbare Text es auslässt.
   Markiere ein Datum, um es beim Verlinken zu übernehmen. Ohne Bestätigung
   bleibt der eingegebene Text unverändert.
-- Tippe `@heute`, `@morgen`, `@übermorgen` oder `@gestern` und bestätige mit
-  Enter. Auch `@d+3` (in drei Tagen), `@d-2`, `@montag` (nächster Montag),
-  `@24.12.` (laufendes Jahr) und `@24.12.2026` ergänzen das Datum samt
-  Wochentag. Mit `@` zählt immer der nächste Termin ab morgen. Freitags liegt
-  `@montag` drei Tage in der Zukunft, montags sieben. Die früheren Kurzformen
-  `@+3` und `@-2` bleiben als normaler Text stehen.
+- Auch `heute`, `gestern`, `morgen` und `übermorgen` zeigen Vorschläge.
+  Bei ausgeschriebenen Wochentagen im Fließtext steht der letzte Termin
+  vor dem kommenden. Eingaben mit `@` bleiben normaler Text.
 - Im Markdown-Editor und unter „Visuell“ zeigt `24.12.` zuerst das Datum
   mit Jahreszahl und danach eine Variante mit Wochentag. `1.1` bleibt
   ohne Vorschlag. Bei einem vorangehenden Datum auf derselben Listenebene
   oder in derselben Tabellenspalte übernimmt der Vorschlag dessen Format.
 - Schon bei `Montag` oder `Mo,` erscheint der nächste passende Wochentag
-  nach dem vorherigen Datum, ohne Bezug ab morgen. Bei `Montag, 21.`
+  nach dem vorherigen Datum, wenn es einen solchen Bezugspunkt gibt. Bei `Montag, 21.`
   oder `Mo, 21.` zählt das nächstgelegene passende Datum.
   In Listen und Tabellen dient das vorherige Datum auf derselben Ebene bzw.
   in derselben Spalte als Bezugspunkt. Nach dem 20. genügt dort auch `21.`.
-  Tippen oder Strg/⌘ + Enter ergänzt den fehlenden Teil. Esc verwirft den
-  Vorschlag. Enter und Tab behalten ihre normale Funktion.
+  Tab oder ein Tipp übernimmt die Auswahl, die Pfeiltasten wechseln sie.
+  Esc schließt die Liste und gibt Tab wieder frei. Pfeil runter zeigt die
+  Liste am passenden Datum erneut. Im visuellen Editor lässt sich Text mit
+  Kalenderlinks direkt weiterbearbeiten. In „Lesen“ öffnet der Link den Tag.
 - Eine Liste mit MO, MI, FR schlägt wieder MO vor. Auch wiederholte
   Wochenmuster werden auf derselben Listenebene erkannt. Tab übernimmt den
   Vorschlag. Enter lässt ihn aus.

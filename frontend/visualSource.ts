@@ -1,5 +1,6 @@
 import { Marked, type Token } from 'marked';
 import type { EditorView as SourceView } from '@codemirror/view';
+import { calendarDate } from './noteDates';
 import { imageId, imageSize } from './imageMarkdown';
 
 
@@ -13,6 +14,7 @@ export type VisualBlock = { from:number; to:number; text:string; locked:boolean 
 function supported(token: Token) {
   let valid=true;
   parser.walkTokens([token], t=>{
+    if (t.type==='link' && 'href' in t && String(t.href).startsWith('diary-day:') && calendarDate(String(t.href).slice(10))) return;
     if (!editable.has(t.type) || (t.type==='text' && t.raw.includes('[['))) valid=false;
   });
   return valid;

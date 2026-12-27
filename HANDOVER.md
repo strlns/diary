@@ -64,3 +64,15 @@ Die Ordnerauswahl zeigt vollständige Pfade wie `Archiv/2026`. Der Ordnerfilter 
 - „Tagebuch“ zeigt einen kompakten Monatskalender und auf dem Desktop die Einträge des Monats. „Kalender“ hat eine eigene Monats-, Wochen- und Listenansicht mit Tagesvorschau. Die Suche in Tagesrückblicken bleibt deaktiviert.
 - [ ] Visuellen Editor auf echten iOS- und Android-Geräten mit Bildschirmtastatur, Auswahl, Fotos, verschachtelten Aufgaben und Undo prüfen.
 - [ ] Offen, niedrigste Priorität — Bringt ein Tagfilter für Kalendereinträge und Notizen zusätzlich zu Ordnern genug Nutzen? Falls ja, Tags separat pflegen. Keine Tags aus Text oder Markdown-Überschriften ableiten.
+
+## Datumsvorschläge und visueller Editor
+
+- [x] Kalenderlinks im visuellen Text bearbeitbar halten. Beim Übernehmen eines Datumsvorschlags mitten im Absatz bleibt der Cursor hinter dem Link. Enter und Backspace bearbeiten den Text.
+- [x] Datumsvorschläge in Markdown und Visuell mit Tab übernehmen, mit Esc schließen und mit Pfeil runter erneut öffnen. Offene Vorschläge mit den Pfeiltasten durchgehen.
+- [x] Bei ausgeschriebenen Wochentagen im Fließtext zuerst den letzten und dann den kommenden Termin anbieten. Datierte Listen und Tabellen behalten ihren Kontext.
+- [x] Die Datumskurzformen mit `@` entfernen. Vorhandener Text und gespeicherte Kalenderlinks bleiben erhalten.
+
+## Für die nächste HANDOVER besprechen
+
+- [ ] PHP-Analyse und Repository-Struktur klären. Der JS-Aufruf unter `tooling/` prüft derzeit nur PHP-Syntax. Vorschlag sind statische Analyse mit PHPStan über Composer und eine kleinere Verzeichnisstruktur. Entscheiden, ob Routing, HTTP und CLI einen Einstieg in Symfony 7.4 LTS rechtfertigen.
+- [ ] Den Update-Ablauf für lokale npm-Archive vereinfachen. Vorschlag ist ein reproduzierbarer Befehl für Archive, Lockfile und Lizenzhinweise mit anschließender Offline-Prüfung.

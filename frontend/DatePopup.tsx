@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import { datePopupKey } from './dateHint';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 export function DatePopup({
   host,
@@ -13,6 +14,7 @@ export function DatePopup({
   close: () => void;
   coords: () => { top: number; left: number; bottom: number } | undefined;
 }) {
+  const [index, select] = useState(0);
   const popup = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const box = popup.current;
@@ -30,10 +32,8 @@ export function DatePopup({
         ) + 'px';
     }
     function key(e: KeyboardEvent) {
-      if (e.isComposing) return;
-      if (e.key === 'Escape') close();
-      else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) accept(0);
-      else return;
+      if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      if (!datePopupKey(e.key, options.length, index, accept, close, select)) return;
       e.preventDefault();
       e.stopPropagation();
     }
@@ -56,6 +56,8 @@ export function DatePopup({
         <button
           class="date-hint"
           type="button"
+          tabIndex={-1}
+          aria-current={i===index}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => accept(i)}
         >

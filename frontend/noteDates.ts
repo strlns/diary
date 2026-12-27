@@ -133,7 +133,6 @@ export function dateChoices(input: string, today = new Date()) {
   const month = today.getMonth();
   const day = today.getDate();
   const offset = (days: number) => new Date(year,month,day+days,12);
-  if (/^d[+-]\d{1,3}$/.test(term)) return [{name:term,date:writtenDate(offset(Number(term.slice(1))))}];
   const parts = /^(\d{1,2})\.(\d{1,2})(?:\.(\d{4})?)?$/.exec(term);
   if (parts) {
     const [,d,m,y] = parts;
@@ -252,7 +251,12 @@ export function dateOptions(fragment:string, previous='', today=new Date()) {
   if (!numeric) {
     if (/^\d+\.\d+$/.test(fragment)) return [];
     const result=completeDate(fragment,previous,today);
-    return result ? [result] : [];
+    if (!result) return [];
+    const weekday=names.indexOf(fragment.toLowerCase());
+    if (weekday<0 || nextDate(previous,today)) return [result];
+    const days=(today.getDay()-weekday+7)%7 || 7;
+    const past=offsetDays(today,-days);
+    return past.getFullYear()>=1000 ? [fragment+', '+writtenDate(past,true,false),result] : [result];
   }
   const [,day,month,partial]=numeric;
   const sample=readDate(previous,today);

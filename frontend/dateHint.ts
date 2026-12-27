@@ -4,17 +4,16 @@ import { EditorView, keymap, showTooltip, type Tooltip } from '@codemirror/view'
 import { suggestedLink, dateChoices, dateOptions, dateFragment, listPrefix } from './noteDates';
 import { tableCell } from './noteTable';
 
-export function dateTrigger(prefix:string, shortcuts:boolean) {
-  return (shortcuts && /(?:^|\s)(@[\p{L}\d.+-]{1,14})$/u.exec(prefix)) ||
-    dateFragment.exec(prefix) || /(?:^|[\s|(])(heute|gestern|morgen|übermorgen)$/i.exec(prefix);
+export function dateTrigger(prefix:string) {
+  return dateFragment.exec(prefix) || /(?:^|[\s|(])(heute|gestern|morgen|übermorgen)$/i.exec(prefix);
 }
 
-export function dateHintAt(state: EditorState, shortcuts=false) {
+export function dateHintAt(state: EditorState) {
   const {head,empty} = state.selection.main;
   if (!empty) return;
   const line = state.doc.lineAt(head);
   const prefix = state.sliceDoc(Math.max(line.from,head-36),head);
-  const match = dateTrigger(prefix,shortcuts);
+  const match = dateTrigger(prefix);
   if (!match || /[\p{L}\d.]/u.test(state.sliceDoc(head,head+1))) return;
   let previous = '';
   for (let node = syntaxTree(state).resolveInner(head,-1); node.parent; node = node.parent) {
@@ -33,41 +32,60 @@ export function dateHintAt(state: EditorState, shortcuts=false) {
     }
   }
   const fragment=match[1];
-  const options=fragment.startsWith('@') || /^(heute|gestern|morgen|übermorgen)$/i.test(fragment)
-    ? dateChoices(fragment.replace(/^@/,'')).slice(0,3).map(choice=>choice.date)
+  const options=/^(heute|gestern|morgen|übermorgen)$/i.test(fragment)
+    ? dateChoices(fragment).slice(0,3).map(choice=>choice.date)
     : dateOptions(fragment,previous);
   if (options.length) return {pos:head,from:head-fragment.length,fragment,options,links:options.map(label=>suggestedLink(label,previous))};
 }
 
-const dismiss = StateEffect.define<null>();
-const field = StateField.define<ReturnType<typeof dateHintAt>>({
+export function datePopupKey(key:string, length:number, index:number, accept:(i:number)=>void,
+    close:()=>void, select:(i:number)=>void) {
+  switch (key) {
+    case 'Escape': close(); break;
+    case 'Tab': accept(index); break;
+    case 'ArrowDown': select((index+1)%length); break;
+    case 'ArrowUp': select((index+length-1)%length); break;
+    default: return false;
+  }
+  return true;
+}
+
+type Hint = NonNullable<ReturnType<typeof dateHintAt>> & {index:number};
+const setHint = StateEffect.define<Hint|undefined>();
+const field = StateField.define<Hint|undefined>({
   create:()=>undefined,
   update(value,tr) {
-    if (tr.effects.some(e=>e.is(dismiss))) return;
-    if (tr.docChanged) return tr.isUserEvent('input.type') ? dateHintAt(tr.state) : undefined;
+    for (const effect of tr.effects) if (effect.is(setHint)) return effect.value;
+    if (tr.docChanged) {
+      const hint=tr.isUserEvent('input.type') && dateHintAt(tr.state);
+      return hint ? {...hint,index:0} : undefined;
+    }
     return tr.selection ? undefined : value;
   }
 });
 
-function accept(view: EditorView,index=0) {
+function accept(view: EditorView,index:number) {
   const item = view.state.field(field);
-  if (!item || view.composing) return false;
+  if (!item || view.composing) return;
   const insert=item.links[index];
   view.dispatch({changes:{from:item.from,to:item.pos,insert},selection:{anchor:item.from+insert.length},scrollIntoView:true});
   view.focus();
-  return true;
 }
 
 export const dateHint = [
   field,
-  keymap.of([
-    {key:'Mod-Enter',run:accept},
-    {key:'Escape',run:view=>{
-      if (!view.state.field(field)) return false;
-      view.dispatch({effects:dismiss.of(null)});
-      return true;
-    }}
-  ]),
+  keymap.of(['Tab','Escape','ArrowDown','ArrowUp'].map(key=>({key,run(view:EditorView) {
+    if (view.composing) return false;
+    const hint=view.state.field(field);
+    const set=(value:Hint|undefined)=>view.dispatch({effects:setHint.of(value)});
+    if (hint) return datePopupKey(key,hint.options.length,hint.index,
+      i=>accept(view,i),()=>set(undefined),i=>set({...hint,index:i}));
+    if (key!=='ArrowDown') return false;
+    const available=dateHintAt(view.state);
+    if (!available) return false;
+    set({...available,index:0});
+    return true;
+  }}))),
   showTooltip.compute([field],(state): Tooltip|null => {
     const item = state.field(field);
     if (!item) return null;
@@ -77,7 +95,9 @@ export const dateHint = [
       item.options.forEach((date,index)=>{
         const button=document.createElement('button');
         button.type='button';
+        button.tabIndex=-1;
         button.className='date-hint';
+        button.setAttribute('aria-current',String(index===item.index));
         button.textContent=date;
         button.onmousedown=e=>e.preventDefault();
         button.onclick=()=>{ if (view.state.field(field)===item) accept(view,index); };

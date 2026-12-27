@@ -174,7 +174,7 @@ test('nested folders and pins survive rename and reload, visual dates stay in pl
   await page.keyboard.type('.');
   await expect(page.locator('.visual-dates button')).toHaveCount(2);
   expect((await editor.boundingBox())!.y).toBe(y);
-  await page.keyboard.press('ControlOrMeta+Enter');
+  await page.keyboard.press('Tab');
   await expect(editor.locator('[data-day]')).toHaveCount(1);
   await expect(editor).toHaveText(/Plan 1\.1\.\d{4}/);
 });
@@ -801,9 +801,9 @@ test('Markdown editor retains history across preview and completes local links, 
   await expect(lines.last()).toHaveText('- [ ]');
   await key.press('Enter');
   await key.press('Enter');
-  await key.type('@mor');
-  await expect(suggestion).toHaveText('@morgen');
-  await key.press('Enter');
+  await key.type('morgen');
+  await expect(page.locator('.date-hint')).toBeVisible();
+  await key.press('Tab');
   await expect(lines.last()).toHaveText(/^\[[A-Z][a-z], \d\d\.\d\d\.\d{4}\]\(diary-day:\d{4}-\d\d-\d\d\)$/);
   await button(page,'Tabelle einfügen').click();
   await button(page,'Datum einfügen').click();
@@ -1206,9 +1206,8 @@ test('quiet date hints, mobile register and calendar tables', async ({page},info
   await expect(editor).toHaveText(/tag, 1\.1\.\d{4}|Mittwoch, 1\.1\.\d{4}/);
   await key.press('ControlOrMeta+a');
   await key.type('@d+3');
-  await expect(page.locator('.cm-completionLabel')).toHaveText('@d+3');
-  await key.press('Enter');
-  await expect(editor).toHaveText(/^\[[A-Z][a-z], \d\d\.\d\d\.\d{4}\]\(diary-day:\d{4}-\d\d-\d\d\)$/);
+  await expect(hint).toHaveCount(0);
+  await expect(editor).toHaveText('@d+3');
   await key.press('ControlOrMeta+a');
   await key.type('- Montag, 21.12.2026: [Salatrezept](diary-note:example)');
   await key.press('Enter');
@@ -1218,7 +1217,7 @@ test('quiet date hints, mobile register and calendar tables', async ({page},info
   await expect(hint).toHaveText('Dienstag, 22.12.2026');
   await key.type('22.');
   await expect(hint).toHaveText('Dienstag, 22.12.2026');
-  await key.press('ControlOrMeta+Enter');
+  await key.press('Tab');
   await expect(editor.locator('.cm-line').last()).toHaveText('- [Dienstag, 22.12.2026](diary-day:2026-12-22)');
   await key.press('ControlOrMeta+a');
   await key.type('- So, 20.12.2026: Start');
@@ -1226,7 +1225,7 @@ test('quiet date hints, mobile register and calendar tables', async ({page},info
   await key.type('Mo, 21.');
   await expect(hint).toHaveText('Mo, 21.12.2026');
   await page.screenshot({path:info.outputPath('hint.png')});
-  await key.press('ControlOrMeta+Enter');
+  await key.press('Tab');
   await expect(editor.locator('.cm-line').last()).toHaveText('- [Mo, 21.12.2026](diary-day:2026-12-21)');
   await key.press('ControlOrMeta+z');
   await expect(editor.locator('.cm-line').last()).toHaveText('- Mo, 21.');
@@ -1267,8 +1266,7 @@ test('quiet date hints, mobile register and calendar tables', async ({page},info
   await button(page,'Hilfe zum Editor').click();
   const help = page.getByRole('dialog',{name:'Schreibhilfe'});
   await help.getByText('Datum und Wochentage').click();
-  await expect(help).toContainText('Freitags in drei Tagen, montags in sieben');
-  await expect(help).toContainText('@d+3');
+  await expect(help).toContainText('zuerst der letzte Freitag');
   await page.screenshot({path:info.outputPath('help.png')});
   await key.press('Escape');
   await expect(help).toBeHidden();
@@ -2130,7 +2128,7 @@ test('visual diary tools reuse link, date, image and note workflows',async ({pag
   await page.getByLabel('Mit Tagebuch verlinken').check();
   await button(page,'Einfügen').click();
   expect(await exported()).toContain('(diary-day:2026-12-24)');
-  const dayLink=visible.locator('button[data-day="2026-12-24"]');
+  const dayLink=visible.locator('[data-day="2026-12-24"]');
   await dayLink.evaluate(element=>{
     const range=document.createRange();
     range.selectNodeContents(element);
@@ -2332,7 +2330,7 @@ test('date suggestions in both journal modes, preserving literal shortcuts',asyn
     await button(page,mode).click();
     const editor=mode==='Visuell'?visual:raw;
     await editor.click();
-    for(const word of ['gestern','12.12.','heute','Dienstag','@d+7']){
+    for(const word of ['gestern','12.12.','heute','Dienstag']){
       await editor.press('ControlOrMeta+a');
       await page.keyboard.type(word);
       await expect(hint).toBeVisible();
@@ -2342,12 +2340,42 @@ test('date suggestions in both journal modes, preserving literal shortcuts',asyn
     await editor.press('ControlOrMeta+a');
     await page.keyboard.type('heute');
     const date=await hint.innerText();
-    await editor.press('ControlOrMeta+Enter');
+    await editor.press('Tab');
     await button(page,'MD bearbeiten').click();
     const [,d,m,y]=date.match(/(\d+)\.(\d+)\.(\d{4})/)!;
     await expect(raw).toHaveValue('['+date+'](diary-day:'+y+'-'+m+'-'+d+')');
     await raw.fill('');
   }
+  await raw.fill('Am  war ich im Zoo.\n\nDanach.');
+  await button(page,'Visuell').click();
+  const sentence=visual.locator('p').first();
+  await sentence.click();
+  await sentence.evaluate(p=>getSelection()!.collapse(p.firstChild,3));
+  await page.keyboard.type('Freitag');
+  const dates=page.locator('.date-hint');
+  await expect(dates).toHaveCount(2);
+  await visual.press('Escape');
+  await expect(dates).toHaveCount(0);
+  await visual.press('ArrowDown');
+  await expect(dates).toHaveCount(2);
+  await visual.press('ArrowDown');
+  const upcoming=await dates.nth(1).textContent();
+  await expect(dates.nth(1)).toHaveAttribute('aria-current','true');
+  await visual.press('Tab');
+  await expect(sentence).toHaveText('Am '+upcoming+' war ich im Zoo.');
+  await page.keyboard.type(' wirklich');
+  await expect(sentence).toHaveText('Am '+upcoming+' wirklich war ich im Zoo.');
+  await expect(sentence.locator('[data-day]')).toHaveText(upcoming!);
+  await button(page,'MD bearbeiten').click();
+  await button(page,'Visuell').click();
+  await sentence.click();
+  await sentence.evaluate(p=>getSelection()!.collapse(p,p.childNodes.length));
+  await visual.press('Enter');
+  await expect(visual.locator('p')).toHaveCount(3);
+  await visual.press('Backspace');
+  await expect(visual.locator('p')).toHaveCount(2);
+  await expect(visual).toBeFocused();
+  await button(page,'MD bearbeiten').click();
   await raw.fill('29.02.2024');
   await raw.selectText();
   await button(page,'Link einfügen').click();

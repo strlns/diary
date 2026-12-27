@@ -57,7 +57,7 @@ export function JournalMarkdown({book,day,openNote,openDay,tabMode}:{
             selectedLink={selectedLink} book={book} close={()=>refresh(n=>n+1)}/>;
         }}
         renderMarkdown={(host,markdown)=>{
-          render(<NoteArticle book={book} body={markdown} open={openNote} openDay={openDay}/>,host);
+          render(<NoteArticle book={book} body={markdown} visualPreview open={openNote} openDay={openDay}/>,host);
           return ()=>render(null,host);
         }}/>
     </div>}

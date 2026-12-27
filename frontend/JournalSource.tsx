@@ -54,13 +54,12 @@ export function JournalSource({
   read: () => string;
 }) {
   const [hint, show] = useState<ReturnType<typeof dateHintAt>>();
-  function changed(input: HTMLTextAreaElement, composing: boolean) {
-    if (!save(input.value)) input.value = read();
+  function suggestions(input: HTMLTextAreaElement, composing: boolean) {
     const pos = input.selectionStart;
     if (
       composing ||
       pos !== input.selectionEnd ||
-      !dateTrigger(input.value.slice(Math.max(0, pos - 36), pos), true)
+      !dateTrigger(input.value.slice(Math.max(0, pos - 36), pos))
     ) {
       show(undefined);
       return;
@@ -70,7 +69,9 @@ export function JournalSource({
       selection: { anchor: pos },
       extensions: [language],
     });
-    show(dateHintAt(state, true));
+    const available=dateHintAt(state);
+    show(available);
+    return !!available;
   }
   function accept(index: number) {
     const input = raw.current!;
@@ -98,15 +99,24 @@ export function JournalSource({
         rows={4}
         value={body}
         placeholder="Was möchtest du festhalten?"
-        onInput={(e) => changed(e.currentTarget, e.isComposing)}
+        onInput={(e) => {
+          if (!save(e.currentTarget.value)) e.currentTarget.value = read();
+          suggestions(e.currentTarget,e.isComposing);
+        }}
         onPointerDown={() => show(undefined)}
         onScroll={() => show(undefined)}
         onKeyDown={(e) => {
+          if (e.key==='ArrowDown' && !hint && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey &&
+              suggestions(e.currentTarget,e.isComposing)) {
+            e.preventDefault();
+            return;
+          }
           if (/^(Arrow|Home|End|Page)/.test(e.key)) show(undefined);
         }}
       />
       {hint && raw.current && (
         <DatePopup
+          key={hint.pos+hint.fragment}
           host={raw.current}
           options={hint.options}
           accept={accept}

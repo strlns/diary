@@ -81,20 +81,12 @@ export function HelpPage() {
 function EditorTopics({expanded=false}:{expanded?:boolean}) {
   return <>
         <Topic expanded={expanded} icon={CalendarDays} title="Datum und Wochentage">
-          <p>Tippe <code>Montag</code>, <code>Mo,</code> oder <code>Montag, 21.</code> und wähle den Vorschlag oder drücke <kbd>Strg/⌘ + Enter</kbd>.
-            Bestätigte Datumsangaben verlinken auf den Tag im Tagebuch. Schreib weiter oder drücke Esc, um den Vorschlag zu ignorieren.</p>
+          <p>Tippe <code>Montag</code>, <code>Mo,</code> oder <code>Montag, 21.</code> und übernimm den Vorschlag mit <kbd>Tab</kbd> oder per Tipp. Mit Pfeil hoch und runter wechselst du den Vorschlag.
+            Bestätigte Datumsangaben verlinken auf den Tag im Tagebuch. Esc schließt die Liste. Pfeil runter öffnet sie am gleichen Datum wieder.</p>
           <p>Markiere ein Datum, um es beim Verlinken zu übernehmen. Wähle am Kalendersymbol „Mit Tagebuch verlinken“ für ein Datum oder einen Zeitraum. In „Lesen“ öffnet der Link den Tag. Der Linktext ist frei wählbar, etwa <code>[Ausflug](diary-day:2026-12-24)</code>.</p>
           <p>In Listen und Tabellenspalten zählt der nächste passende Wochentag nach dem vorherigen Datum. Nach dem 20. genügt auch <code>21.</code></p>
           <p>Bei <code>24.12.</code> erscheint nach dem zweiten Punkt die Jahreszahl. Listen und Tabellen übernehmen das Format des vorherigen Datums. Mit Esc schließt du die Vorschläge.</p>
-          <p>Ohne vorheriges Datum schlägt <code>Montag</code> den nächsten Montag vor. Freitags in drei Tagen, montags in sieben.</p>
-          <p>Die Vorschläge mit <code>@</code> übernimmst du mit Enter oder per Tipp.</p>
-          <dl>
-            <dt>@montag</dt><dd>Nächster Montag ab morgen, unabhängig von der Liste. Auch für andere Wochentage.</dd>
-            <dt>@heute</dt><dd>Auch @gestern, @morgen und @übermorgen.</dd>
-            <dt>@d+3</dt><dd>In drei Tagen ab heute.</dd>
-            <dt>@d-2</dt><dd>Vor zwei Tagen.</dd>
-            <dt>@24.12.</dt><dd>Im laufenden Jahr. Für ein anderes Jahr etwa @24.12.2028 eingeben.</dd>
-          </dl>
+          <p>Im Fließtext erscheint bei <code>Freitag</code> zuerst der letzte Freitag, darunter der kommende. Auch <code>heute</code>, <code>gestern</code>, <code>morgen</code> und <code>übermorgen</code> zeigen einen Vorschlag.</p>
         </Topic>
         <Topic expanded={expanded} icon={CalendarDays} title="Wochenpläne kopieren">
           <p>Markiere Zeilen mit mindestens zwei aufsteigenden Datumsangaben und wähle „Zeitraum kopieren“. Die Kopie steht unter dem Original. Nach dem Einfügen aus der Zwischenablage gibt es „Eingefügte Daten anpassen“.</p>

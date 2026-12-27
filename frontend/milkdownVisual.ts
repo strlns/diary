@@ -16,4 +16,4 @@ export {
 export { baseKeymap, setBlockType, toggleMark } from '@milkdown/prose/commands';
 export { liftListItem, sinkListItem } from '@milkdown/prose/schema-list';
 export { Fragment } from '@milkdown/prose/model';
-export { $nodeSchema } from '@milkdown/utils';
+export { $nodeSchema, $markSchema } from '@milkdown/utils';

@@ -372,7 +372,7 @@ export function NoteEditor({book,note,notes,preview,createLinked,move,account,ch
     {processing && <small aria-live="polite">Bild wird verschlüsselt …</small>}
     {error && <p role="alert">{error}</p>}
     <div class="editor" ref={host}/>
-    <small class="note-hints"><span><b>[[</b> Notiz</span><span><b>Montag</b> Datum</span><span><b>@d+3</b> in 3 Tagen</span><span><b>Esc → Tab</b> Editor verlassen</span></small>
+    <small class="note-hints"><span><b>[[</b> Notiz</span><span><b>Montag</b> Datum</span><span><b>Esc → Tab</b> Editor verlassen</span></small>
     </div>
   </div>;
 }

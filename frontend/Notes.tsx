@@ -131,9 +131,9 @@ function Preview(props:PreviewProps) {
   return <NoteArticle {...props} body={displayed} article={article}/>;
 }
 
-export function NoteArticle({ book, csrf, body, open, openDay, article, resize, empty = "Diese Notiz ist leer." }: {
+export function NoteArticle({ book, csrf, body, open, openDay, article, resize, visualPreview, empty = "Diese Notiz ist leer." }: {
   book?:Book; csrf?:string; body:string; open:(target:NoteTarget)=>void; openDay:(day:string)=>void;
-  article?:{current:HTMLElement|null}; resize?:()=>void; empty?:string;
+  article?:{current:HTMLElement|null}; resize?:()=>void; visualPreview?:boolean; empty?:string;
 }) {
   const local=useRef<HTMLElement>(null);
   const host=article ?? local;
@@ -141,6 +141,10 @@ export function NoteArticle({ book, csrf, body, open, openDay, article, resize, 
     const titles=new Map(book?.notes().map(note=>[note.link_id,note.title]));
     return markdown(body,id=>titles.get(id));
   },[body,book]);
+  useLayoutEffect(()=>{
+    if (visualPreview) host.current?.querySelectorAll<HTMLElement>('[data-day],[data-wiki],a[data-link-source]')
+      .forEach(link=>{link.tabIndex=-1;});
+  },[rendered,visualPreview]);
   useLayoutEffect(() => {
     const slots=host.current!.querySelectorAll<HTMLElement>('span[data-image]');
     if (!slots.length || !book || !csrf) return;
@@ -266,7 +270,7 @@ function VisualNote(props:PreviewProps & {
           if (view && block) resize({block,doc:view.state.doc});
         };
         const editableImage=standaloneImage({text:raw,from:0,to:raw.length,locked:true});
-        render(<NoteArticle {...props} body={raw} resize={editableImage ? changeSize : undefined}/>,host);
+        render(<NoteArticle {...props} body={raw} visualPreview resize={editableImage ? changeSize : undefined}/>,host);
         return ()=>render(null,host);
       }}
       tools={(block,selection,focus,selectedLink)=>{

@@ -1,4 +1,5 @@
 import { DatePopup } from './DatePopup';
+import { calendarDate } from './noteDates';
 import { dateHintAt } from './dateHint';
 import { Bold, Italic, Strikethrough, CodeXml, Quote, List, ListOrdered, ListChecks,
   IndentIncrease, IndentDecrease, Minus, Undo2, Redo2, FileCode } from 'lucide-preact';
@@ -65,7 +66,7 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
     extendListItemSchemaForTask, strikethroughAttr, strikethroughSchema, remarkGFMPlugin, commonmarkRemark,
     remarkPreserveEmptyLinePlugin, splitListItemCommand, syncListOrderPlugin,
     taskCheckboxPlugin, toggleBlockquoteCommand, toggleBulletListCommand, toggleOrderedListCommand, toggleTaskListCommand,
-    baseKeymap, setBlockType, toggleMark, liftListItem, sinkListItem, NodeSelection, TextSelection, Fragment, $nodeSchema
+    baseKeymap, setBlockType, toggleMark, liftListItem, sinkListItem, NodeSelection, TextSelection, Fragment, $nodeSchema, $markSchema
   }=kit;
 
   const locations=new WeakMap<HTMLElement,()=>VisualBlock|undefined>();
@@ -79,9 +80,29 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
   const check=()=>{
     if (!live || !source.dom.isConnected || source.state.doc!==snapshot) throw Error(stale);
   };
+  const calendarLink=$markSchema('calendar_link',()=>({
+    attrs:{href:{},title:{default:null}},
+    inclusive:false,
+    toDOM:mark=>['span',{'data-day':mark.attrs.href.slice(10),class:'visual-day-link'},0],
+    parseMarkdown:{
+      match:node=>node.type==='link' && typeof node.url==='string' &&
+        node.url.startsWith('diary-day:') && !!calendarDate(node.url.slice(10)),
+      runner:(state,node,type)=>{
+        state.openMark(type,{href:node.url,title:node.title ?? null});
+        state.next(node.children);
+        state.closeMark(type);
+      }
+    },
+    toMarkdown:{
+      match:mark=>mark.type.name==='calendar_link',
+      runner:(state,mark)=>{state.withMark(mark,'link',undefined,{url:mark.attrs.href,title:mark.attrs.title});}
+    }
+  }));
   const preservedMarkdown=$nodeSchema('preserved_markdown',()=>({
     group:'block',
     atom:true,
+    selectable:false,
+    isolating:true,
 
     attrs:{raw:{}},
     toDOM:()=>['div'],
@@ -116,6 +137,9 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
           locations.set(dom,locate);
           const destroy=renderMarkdown(dom,node.attrs.raw,locate);
           dom.addEventListener('mousedown',e=>{
+            if (e.target instanceof Element && e.target.closest('[data-day],[data-wiki],a[data-link-source]')) e.preventDefault();
+          });
+          dom.addEventListener('mousedown',e=>{
             if (e.button!==0 || !imageClipboard || !imageReference(node.attrs.raw) ||
                 !(e.target instanceof HTMLImageElement)) return;
             const pos=getPos();
@@ -147,6 +171,14 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
           v.dispatch(v.state.tr.insertText(tabMode==='line'?'  ':'	',from)); return true;
         }
         if (e.metaKey || e.ctrlKey || e.altKey) return false;
+        const {$head,empty}=v.state.selection;
+        if (empty && $head.depth===1 && (key==='backspace' || key==='delete')) {
+          const backward=key==='backspace';
+          const atEdge=backward ? !$head.parentOffset : $head.parentOffset===$head.parent.content.size;
+          const index=$head.index(0)+(backward ? -1 : 1);
+          // Keep the caret in text beside an image or another protected block.
+          if (atEdge && v.state.doc.maybeChild(index)?.type.name==='preserved_markdown') return true;
+        }
         if (key==='enter') {
           structure=true;
           try {
@@ -168,7 +200,7 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
         }
       }
     });
-  }).use([preservedMarkdown,docSchema,textSchema,paragraphAttr,paragraphSchema,headingIdGenerator,headingAttr,headingSchema,
+  }).use([preservedMarkdown,calendarLink,docSchema,textSchema,paragraphAttr,paragraphSchema,headingIdGenerator,headingAttr,headingSchema,
     hardbreakAttr,hardbreakSchema,blockquoteAttr,blockquoteSchema,codeBlockAttr,codeBlockSchema,hrAttr,hrSchema,
     bulletListAttr,bulletListSchema,orderedListAttr,orderedListSchema,listItemAttr,listItemSchema,
     emphasisAttr,emphasisSchema,strongAttr,strongSchema,inlineCodeAttr,inlineCodeSchema,
@@ -305,9 +337,21 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
   function insertDate(from:number,to:number,insert:string) {
     try {
       check();
-      applySource(source.state.update({changes:{from,to,insert},selection:{anchor:from+insert.length},
-        annotations:isolateHistory.of('full')}));
-      fail('');
+      if (!view || view.composing) return;
+      const {state}=view;
+      const end=state.selection.from;
+      const start=end-(to-from);
+      const paragraph=parseMarkdown(insert)?.firstChild;
+      if (!paragraph?.isTextblock || start<state.selection.$from.start()) return;
+      const inherited=state.doc.resolve(start).marksAcross(state.doc.resolve(end)) ?? [];
+      const nodes:Node[]=[];
+      paragraph.forEach(node=>nodes.push(node.mark(inherited.reduce((marks,mark)=>mark.addToSet(marks),node.marks))));
+      const transaction=state.tr.replaceWith(start,end,Fragment.fromArray(nodes));
+      transaction.setSelection(TextSelection.create(transaction.doc,start+paragraph.content.size));
+      transaction.setStoredMarks(null);
+      structure=true;
+      try { dispatch(transaction.scrollIntoView()); }
+      finally { structure=false; }
     } catch (e) { fail(e instanceof Error ? e.message : unavailable); }
   }
 
@@ -387,6 +431,13 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
   }
   function selectedLink():VisualLink|undefined {
     check();
+    const rangeInSource=sourceRange();
+    if (rangeInSource) {
+      const {from,to}=rangeInSource;
+      const raw=source.state.sliceDoc(from,to);
+      const link=/^\[([^\]\n]+)\]\((diary-day:\d{4}-\d\d-\d\d)\)$/.exec(raw);
+      if (link) return {from,to,label:link[1],target:link[2]};
+    }
     const selection=getSelection();
     if (!selection || selection.rangeCount!==1 || selection.isCollapsed) return;
     const range=selection.getRangeAt(0);
@@ -537,8 +588,20 @@ export function VisualEditor({source,...props}: Omit<Parameters<typeof VisualDoc
 function VisualDates({prose,source,point,insert}:{insert:(from:number,to:number,text:string)=>void;prose:EditorView;source:SourceView;point:number}) {
   const state=prose.state;
   const [dismissed,dismiss]=useState<typeof state>();
-  const hint=state!==dismissed && prose.hasFocus()
-    ? dateHintAt(source.state.update({selection:{anchor:point}}).state,true) : undefined;
+  const available=prose.hasFocus()
+    ? dateHintAt(source.state.update({selection:{anchor:point}}).state) : undefined;
+  const hint=state!==dismissed ? available : undefined;
+  useLayoutEffect(()=>{
+    function reopen(e:KeyboardEvent) {
+      if (!available || hint || prose.composing || e.isComposing || e.key!=='ArrowDown' ||
+          e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      dismiss(undefined);
+    }
+    prose.dom.addEventListener('keydown',reopen,true);
+    return ()=>prose.dom.removeEventListener('keydown',reopen,true);
+  });
   function accept(index:number) {
     if (!hint || prose.state!==state || prose.composing) return;
     const end=state.selection.from, start=end-hint.fragment.length;
@@ -546,6 +609,6 @@ function VisualDates({prose,source,point,insert}:{insert:(from:number,to:number,
     insert(hint.from,hint.pos,hint.links[index]);
     prose.focus();
   }
-  return hint ? <DatePopup host={prose.dom} options={hint.options} accept={accept}
+  return hint ? <DatePopup key={hint.pos+hint.fragment} host={prose.dom} options={hint.options} accept={accept}
     close={()=>dismiss(state)} coords={()=>prose.isDestroyed ? undefined : prose.coordsAtPos(prose.state.selection.from)}/> : null;
 }
