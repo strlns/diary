@@ -445,8 +445,8 @@ direkte Bearbeitung verwendet die App die Tabellenschemata und Befehle von
 Milkdown und ProseMirror. Sie erhalten ausschließlich eine Tabellenstruktur
 mit Textknoten. Der gespeicherte Notiztext bleibt Markdown. Die zugehörigen
 npm-Archive samt transitiven Paketen liegen in `vendor/`. Das Lockfile verweist
-auf die Dateien und enthält die Integritätswerte. Bei Updates diese Verweise,
-die Archive und THIRD_PARTY_NOTICES.md gemeinsam aktualisieren.
+auf die Dateien und enthält die Integritätswerte. Der Update-Befehl pflegt
+die Archive, das Lockfile und die npm-Lizenzhinweise gemeinsam.
 
 Lokal Composer, PHP ab 8.2 und Node 24 verwenden. Für die Browserprüfungen Chrome installieren.
 Mit diesen Voraussetzungen funktioniert die Installation auch ohne Netz.
@@ -462,6 +462,27 @@ Alle npm-Archive einschließlich plattformspezifischer Pakete liegen in
 Pfade in `package-lock.json`. `node --test tests/vendor.test.mjs` prüft
 die Vollständigkeit und Integrität. Symfony 7.4 LTS stellt HTTP-Routing und
 Konsolenbefehle bereit. Die Composer-Archive liegen in `php-packages/`.
+### npm-Abhängigkeiten aktualisieren
+
+Mit Node 24, npm und `tar` eine oder mehrere bestehende direkte Abhängigkeiten
+auf eine exakte Zielversion setzen. Scoped-Paketnamen und Entwicklungsabhängigkeiten
+werden unterstützt.
+
+```sh
+npm run deps:update -- --dry-run preact@10.29.8 typescript@5.9.3
+npm run deps:update -- preact@10.29.8 typescript@5.9.3
+npm run deps:check
+```
+
+Die Beispielversionen durch die gewünschten Zielversionen ersetzen. Der Update-Schritt
+braucht Netz für die npm-Registry. Er übernimmt die vorhandenen lokalen Archive,
+lädt neue Archive, prüft deren Integrität und erzeugt die npm-Lizenzhinweise
+in `THIRD_PARTY_NOTICES.md`. Nach einer erfolgreichen Offline-Installation mit
+leerem Cache übernimmt er die Änderungen und entfernt ersetzte Archive.
+`--dry-run` führt dieselben Prüfungen in einem temporären Verzeichnis aus.
+`deps:check` prüft die Archive und die Lizenzhinweise im aktuellen Checkout
+ohne Netz. Die vier Bestandteile gemeinsam committen, wenn sich die Version ändert.
+
 Mit nvm im Projektordner `nvm use` ausführen, falls die Shell die Version
 aus `.nvmrc` beim Verzeichniswechsel nicht automatisch aktiviert.
 Prettier und ESLint gehören zu den devDependencies. Der Build übernimmt

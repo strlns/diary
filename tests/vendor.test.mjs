@@ -22,3 +22,10 @@ test('Composer archives match the offline production and development lock', () =
     assert.equal(createHash('sha1').update(bytes).digest('hex'),pkg.dist.shasum,pkg.name);
   }
 });
+
+test('npm notices reflect the local production archives', async () => {
+  const { npmNotices, replaceNpmNotices } = await import('../bin/npm-update.mjs');
+  const lock=JSON.parse(readFileSync('package-lock.json','utf8'));
+  const current=readFileSync('THIRD_PARTY_NOTICES.md','utf8');
+  assert.equal(replaceNpmNotices(current,npmNotices('.',lock)),current);
+});

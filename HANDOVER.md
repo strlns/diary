@@ -19,8 +19,8 @@ Ziel ist eine vollständige Umstellung des PHP-Backends auf Symfony 7.4 LTS in e
 
 ## npm-Vendoring
 
-- [ ] Einen reproduzierbaren Update-Befehl für gezielte Versionsänderungen einrichten. Er aktualisiert Lockfile, lokale Archive und Lizenzhinweise gemeinsam. Versionsangaben bleiben in `package.json`, lokale Auflösungen im Lockfile.
-- [ ] Nach Updates Vollständigkeit und Integrität prüfen und `npm ci --offline --no-audit` aus einem frischen Clone mit leerem Cache ausführen.
+- [x] Gezielte Updates laufen über `npm run deps:update -- paket@VERSION`. Der Befehl aktualisiert Manifest, Lockfile, lokale Archive und npm-Lizenzhinweise gemeinsam. `--dry-run` prüft die Vorschau.
+- [x] `npm run deps:check` prüft alle Archive und die npm-Lizenzhinweise. Der Update-Befehl verlangt erfolgreiches `npm ci --offline --no-audit` mit leerem Cache, bevor er Änderungen übernimmt.
 
 ## Weitere offene Punkte
 
