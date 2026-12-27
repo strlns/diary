@@ -225,6 +225,12 @@ test('calendar overview shares the selected day with both diary editors', async 
   await page.screenshot({ path: info.outputPath('calendar.png') });
   await button(page, 'Woche').click();
   await expect(page.locator('.day')).toHaveCount(7);
+  await button(page, 'Im Tagebuch öffnen').click();
+  await expect(page.locator('.day[aria-pressed=true]')).toHaveCount(1);
+  await expect(button(page, 'Nächster Monat')).toBeVisible();
+  await button(page, 'Kalender öffnen').click();
+  await expect(button(page, 'Woche')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.day')).toHaveCount(7);
   await button(page, 'Liste').click();
   await expect(page.locator('.entry-list button')).toHaveCount(2);
   await page.locator('.entry-list button').filter({ hasText: '22.12.2026' }).click();
@@ -253,6 +259,14 @@ test('calendar overview shares the selected day with both diary editors', async 
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
     ),
   ).toBe(true);
+  await button(page, 'Kalender').click();
+  for (const name of ['Liste', 'Woche', 'Monat']) {
+    await button(page, name).click();
+    await page.reload();
+    await unlock(page);
+    await button(page, 'Kalender').click();
+    await expect(button(page, name)).toHaveAttribute('aria-pressed', 'true');
+  }
 });
 
 test('nested folders and pins survive rename and reload, visual dates stay in place', async ({

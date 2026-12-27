@@ -41,7 +41,8 @@ speichert nur die Maße lokal für alle Konten auf diesem Gerät.
   Der Rahmen markiert heute, die ausgefüllte Kachel die Auswahl.
   „Kalenderzeichen“ erklärt die eigenen Symbole.
 - Unter „Kalender“ kannst du den Monat, eine Woche oder eine Liste der Tage
-  mit Einträgen ansehen. Wähle einen Tag für die Vorschau und wechsle mit
+  mit Einträgen ansehen. Der Browser merkt sich die letzte Ansicht.
+  Wähle einen Tag für die Vorschau und wechsle mit
   „Im Tagebuch öffnen“ direkt zum Tagesformular.
 - Unter „Felder“ die sechs Startfelder anpassen, sortieren, ergänzen oder
   archivieren. „Falls leer“ zeigt bei unbeantworteten aktiven Ja/Nein-Fragen das gewählte Zeichen, auch an Tagen ohne Eintrag. Es wird keine Antwort angelegt. Unter „Alle Emojis“ stehen die lokalen Unicode-18-Daten mit Suche und Kategorien bereit. Die Darstellung hängt von den installierten Schriften ab. „Offen“ entfernt die Antwort, „Nein“ ist eine eigene Antwort.

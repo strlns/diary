@@ -22,6 +22,19 @@ type Props = {
   write: () => void;
 };
 const modes = { Monat: CalendarDays, Woche: CalendarRange, Liste: List };
+type CalendarMode = keyof typeof modes;
+const modeKey = 'diary.layout.calendarMode';
+
+function savedMode(): CalendarMode {
+  try {
+    const mode = localStorage.getItem(modeKey);
+    if (mode === 'Woche' || mode === 'Liste') return mode;
+  } catch {
+    // Storage may be disabled.
+  }
+  return 'Monat';
+}
+
 const shortDate = new Intl.DateTimeFormat('de-DE', {
   weekday: 'short',
   day: '2-digit',
@@ -46,7 +59,17 @@ function excerpt(text: string) {
 }
 
 export function Calendar({ book, month, day, overview, jump, shift, expand, write }: Props) {
-  const [mode, choose] = useState<keyof typeof modes>('Monat');
+  const [selectedMode, setMode] = useState<CalendarMode>(savedMode);
+  const mode = overview ? selectedMode : 'Monat';
+  function choose(next: CalendarMode) {
+    setMode(next);
+    try {
+      localStorage.setItem(modeKey, next);
+    } catch {
+      // The switch still works without persistent storage.
+    }
+  }
+
   const week = mode === 'Woche';
   const first = week ? day : month + '-01';
   const lead = (date(first).getDay() + 6) % 7;
@@ -234,7 +257,7 @@ export function Calendar({ book, month, day, overview, jump, shift, expand, writ
       <header class="row wrap">
         <h1 class="grow">Kalender</h1>
         <div class="options calendar-modes" role="group" aria-label="Kalenderansicht">
-          {(Object.keys(modes) as (keyof typeof modes)[]).map((name) => {
+          {(Object.keys(modes) as CalendarMode[]).map((name) => {
             const Icon = modes[name];
             return (
               <button aria-pressed={mode === name} key={name} onClick={() => choose(name)}>
