@@ -426,7 +426,7 @@ export function NoteEditor({
   useLayoutEffect(() => {
     if (wasPreview.current && !preview) {
       editor.current?.requestMeasure();
-      if (!matchMedia('(pointer:coarse)').matches) editor.current?.focus();
+      editor.current?.focus();
     }
     wasPreview.current = preview;
   }, [preview]);

@@ -1,5 +1,5 @@
 import { ResizeHandle } from '../ResizeHandle';
-import { MarkdownTabs, type MarkdownMode } from '../editor/MarkdownTabs';
+import { useModeSwitch, MarkdownTabs, type MarkdownMode } from '../editor/MarkdownTabs';
 import { VisualEditor } from '../editor/VisualEditor';
 import { afterVisualBlock, standaloneImage, type VisualBlock } from '../editor/visualSource';
 import { VisualDiaryTools } from '../editor/VisualDiaryTools';
@@ -328,6 +328,7 @@ export function InlineVisualImage({
 function VisualNote(
   props: PreviewProps & {
     tabMode: 'cursor' | 'line';
+    visualReady: (focus: () => void) => void;
     images: EditorImages;
     move: (from: number, to: number) => void;
     create: (draft: LinkDraft) => void;
@@ -420,6 +421,7 @@ function VisualNote(
       {images.busy && <small aria-live="polite">Bild wird verschlüsselt …</small>}
       {(error || images.error) && <p role="alert">{error || images.error}</p>}
       <VisualEditor
+        onReady={props.visualReady}
         key={revision}
         book={props.book}
         openNote={props.open}
@@ -615,6 +617,7 @@ export function Notes({
   }, [defaultEditor]);
   const preview = mode !== 'source',
     visual = mode === 'visual';
+  const tabs = useModeSwitch(showMode);
   function showMode(next: MarkdownMode) {
     setMode(next);
     rememberMode(next);
@@ -975,7 +978,7 @@ export function Notes({
               <Trash2 />
             </button>
           </div>
-          <MarkdownTabs mode={mode} defaultEditor={defaultEditor} change={showMode} />
+          <MarkdownTabs mode={mode} defaultEditor={defaultEditor} change={tabs.select} />
           <NoteEditor
             account={account}
             write={() => showMode('source')}
@@ -1001,6 +1004,7 @@ export function Notes({
               };
               return visual ? (
                 <VisualNote
+                  visualReady={tabs.visualReady}
                   {...props}
                   images={images}
                   move={(from, to) => beginEdit(selectionForm(current, from, to, 'move'))}

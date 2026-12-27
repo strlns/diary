@@ -8,7 +8,12 @@ import { GFM } from '@lezer/markdown';
 import { legacyWiki } from '../noteLinks';
 import { JournalSource } from './JournalSource';
 import type { Book } from '../database';
-import { MarkdownTabs, type DefaultEditor, type MarkdownMode } from '../editor/MarkdownTabs';
+import {
+  useModeSwitch,
+  MarkdownTabs,
+  type DefaultEditor,
+  type MarkdownMode,
+} from '../editor/MarkdownTabs';
 import { InlineVisualImage, NoteArticle } from '../notes/Notes';
 import type { NoteTarget } from '../noteLinks';
 import { VisualEditor } from '../editor/VisualEditor';
@@ -38,6 +43,15 @@ export function JournalMarkdown({
   const mode = readOnly ? 'read' : (selected ?? defaultEditor);
   useLayoutEffect(() => show(undefined), [defaultEditor]);
   const raw = useRef<HTMLTextAreaElement>(null);
+  const focusSource = useRef(false);
+  const tabs = useModeSwitch((next) => {
+    focusSource.current = next === 'source';
+    show(next);
+  });
+  useLayoutEffect(() => {
+    if (focusSource.current) raw.current?.focus({ preventScroll: true });
+    focusSource.current = false;
+  }, [mode]);
   const hidden = useRef<HTMLDivElement>(null);
   const source = useRef<EditorView>();
   const body = book.entry(day);
@@ -75,11 +89,7 @@ export function JournalMarkdown({
         mode={mode}
         defaultEditor={defaultEditor}
         readOnly={readOnly}
-        change={(next) => {
-          show(next);
-          if (next === 'source' && !matchMedia('(pointer:coarse)').matches)
-            requestAnimationFrame(() => raw.current?.focus({ preventScroll: true }));
-        }}
+        change={tabs.select}
       />
       <div hidden ref={hidden} />
       <div class="paper-content">
@@ -104,6 +114,7 @@ export function JournalMarkdown({
         {mode === 'visual' && (
           <div class="visual-note">
             <VisualEditor
+              onReady={tabs.visualReady}
               key={revision}
               book={book}
               openNote={openNote}

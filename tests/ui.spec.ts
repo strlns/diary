@@ -105,9 +105,12 @@ test('gradient, typography and Markdown survive mode changes and reload', async 
   await button(page, 'MD bearbeiten').click();
   const markdown = page.getByLabel('Markdown', { exact: true });
   const headings = [1, 2, 3, 4, 5, 6].map((n) => '#'.repeat(n) + ' Ebene ' + n).join('\n\n');
+  await expect(markdown).toBeFocused();
   await markdown.fill(headings);
   for (const mode of ['Visuell', 'Lesen']) {
     await button(page, mode).click();
+    if (mode === 'Visuell')
+      await expect(page.getByRole('textbox', { name: 'Visueller Text' })).toBeFocused();
     for (let n = 1; n <= 6; n++) {
       await expect(page.locator('.note-sheet article h' + n)).toHaveCSS(
         'font-family',
@@ -3194,12 +3197,16 @@ test.describe('mobile editor gestures', () => {
     await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content', /maximum-scale=1/);
     await button(page, 'MD bearbeiten').tap();
     const raw = page.getByLabel('Tagesrückblick', { exact: true });
+    await expect(raw).toBeFocused();
     await raw.fill('Vorher [Mo, 28.12.2026](diary-day:2026-12-28) nachher.');
     await button(page, 'Visuell').tap();
     const link = page.locator('.visual-day-link');
     const actions = page.getByRole('group', { name: 'Linkaktionen' });
     await expect(link).toBeVisible();
-    await expect(page.getByRole('textbox', { name: 'Visueller Text' })).not.toBeFocused();
+    const visual = page.getByRole('textbox', { name: 'Visueller Text' });
+    await expect(visual).toBeFocused();
+    await visual.blur();
+    await expect(visual).not.toBeFocused();
     await page.evaluate(() => {
       document.addEventListener(
         'click',

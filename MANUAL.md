@@ -84,7 +84,9 @@ Die App merkt sich die zuletzt bearbeitete Notiz-ID im verschlüsselten
 Tresor (Schema 7). Vorherige App-Versionen können diesen Stand nicht mehr öffnen.
 „Visuell“ (Beta) zeigt Notizen in einer durchgehenden Schreibfläche.
 Der Tagesrückblick im Tagebuch bietet ebenfalls „Lesen“, „MD bearbeiten“
-und „Visuell“. Die App speichert weiterhin Markdown im vorhandenen Eintrag.
+und „Visuell“. Beim Wechsel zwischen „Visuell“ und „MD bearbeiten“ erhält
+die neue Schreibfläche den Fokus. Die App speichert weiterhin Markdown im
+vorhandenen Eintrag.
 Auf dem Handy klappt die Liste nach der Auswahl ein. Mit „Liste“ oder
 Strg/⌘ + K kommst du zurück zur Suche.
 

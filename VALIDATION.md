@@ -292,6 +292,9 @@ Zeile im Tagesrückblick und in einer leeren Notiz.
 Auf iOS und Android mit der jeweiligen Bildschirmtastatur
 Text korrigieren, eine Auswahl verschieben, verschachtelte Aufgaben
 bearbeiten, ein Foto einfügen und nach einem Moduswechsel Undo prüfen.
+In Notizen und Tagesrückblick zwischen „Visuell“ und „MD bearbeiten“
+wechseln und ohne weiteren Tipp in den Text weiterschreiben. Bei einem
+schnellen Wechsel in ein anderes Feld muss der Fokus dort bleiben.
 
 „mobile focus recovery“ simuliert in Chrome mit Touch-Emulation einen
 Fokuswechsel und das Zurücksetzen des Cursors an den Textanfang. Der Test

@@ -1134,6 +1134,7 @@ const actions = [
 ] as const;
 
 function VisualDocument({
+  onReady,
   kit,
   source,
   write,
@@ -1149,6 +1150,7 @@ function VisualDocument({
   book: Book;
   openNote: (target: NoteTarget) => void;
   openDay: (day: string) => void;
+  onReady: (focus: () => void) => void;
   kit: Kit;
   source: SourceView;
   write: () => void;
@@ -1190,7 +1192,9 @@ function VisualDocument({
     active.current = instance;
     void instance.ready.then(
       () => {
-        if (active.current === instance) setReady(true);
+        if (active.current !== instance) return;
+        setReady(true);
+        onReady(instance.focus);
       },
       () => {
         if (active.current === instance) setFailure({ message: unavailable });

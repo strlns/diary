@@ -1,3 +1,5 @@
+import { useRef } from 'preact/hooks';
+
 export type MarkdownMode = 'read' | 'source' | 'visual';
 export type DefaultEditor = Exclude<MarkdownMode, 'read'>;
 
@@ -7,6 +9,23 @@ const orders = {
   source: ['source', 'visual', 'read'],
 } as const;
 
+// The visual editor loads asynchronously. Only transfer focus if the user
+// is still on the tab that requested it.
+export function useModeSwitch(change: (mode: MarkdownMode) => void) {
+  const pending = useRef<HTMLButtonElement>();
+  return {
+    select(mode: MarkdownMode, tab: HTMLButtonElement) {
+      pending.current = mode === 'visual' ? tab : undefined;
+      if (pending.current) tab.focus({ preventScroll: true });
+      change(mode);
+    },
+    visualReady(focus: () => void) {
+      if (pending.current === document.activeElement) focus();
+      pending.current = undefined;
+    },
+  };
+}
+
 export function MarkdownTabs({
   mode,
   change,
@@ -14,7 +33,7 @@ export function MarkdownTabs({
   readOnly = false,
 }: {
   mode: MarkdownMode;
-  change: (mode: MarkdownMode) => void;
+  change: (mode: MarkdownMode, tab: HTMLButtonElement) => void;
   defaultEditor: DefaultEditor;
   readOnly?: boolean;
 }) {
@@ -27,7 +46,9 @@ export function MarkdownTabs({
           aria-pressed={mode === tab}
           title={tab === 'visual' ? 'Visuell (Beta)' : undefined}
           disabled={readOnly && tab !== 'read'}
-          onClick={() => change(tab)}
+          onClick={(e) => {
+            if (tab !== mode) change(tab, e.currentTarget);
+          }}
         >
           {labels[tab]}
         </button>
