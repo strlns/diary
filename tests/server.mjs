@@ -61,6 +61,7 @@ for (const name of [
   'touchvisual',
   'visualselection',
   'ioseditor',
+  'focusphone',
   'mobiledateposition',
   'touchdateselection',
   'workspacehistory',

@@ -1,3 +1,4 @@
+import { visualFocus } from './visualFocus';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
   AlignLeft,
@@ -146,7 +147,7 @@ function controller(
         grid = next;
         fail('');
       }
-      view.updateState(state);
+      focus.update(view, state);
     } catch (e) {
       view.updateState(view.state);
       report(e);
@@ -221,11 +222,13 @@ function controller(
       view.focus();
     }
   }
+  const focus = visualFocus(host);
   const editor = Editor.make()
     .config((ctx) => {
       ctx.set(rootCtx, host);
       ctx.set(defaultValueCtx, { type: 'json', value: documentJSON(grid) });
       ctx.set(editorViewOptionsCtx, {
+        handleScrollToSelection: focus.handleScrollToSelection,
         attributes: {
           'aria-label': 'Tabelleninhalt',
           spellcheck: 'false',
@@ -290,6 +293,7 @@ function controller(
     },
     destroy() {
       active = false;
+      focus.release();
       void ready
         .catch(() => {})
         .then(() => editor.destroy())

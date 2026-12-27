@@ -272,3 +272,15 @@ Zeile im Tagesrückblick und in einer leeren Notiz.
 Auf iOS und Android mit der jeweiligen Bildschirmtastatur
 Text korrigieren, eine Auswahl verschieben, verschachtelte Aufgaben
 bearbeiten, ein Foto einfügen und nach einem Moduswechsel Undo prüfen.
+
+„mobile focus recovery“ simuliert in Chrome mit Touch-Emulation einen
+Fokuswechsel und das Zurücksetzen des Cursors an den Textanfang. Der Test
+prüft, dass der Editor die Cursorposition wiederherstellt, die Seite an der
+Leseposition bleibt und der Editor beim Wechsel zu Notizen noch vor dem
+Entfernen aus dem DOM den Fokus abgibt.
+
+Auf einem iPhone in Safari zusätzlich einen langen Tagesrückblick und eine
+Notiz abwechselnd visuell bearbeiten. Nach einem Fokuswechsel bei offener
+Tastatur hochscrollen und loslassen. Die Seite soll nach dem Ausrollen
+stehen bleiben. Mehrmals mit aktiver Textauswahl zwischen beiden Ansichten
+wechseln und prüfen, ob eine leere iOS-Leiste mit Haken zurückbleibt.

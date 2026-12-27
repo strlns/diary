@@ -3038,6 +3038,56 @@ test.describe('mobile editor gestures', () => {
     userAgent:
       'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1',
   });
+  test('mobile focus recovery respects scroll position and releases the editor before navigation', async ({
+    page,
+  }) => {
+    await create(page, 'focusphone');
+    await button(page, 'MD bearbeiten').tap();
+    const text = Array.from({ length: 60 }, (_, i) => 'Absatz ' + i).join('\n\n');
+    await page.getByLabel('Tagesrückblick', { exact: true }).fill(text);
+    await button(page, 'Visuell').tap();
+    const editor = page.getByRole('textbox', { name: 'Visueller Text' });
+    await expect(editor.locator('p')).toHaveCount(60);
+    await editor.evaluate((el) => {
+      el.focus({ preventScroll: true });
+      getSelection()!.collapse(el.querySelector('p')!.firstChild, 3);
+      document.dispatchEvent(new Event('selectionchange'));
+    });
+    const position = await editor.evaluate(async (el) => {
+      el.blur();
+      el.querySelectorAll('p')[35].scrollIntoView();
+      const before = scrollY;
+      el.focus({ preventScroll: true });
+      // Simulate the browser resetting the caret on focus, with no further gesture.
+      getSelection()!.collapse(el.querySelector('p')!.firstChild, 0);
+      document.dispatchEvent(new Event('selectionchange'));
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return { before, after: scrollY, offset: getSelection()?.anchorOffset };
+    });
+    expect(position.offset).toBe(3);
+    expect(position.after).toBe(position.before);
+    // Safari can activate a navigation button without first focusing it.
+    const released = await editor.evaluate(async (el) => {
+      let blurred = false;
+      el.addEventListener(
+        'blur',
+        () => {
+          blurred = el.isConnected;
+        },
+        { once: true },
+      );
+      const next = Array.from(document.querySelectorAll('nav button')).find((b) =>
+        b.textContent.includes('Notizen'),
+      );
+      (next as HTMLButtonElement).click();
+      await new Promise(requestAnimationFrame);
+      return blurred && !el.isConnected;
+    });
+    expect(released).toBe(true);
+    await button(page, 'Tagebuch').tap();
+    await expect(editor).not.toBeFocused();
+    await expect(editor.locator('p')).toHaveCount(60);
+  });
   test('iOS viewport and a tap open calendar link actions', async ({ page }) => {
     await create(page, 'ioseditor');
     await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content', /maximum-scale=1/);

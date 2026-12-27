@@ -1,3 +1,4 @@
+import { visualFocus } from './visualFocus';
 import { openExternalLink } from './linkPrivacy';
 import { VisualTableBlock } from './VisualTableBlock';
 import { tableSession } from './tableSession';
@@ -338,12 +339,14 @@ function controller(
       },
     },
   }));
+  const focus = visualFocus(host);
   const editor = Editor.make()
     .config((ctx) => {
       ctx.set(rootCtx, host);
       // Keep editing disabled until the source has passed the round-trip check.
       ctx.set(defaultValueCtx, '');
       ctx.set(editorViewOptionsCtx, {
+        handleScrollToSelection: focus.handleScrollToSelection,
         editable: () => false,
         attributes: { 'aria-label': 'Visueller Text', role: 'textbox', 'aria-multiline': 'true' },
         dispatchTransaction: dispatch,
@@ -737,7 +740,7 @@ function controller(
         );
         fail('');
       }
-      view.updateState(state);
+      focus.update(view, state);
       selectionChanged();
     } catch (e) {
       view.updateState(view.state);
@@ -1105,6 +1108,7 @@ function controller(
     },
     destroy() {
       live = false;
+      focus.release();
       void ready
         .catch(() => {})
         .then(() => editor.destroy())
