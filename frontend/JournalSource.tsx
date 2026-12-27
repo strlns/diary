@@ -21,25 +21,34 @@ function caret(input: HTMLTextAreaElement) {
     top: '0',
     left: '0',
     width: input.clientWidth + 'px',
-    font: style.font,
+    boxSizing: 'border-box',
+    border: '0',
+    letterSpacing: style.letterSpacing,
+    tabSize: style.tabSize,
+    direction: style.direction,
+    fontFamily: style.fontFamily,
+    fontSize: style.fontSize,
+    fontWeight: style.fontWeight,
+    fontStyle: style.fontStyle,
     lineHeight: style.lineHeight,
     padding: style.padding,
     whiteSpace: 'pre-wrap',
     overflowWrap: 'break-word',
   });
   const cursor = document.createElement('span');
-  cursor.textContent = '\u200b';
+  cursor.textContent = input.value.slice(input.selectionStart) || '\u200b';
   mirror.append(
     input.value.slice(0, input.selectionStart),
     cursor,
-    input.value.slice(input.selectionStart),
   );
   document.body.append(mirror);
-  const pos = cursor.getBoundingClientRect();
+  const pos = cursor.getClientRects()[0] ?? cursor.getBoundingClientRect();
+  const origin=mirror.getBoundingClientRect();
   mirror.remove();
   const box = input.getBoundingClientRect();
-  const top = box.top + pos.top - input.scrollTop;
-  return { top, left: box.left + pos.left - input.scrollLeft, bottom: top + pos.height };
+  const top = box.top + input.clientTop + pos.top - origin.top - input.scrollTop;
+  if (top>=box.bottom || top+pos.height<=box.top) return;
+  return { top, left: box.left + input.clientLeft + pos.left - origin.left - input.scrollLeft, bottom: top + pos.height };
 }
 
 export function JournalSource({
@@ -104,7 +113,6 @@ export function JournalSource({
           suggestions(e.currentTarget,e.isComposing);
         }}
         onPointerDown={() => show(undefined)}
-        onScroll={() => show(undefined)}
         onKeyDown={(e) => {
           if (e.key==='ArrowDown' && !hint && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey &&
               suggestions(e.currentTarget,e.isComposing)) {

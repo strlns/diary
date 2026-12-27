@@ -1,3 +1,10 @@
+// Limit automatic focus zoom on iOS while preserving zoom controls elsewhere.
+if (/iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) {
+  const viewport = document.querySelector('meta[name="viewport"]');
+  if (viewport) viewport.content += ', maximum-scale=1';
+}
+
 // A change notice for a trusted deployment, not an independent signature verifier.
 const root = document.getElementById('app');
 const {release, integrity} = root.dataset;

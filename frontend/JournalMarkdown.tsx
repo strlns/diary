@@ -50,7 +50,7 @@ export function JournalMarkdown({book,csrf,day,openNote,openDay,tabMode}:{
     {mode==='source' && <JournalSource raw={raw} body={body} save={value=>book.setEntry(day,value)} read={()=>book.entry(day)}/>}
     {mode==='read' && <NoteArticle book={book} csrf={csrf} body={body} open={openNote} openDay={openDay} empty="Kein Tagesrückblick."/>}
     {mode==='visual' && <div class="visual-note">
-      <VisualEditor key={revision} source={()=>source.current} write={()=>show('source')} tabMode={tabMode}
+      <VisualEditor key={revision} book={book} openNote={openNote} openDay={openDay} source={()=>source.current} write={()=>show('source')} tabMode={tabMode}
         tools={(block,selection,focus,selectedLink)=>{
           const view=source.current;
           return view && <VisualDiaryTools view={view} block={block} selection={selection} focus={focus}

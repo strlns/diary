@@ -1,5 +1,5 @@
 import { ResizeHandle } from './ResizeHandle';
-import { MarkdownTabs } from './MarkdownTabs';
+import { MarkdownTabs, type MarkdownMode } from './MarkdownTabs';
 import { VisualEditor } from './VisualEditor';
 import { afterVisualBlock, standaloneImage, type VisualBlock } from './visualSource';
 import { VisualDiaryTools } from './VisualDiaryTools';
@@ -275,7 +275,7 @@ function VisualNote(props:PreviewProps & {
     }}/>
     {images.busy && <small aria-live="polite">Bild wird verschlüsselt …</small>}
     {(error || images.error) && <p role="alert">{error || images.error}</p>}
-    <VisualEditor key={revision} source={source} write={write} tabMode={tabMode}
+    <VisualEditor key={revision} book={props.book} openNote={props.open} openDay={props.openDay} source={source} write={write} tabMode={tabMode}
       imageClipboard={{
         accepts:id=>props.book.images().some(image=>image.id===id),
         insert:files=>void addImage(files,imageTarget())
@@ -345,19 +345,22 @@ function RenameFolder({name,folders,save,close}:{
 
 const titleOrder=new Intl.Collator('de',{numeric:true,sensitivity:'base'});
 
-export function Notes({ book, focus, csrf, account, openDay, id, choose }: {
+export function Notes({ book, focus, csrf, account, openDay, id, choose, initialMode, rememberMode }: {
   account: AccountProfile; book: Book; focus: number; csrf: string;
-  openDay: (day: string) => void; id?: number; choose: (id: number) => void
+  openDay: (day: string) => void; id?: number; choose: (id: number, mode:MarkdownMode) => void;
+  initialMode?:MarkdownMode; rememberMode:(mode:MarkdownMode)=>void;
 }) {
   const notes = book.notes();
   const [query, search] = useState('');
   const [folder, filter] = useState<string>();
   const [renaming,renameFolder]=useState<string>();
   const [folded, fold] = useState(false);
-  const [preview, setPreview] = useState(true);
   const [recent] = useState(()=>book.recentNote());
-  const [visual, setVisual] = useState(recent!==undefined && (id===undefined || id===recent));
-  function show(read:boolean) { setVisual(false); setPreview(read); }
+  const [mode,setMode]=useState<MarkdownMode>(()=>initialMode ??
+    (recent!==undefined && (id===undefined || id===recent) ? 'visual' : 'read'));
+  const preview=mode!=='source', visual=mode==='visual';
+  function showMode(next:MarkdownMode) { setMode(next); rememberMode(next); }
+  function show(read:boolean) { showMode(read ? 'read' : 'source'); }
   const [edit, setEdit] = useState<NoteForm>();
   const moving = edit?.selection?.action === 'move' ? edit.selection : undefined;
   const titleField = useRef<HTMLInputElement>(null);
@@ -386,7 +389,7 @@ export function Notes({ book, focus, csrf, account, openDay, id, choose }: {
     fail(''); setEdit(note);
   }
   function select(id: number, destination?: string, read = true) {
-    fold(true); choose(id); show(read); setEdit(undefined); fail('');
+    fold(true); choose(id,read ? 'read' : 'source'); show(read); setEdit(undefined); fail('');
     if (destination !== undefined || !matches.some(n => n.id === id)) {
       search('');
       if ((destination ?? notes.find(n=>n.id===id)?.folder) !== folder) filter(undefined);
@@ -505,10 +508,7 @@ export function Notes({ book, focus, csrf, account, openDay, id, choose }: {
           if (confirm('„'+current.title+'“ wirklich löschen?')) { book.deleteNote(current); show(true); }
         }}><Trash2/></button>
       </div>
-      <MarkdownTabs mode={visual?'visual':preview?'read':'source'} change={mode=>{
-        if (mode==='visual') {setPreview(true);setVisual(true);}
-        else show(mode==='read');
-      }}/>
+      <MarkdownTabs mode={mode} change={showMode}/>
       <NoteEditor account={account} write={()=>show(false)} preview={preview || !!moving} note={current} notes={notes} book={book}
         move={(from,to) => beginEdit(selectionForm(current,from,to,'move'))}
         createLinked={({title,from,to}) => beginEdit({...selectionForm(current,from,to,'link'),title})}>

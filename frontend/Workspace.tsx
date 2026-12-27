@@ -5,7 +5,7 @@ import { Notifications, useNotifications } from './Notifications';
 import { ProfileButton, type AccountProfile } from './Profile';
 import { publish, publicRefs, type ImageRef } from './images';
 import { useLayoutEffect, useState, useRef } from 'preact/hooks';
-import { BookOpen, CalendarDays, CloudCheck, CloudUpload, Download, FileText, HardDrive, LockKeyhole, LogOut, SlidersHorizontal, Upload } from 'lucide-preact';
+import { ArrowLeft, BookOpen, CalendarDays, CloudCheck, CloudUpload, Download, FileText, HardDrive, LockKeyhole, LogOut, SlidersHorizontal, Upload } from 'lucide-preact';
 import type { Book } from './database';
 import { readBackup } from './backup';
 import type { Secret } from './crypto';
@@ -17,6 +17,8 @@ import { Fields } from './Fields';
 import { linkedNote, Notes } from './Notes';
 import { iso, Journal } from './Journal';
 import { backupFile, Brand, LicenseLinks, message, Password, password, UpdateNotice } from './common';
+import { useWorkspaceHistory } from './workspaceHistory';
+import type { MarkdownMode } from './MarkdownTabs';
 
 export type Vault = { book: Book; secret: Secret; revision: number; draft?: Draft; restored?: boolean; scan?:boolean; previousImages?: ImageRef[]; initial?: PageState };
 type Props = { expired:boolean; account: AccountProfile; vault: Vault; user: User; csrf: string; updateAvailable: boolean; leave: (logout: boolean, broadcast?: boolean) => void; replace: (v: Vault) => void };
@@ -31,12 +33,27 @@ export function Workspace({ expired, account, vault, user, csrf, leave, replace,
   const [rescue, setRescue] = useState<Awaited<ReturnType<Sync['backup']>>>();
   const { book, secret } = vault;
   const [sync] = useState(() => new Sync(book,secret,owner(user),csrf,vault.revision,vault.draft,vault.initial,vault.previousImages));
-  const [page, setPage] = useState<Page>('Tagebuch');
+  const nav=useWorkspaceHistory({page:'Tagebuch',day:iso()});
+  const {page,day,noteId}=nav.route;
   const [large,enlarge]=useState(false);
-  function navigate(next:Page) { enlarge(false); setPage(next); }
+  useLayoutEffect(()=>enlarge(false),[nav.restored]);
+  function navigate(next:Page) {
+    enlarge(false);
+    const current=nav.current();
+    const id=next==='Notizen' ? current.noteId ?? book.recentNote() ?? book.notes()[0]?.id : current.noteId;
+    nav.navigate({...current,page:next,noteId:id});
+  }
+  function chooseNote(id:number,mode:MarkdownMode) {
+    enlarge(false);
+    nav.navigate({...nav.current(),page:'Notizen',noteId:id,noteMode:mode});
+    nav.noteMode(mode);
+  }
+  function openDay(day:string) {
+    enlarge(false);
+    nav.navigate({...nav.current(),page:'Tagebuch',day});
+    window.scrollTo(0,0);
+  }
   const [focus, search] = useState(0);
-  const [noteId, chooseNote] = useState<number>();
-  const [day, select] = useState(iso());
   const [status, update] = useState(sync.status);
   const [busy, block] = useState(false);
   const [error, fail] = useState('');
@@ -222,6 +239,9 @@ export function Workspace({ expired, account, vault, user, csrf, leave, replace,
       <button class="lock" onClick={() => exit(false)} aria-label="Sperren"><LockKeyhole/><span>Sperren</span></button>
     </aside>
     <main>
+      {nav.back && <div class="workspace-back">
+        <button type="button" class="plain" onClick={()=>history.back()}><ArrowLeft/>Zurück</button>
+      </div>}
       {page!=='Tagebuch' && page!=='Kalender' && <header class="row"><h1>{page}</h1></header>}
       {updateAvailable && <UpdateNotice reload={reload}/>}
       {(error || status.error) && <div role="alert" class="alert">
@@ -234,16 +254,13 @@ export function Workspace({ expired, account, vault, user, csrf, leave, replace,
       </div>}
       {(page === 'Tagebuch' || page === 'Kalender') && <Journal large={large} enlarge={enlarge} overview={page==='Kalender'}
         showCalendar={()=>navigate('Kalender')} writeDay={()=>navigate('Tagebuch')}
-        book={book} csrf={csrf} day={day} select={select} tabMode={account.value.tabMode ?? 'cursor'} openNote={target=>{
+        book={book} csrf={csrf} day={day} select={day=>nav.navigate({...nav.current(),day},true)}
+        openDay={openDay} tabMode={account.value.tabMode ?? 'cursor'} openNote={target=>{
         const note=linkedNote(book.notes(),target);
-        if (note) { navigate('Notizen'); chooseNote(note.id); }
+        if (note) chooseNote(note.id,'read');
       }} notes={() => navigate('Notizen')} fields={() => navigate('Felder')}/>}
-      {page === 'Notizen' && <Notes account={account} csrf={csrf} book={book} focus={focus}
-        id={noteId} choose={chooseNote} openDay={value=>{
-          select(value);
-          navigate('Tagebuch');
-          window.scrollTo(0,0);
-        }}/>}
+      {page === 'Notizen' && <Notes key={nav.restored} account={account} csrf={csrf} book={book} focus={focus}
+        id={noteId} choose={chooseNote} openDay={openDay} initialMode={nav.route.noteMode} rememberMode={nav.noteMode}/>}
       {page === 'Felder' && <Fields book={book}/>}
       {page === 'Sicherung' && <section class="panel stack">
         <h2>Verschlüsseltes Backup</h2>

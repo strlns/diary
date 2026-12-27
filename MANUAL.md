@@ -76,6 +76,12 @@ und „Visuell“. Die App speichert weiterhin Markdown im vorhandenen Eintrag.
 Auf dem Handy klappt die Liste nach der Auswahl ein. Mit „Liste“ oder
 Strg/⌘ + K kommst du zurück zur Suche.
 
+Mit **Zurück** kommst du nach einem Ansichtswechsel oder einem internen
+Linksprung zur vorherigen Ansicht. Nach einem Sprung von einer Notiz ins
+Tagebuch öffnet sich wieder dieselbe Notiz im vorherigen Modus. Die
+Zurück- und Vorwärtsfunktionen des Browsers verwenden denselben Verlauf.
+Er gilt für den aktuell entsperrten Tresor.
+
 Tab fügt standardmäßig einen Tabulator am Cursor ein. Über die
 Editor-Einstellungen neben der Hilfe kannst du für dein Konto stattdessen
 die ganze Zeile einrücken lassen. Die Wahl liegt im Profil und gilt auch
@@ -92,7 +98,8 @@ auf anderen Geräten nach dem erneuten Laden.
   Neue Notizlinks speichern die Ziel-ID als `[[…]]`. Die Vorschau zeigt den aktuellen Titel.
   Setze den Cursor in einen Link und öffne die Auswahl erneut, um den Titel zu
   aktualisieren oder das Ziel zu wechseln. Alte `[[Titel]]` bleiben lesbar.
-- Bei einem markierten Datum bietet „Visuell“ direkt „Mit Tagebuch verlinken“ an. Bestätigte Datumsvorschläge verlinken auf den passenden Tag im Tagebuch.
+- Klicke oder tippe in „Visuell“ auf einen Link, um **Link öffnen** oder **Link bearbeiten** auszuwählen.
+- Bei einem markierten Datum bietet „Visuell“ direkt „Mit Tagebuch verlinken“ an. Auf Touch-Geräten steht die Aktion am sichtbaren Bildschirmrand, mit Abstand zum nativen Auswahlmenü. Bestätigte Datumsvorschläge verlinken auf den passenden Tag im Tagebuch.
   Das Ziel enthält immer das Jahr, auch wenn der sichtbare Text es auslässt.
   Markiere ein Datum, um es beim Verlinken zu übernehmen. Ohne Bestätigung
   bleibt der eingegebene Text unverändert.

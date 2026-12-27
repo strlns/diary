@@ -27,6 +27,8 @@
 main>.field-panel {max-width:none}
 .field-panel>.row:first-child {justify-content:end}
 .workspace main:has(>.journal) {width:100%;padding:0}
+.workspace-back button { min-height:44px }
+.workspace main:has(>.journal) > .workspace-back { padding-inline:var(--gutter) }
 .journal {display:grid;grid-template-columns:clamp(314px,27vw,400px) minmax(0,1fr);align-items:start}
 .journal-rail {padding:var(--gutter) clamp(12px,1.5vw,24px);background:var(--side);border-right:1px solid var(--edge);min-height:100dvh}
 @media(min-width:941px){

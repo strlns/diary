@@ -2115,6 +2115,7 @@ test('visual diary tools reuse link, date, image and note workflows',async ({pag
   const link=/\[\[([\da-f-]+)\]\]/.exec(await exported())?.[0];
   expect(link).toBeTruthy();
   await visible.getByRole('button',{name:'Zielnotiz',exact:true}).click();
+  await page.getByRole('group',{name:'Linkaktionen'}).getByRole('button',{name:'Link öffnen'}).click();
   await button(page,'Metadaten bearbeiten').click();
   await page.getByLabel('Titel',{exact:true}).fill('Umbenannt');
   await button(page,'Speichern').click();
@@ -2129,6 +2130,15 @@ test('visual diary tools reuse link, date, image and note workflows',async ({pag
   await button(page,'Einfügen').click();
   expect(await exported()).toContain('(diary-day:2026-12-24)');
   const dayLink=visible.locator('[data-day="2026-12-24"]');
+  await dayLink.scrollIntoViewIfNeeded();
+  const bounds=(await dayLink.boundingBox())!;
+  const y=bounds.y+bounds.height/2;
+  await page.mouse.move(bounds.x+2,y);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x+bounds.width-2,y,{steps:8});
+  await page.mouse.up();
+  await expect.poll(()=>page.evaluate(()=>getSelection()?.toString())).toContain('24.12.');
+  await expect(page.getByRole('group',{name:'Linkaktionen'})).toBeHidden();
   await dayLink.evaluate(element=>{
     const range=document.createRange();
     range.selectNodeContents(element);
@@ -2480,6 +2490,114 @@ test('empty visual editor accepts clicks below the first line',async({page})=>{
   await clickBlankSpace();
   await page.keyboard.type('Hallo');
   await expect(visual).toHaveText('Hallo');
+});
+
+test('workspace history returns from a linked day to the same note',async({page})=>{
+  await create(page,'workspacehistory');
+  const url=page.url();
+  await button(page,'Notizen').click();
+  await button(page,'Neue Notiz').click();
+  await page.getByLabel('Titel',{exact:true}).fill('Ausgangsnotiz');
+  await button(page,'Speichern').click();
+  await page.getByRole('textbox',{name:'Markdown',exact:true}).fill('[Kalendertag](diary-day:2026-12-28)');
+  await button(page,'Visuell').click();
+  const link=page.getByRole('textbox',{name:'Visueller Text'}).getByText('Kalendertag',{exact:true});
+  await link.click();
+  await button(page,'Link öffnen').click();
+  const day=page.getByRole('heading',{name:/28\. Dezember 2026/});
+  await expect(day).toBeVisible();
+  await expect(page).toHaveURL(url);
+  expect(Object.keys(await page.evaluate(()=>history.state)).sort()).toEqual(['diaryHistory','entry']);
+
+  await button(page,'Zurück').click();
+  await expect(page.getByRole('heading',{name:'Ausgangsnotiz'})).toBeVisible();
+  await expect(link).toBeVisible();
+  await page.goForward();
+  await expect(day).toBeVisible();
+  await page.goBack();
+  await expect(link).toBeVisible();
+  await button(page,'Sperren').click();
+  await unlock(page);
+  await expect(button(page,'Tagebuch')).toHaveAttribute('aria-current','page');
+  await page.goBack();
+  await expect(button(page,'Tagebuch')).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('heading',{name:'Ausgangsnotiz'})).toBeHidden();
+});
+
+test.describe('mobile editor gestures',()=>{
+  test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:844},
+    userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1'});
+  test('iOS viewport and a tap open calendar link actions',async({page})=>{
+    await create(page,'ioseditor');
+    await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content',/maximum-scale=1/);
+    await button(page,'MD bearbeiten').tap();
+    const raw=page.getByLabel('Tagesrückblick',{exact:true});
+    await raw.fill('Vorher [Mo, 28.12.2026](diary-day:2026-12-28) nachher.');
+    await button(page,'Visuell').tap();
+    const link=page.locator('.visual-day-link');
+    const actions=page.getByRole('group',{name:'Linkaktionen'});
+    await page.evaluate(()=>{
+      document.addEventListener('click',event=>{
+        if (event.target instanceof Element && event.target.closest('.visual-day-link')) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      },true);
+    });
+    await link.tap();
+    await expect(actions).toBeVisible();
+    await actions.getByRole('button',{name:'Link bearbeiten'}).tap();
+    const dialog=page.getByRole('dialog',{name:'Link bearbeiten'});
+    await expect(dialog.getByLabel('Kalendertag',{exact:true})).toHaveValue('2026-12-28');
+    await dialog.getByLabel('Kalendertag',{exact:true}).fill('2026-12-29');
+    await dialog.getByRole('button',{name:'Link speichern'}).tap();
+    await expect(link).toHaveAttribute('data-day','2026-12-29');
+    await link.tap();
+    await actions.getByRole('button',{name:'Link öffnen'}).tap();
+    await expect(page.getByRole('heading',{name:/29\. Dezember 2026/})).toBeVisible();
+  });
+  test('date suggestions sit near the mobile caret in Markdown and Visuell',async({page})=>{
+    await create(page,'mobiledateposition');
+    const first='Erste Zeile\n\nZweiter Absatz\n\nDritter Absatz\n\n';
+    const raw=page.getByLabel('Tagesrückblick',{exact:true});
+    await button(page,'MD bearbeiten').tap();
+    await raw.fill(first);
+    await raw.press('ControlOrMeta+End');
+    await page.keyboard.type('gestern');
+    const popup=page.locator('.date-popup');
+    await expect(popup).toBeVisible();
+    const textarea=(await raw.boundingBox())!;
+    expect((await popup.boundingBox())!.y).toBeGreaterThan(textarea.y+65);
+    await button(page,'Visuell').tap();
+    const visual=page.getByRole('textbox',{name:'Visueller Text'});
+    const last=visual.locator('p').last();
+    await last.tap();
+    await last.evaluate(p=>getSelection()!.collapse(p,p.childNodes.length));
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('heute');
+    await expect(popup).toBeVisible();
+    const caret=await page.evaluate(()=>getSelection()!.getRangeAt(0).getBoundingClientRect().bottom);
+    expect(Math.abs((await popup.boundingBox())!.y-caret)).toBeLessThan(72);
+  });
+  test('touch date selection offers a separate action that preserves the selected text',async({page})=>{
+    await create(page,'touchdateselection');
+    await button(page,'MD bearbeiten').tap();
+    await page.getByLabel('Tagesrückblick',{exact:true}).fill('Siehe Montag, 28.12.2026\n\nDanach geht es weiter.');
+    await button(page,'Visuell').tap();
+    const paragraph=page.getByRole('textbox',{name:'Visueller Text'}).locator('p').first();
+    await paragraph.tap();
+    await paragraph.evaluate(element=>{
+      const text=element.firstChild!;
+      getSelection()!.setBaseAndExtent(text,6,text,text.textContent!.length);
+    });
+    const action=button(page,'Mit Tagebuch verlinken');
+    await expect(action).toBeVisible();
+    const box=(await action.boundingBox())!;
+    const selected=await page.evaluate(()=>getSelection()!.getRangeAt(0).getBoundingClientRect().toJSON());
+    expect(box.y>=selected.bottom+44 || box.y+box.height<=selected.top-44).toBe(true);
+    await action.tap();
+    await expect(paragraph.locator('[data-day="2026-12-28"]')).toHaveText('Montag, 28.12.2026');
+  });
 });
 
 test.describe('mobile visual editor',()=>{

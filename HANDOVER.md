@@ -29,6 +29,19 @@ Ziel ist eine vollständige Umstellung des PHP-Backends auf Symfony 7.4 LTS in e
 - [x] Beim Markieren eines Datums im visuellen Editor einen Vorschlag zum Verlinken auf den passenden Tagebucheintrag anzeigen.
 - [x] Nach dem Bild-Commit den Tabelleneditor in „Visuell“ integrieren. Bestehende Markdown-Tabellen bearbeiten und neue Tabellen einfügen können.
 
+## Mobiler Editor
+
+- [x] Auf iOS `maximum-scale=1` im Viewport ergänzen, um den automatischen Zoom beim Fokussieren eines Eingabefelds zu begrenzen.
+- [x] Datumsvorschläge in den Editoren am Cursor ausrichten und beim Öffnen der Bildschirmtastatur mitbewegen.
+- [x] Im visuellen Editor beim einfachen Klick oder Tippen auf einen Link „Link öffnen“ und „Link bearbeiten“ anbieten.
+- [x] Nach iPhone-Rückmeldung überarbeitet. Das Linkmenü reagiert auf kurze Taps. Datumsvorschläge lesen die native Auswahl und werden nach Layoutänderungen neu positioniert.
+  - Safari behandelt langes Drücken als native Textauswahl mit eigenem Menü. Die Folge emulierter Mausereignisse hängt vom Ziel und von der Geste ab. WebKit dokumentiert auch zwischenzeitliche Auswahländerungen. Die App wertet daher die DOM-Auswahl aus, lässt lange Gesten beim Browser und erkennt kurze Link-Taps über Pointer Events. [Apple zu Touch-Gesten](https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariWebContent/HandlingEvents/HandlingEvents.html) · [WebKit zur Textauswahl](https://bugs.webkit.org/show_bug.cgi?id=246029)
+  - Beim Schreiben steht der Vorschlag am aktuellen Caret. Bei nativer Touch-Auswahl steht die Aktion mit Abstand zum Systemmenü am sichtbaren Viewport-Rand. Die Chrome-Touch-Tests prüfen die Platzierung und das Antippen des Menüs auch ohne nachfolgendes `click`-Ereignis. Auf echtem iOS bleibt die Abnahme offen.
+
+## Zurück-Navigation
+
+- [x] Browser-Zurück und -Vorwärts sowie eine sichtbare Zurück-Schaltfläche für Ansichtswechsel und interne Links. Die Ziele liegen im Arbeitsspeicher des entsperrten Tresors. Der Browserverlauf enthält einen zufälligen Marker und einen Index. Der Test prüft Notiz → Tagebuch → dieselbe Notiz im vorherigen Modus und die Trennung nach erneutem Entsperren.
+
 ## Weitere offene Punkte
 
 - [x] Details der Projektstruktur machen mich immer noch nachdenklich. Dateinamen und Ordnerstruktur sollten gängigen Konventionen folgen und möglichst selbsterklärend sein:

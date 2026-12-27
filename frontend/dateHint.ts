@@ -1,7 +1,8 @@
 import { syntaxTree } from '@codemirror/language';
 import { StateEffect, StateField, type EditorState } from '@codemirror/state';
-import { EditorView, keymap, showTooltip, type Tooltip } from '@codemirror/view';
+import { EditorView, keymap, showTooltip, tooltips, repositionTooltips, ViewPlugin, type Tooltip } from '@codemirror/view';
 import { suggestedLink, dateChoices, dateOptions, dateFragment, listPrefix } from './noteDates';
+import { visibleViewport } from './floatingPosition';
 import { tableCell } from './noteTable';
 
 export function dateTrigger(prefix:string) {
@@ -72,8 +73,25 @@ function accept(view: EditorView,index:number) {
   view.focus();
 }
 
+const followViewport=ViewPlugin.fromClass(class {
+  readonly viewport:VisualViewport|null;
+  readonly reposition:()=>void;
+  constructor(view:EditorView) {
+    this.viewport=(view.dom.ownerDocument.defaultView ?? window).visualViewport;
+    this.reposition=()=>repositionTooltips(view);
+    this.viewport?.addEventListener('resize',this.reposition);
+    this.viewport?.addEventListener('scroll',this.reposition);
+  }
+  destroy() {
+    this.viewport?.removeEventListener('resize',this.reposition);
+    this.viewport?.removeEventListener('scroll',this.reposition);
+  }
+});
+
 export const dateHint = [
   field,
+  followViewport,
+  tooltips({tooltipSpace:view=>visibleViewport(view.dom.ownerDocument.defaultView ?? window)}),
   keymap.of(['Tab','Escape','ArrowDown','ArrowUp'].map(key=>({key,run(view:EditorView) {
     if (view.composing) return false;
     const hint=view.state.field(field);

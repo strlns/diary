@@ -3,7 +3,10 @@ import { tableSession } from './tableSession';
 import { tablesIn, unsupported } from './tableSource';
 import { dateTable } from './noteTable';
 import { DatePopup } from './DatePopup';
-import { linkId } from './noteLinks';
+import type { Book } from './database';
+import { VisualLinkDialog } from './VisualLinkDialog';
+import { VisualLinkMenu, trackLinkActivation } from './VisualLinkMenu';
+import { linkId, type NoteTarget } from './noteLinks';
 import { calendarDate, dayLink, readDate } from './noteDates';
 import type { MarkdownNode } from '@milkdown/transformer';
 import { imageSize } from './imageMarkdown';
@@ -463,15 +466,13 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
     selectionChanged();
   }
 
-  function insertDate(from:number,to:number,insert:string) {
+  function insertDate(start:number,end:number,insert:string) {
     try {
       check();
       if (!view || view.composing) return;
       const {state}=view;
-      const end=state.selection.to;
-      const start=end-(to-from);
       const paragraph=parseMarkdown(insert)?.firstChild;
-      if (!paragraph?.isTextblock || start<state.selection.$from.start()) return;
+      if (!paragraph?.isTextblock || !state.doc.resolve(start).sameParent(state.doc.resolve(end))) return;
       const inherited=state.doc.resolve(start).marksAcross(state.doc.resolve(end)) ?? [];
       const nodes:Node[]=[];
       paragraph.forEach(node=>nodes.push(node.mark(inherited.reduce((marks,mark)=>mark.addToSet(marks),node.marks))));
@@ -523,12 +524,13 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
     view.setProps({editable:()=>!editingTable});
     if (document.activeElement?.matches('.note-tabs button[aria-pressed=true]')) view.focus();
   });
-  function sourceRange() {
+  function sourceRange(visual?:{from:number;to:number}) {
     if (editingTable) return;
     check();
     if (!view || view.composing) return;
     const {state}=view;
-    const {from,to,$from,$to}=state.selection;
+    const {from,to}=visual ?? state.selection;
+    const $from=state.doc.resolve(from), $to=state.doc.resolve(to);
     // Select All may include the boundary positions outside the paragraph.
     if (from===0 && to===state.doc.content.size && state.doc.childCount===1 &&
         state.doc.firstChild?.isTextblock && current===state.doc.textContent) {
@@ -581,21 +583,43 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
       if (!text || range.comparePoint(text,0)!==0) continue;
       for (let next=walker.nextNode();next;next=walker.nextNode()) text=next;
       if (range.comparePoint(text,text.textContent?.length ?? 0)!==0) continue;
-      const atom=link.closest<HTMLElement>('.preserved-markdown,.visual-note-link');
-      const block=atom && locations.get(atom)?.();
-      if (!atom || !block) continue;
-      const raw=link.dataset.linkSource;
-      const matches:{from:number;to:number}[]=[];
-      syntaxTree(source.state).iterate({from:block.from,to:block.to,enter(node) {
-        if (node.from>=block.from && node.to<=block.to && ['Link','LegacyWiki','Autolink'].includes(node.name) &&
-            source.state.sliceDoc(node.from,node.to)===raw) matches.push({from:node.from,to:node.to});
-      }});
-      const siblings=Array.from(atom.querySelectorAll<HTMLElement>('[data-link-source]'))
-        .filter(el=>el.dataset.linkSource===raw);
-      if (matches.length!==siblings.length) continue;
-      const match=matches[siblings.indexOf(link)];
-      if (match) return {...match,target:link.dataset.linkTarget?.slice(1) ?? '',label:link.textContent};
+      const match=linkAt(link);
+      if (match) return match;
     }
+  }
+  function linkAt(link:HTMLElement):VisualLink|undefined {
+    check();
+    if (!view || editingTable || !link.textContent) return;
+    const label=link.textContent;
+    if (link.matches('.visual-day-link') && link.dataset.day) {
+      const pos=sourcePosition(view.posAtDOM(link,0));
+      if (pos===undefined) return;
+      const target='diary-day:'+link.dataset.day;
+      for (let node=syntaxTree(source.state).resolveInner(pos,1);node.parent;node=node.parent) {
+        const url=node.name==='Link' && node.getChild('URL');
+        if (url && source.state.sliceDoc(url.from,url.to)===target) return {from:node.from,to:node.to,target,label};
+      }
+      return;
+    }
+    const atom=link.closest<HTMLElement>('.preserved-markdown,.visual-note-link');
+    const block=atom && locations.get(atom)?.();
+    if (!atom || !block) return;
+    const raw=link.dataset.linkSource;
+    const matches:{from:number;to:number}[]=[];
+    syntaxTree(source.state).iterate({from:block.from,to:block.to,enter(node) {
+      if (node.from>=block.from && node.to<=block.to && ['Link','LegacyWiki','Autolink'].includes(node.name) &&
+          source.state.sliceDoc(node.from,node.to)===raw) matches.push({from:node.from,to:node.to});
+    }});
+    const siblings=Array.from(atom.querySelectorAll<HTMLElement>('[data-link-source]'))
+      .filter(el=>el.dataset.linkSource===raw);
+    if (matches.length!==siblings.length) return;
+    const match=matches[siblings.indexOf(link)];
+    if (match) return {...match,target:link.dataset.linkTarget?.slice(1) ?? '',label};
+  }
+  function replaceLink(link:VisualLink,insert:string) {
+    check();
+    if (source.state.sliceDoc(link.from,link.to)===insert) return;
+    applySource(source.state.update({changes:{from:link.from,to:link.to,insert},annotations:isolateHistory.of('full')}));
   }
   function beginTable(block:VisualBlock, table:HTMLTableElement) {
     check();
@@ -648,7 +672,7 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
     } catch (e) { fail(e instanceof Error ? e.message : unsupported); }
   }
 
-  return {ready,act,addTable,insertDate,sourceRange,selectedLink,editingTable:()=>editingTable,prose:()=>view,sourceBlock:():VisualBlock=>({
+  return {ready,act,addTable,insertDate,sourceRange,selectedLink,linkAt,replaceLink,editingTable:()=>editingTable,prose:()=>view,sourceBlock:():VisualBlock=>({
     from:0,to:current.length,text:current,locked:false
   }),focus:()=>view?.focus(),paste(text:string) {
     if (!view || view.composing || !text || text.includes('\0')) return;
@@ -672,7 +696,8 @@ const actions=[
   ['rule','Trennlinie',Minus],['undo','Rückgängig',Undo2],['redo','Wiederholen',Redo2]
 ] as const;
 
-function VisualDocument({kit,source,write,tabMode,renderMarkdown,renderImage,imageClipboard,tools}:{
+function VisualDocument({kit,source,write,tabMode,renderMarkdown,renderImage,imageClipboard,tools,book,openNote,openDay}:{
+  book:Book;openNote:(target:NoteTarget)=>void;openDay:(day:string)=>void;
   kit:Kit;source:SourceView;write:()=>void;tabMode:'cursor'|'line';renderMarkdown:RenderMarkdown;
   renderImage?:RenderImage;
   imageClipboard?:ImageClipboard;
@@ -682,13 +707,21 @@ function VisualDocument({kit,source,write,tabMode,renderMarkdown,renderImage,ima
   const active=useRef<ReturnType<typeof controller>>();
   const [ready,setReady]=useState(false);
   const [failure,setFailure]=useState<{message:string; draft?:string}>();
+  const [linkMenu,setLinkMenu]=useState<{anchor:HTMLElement;focus:boolean;link:VisualLink;doc:SourceView['state']['doc']}>();
+  const [editingLink,setEditingLink]=useState<typeof linkMenu>();
   const [,refresh]=useState(0);
   useLayoutEffect(()=>{
     const instance=controller(kit,host.current!,source,(message,draft)=>setFailure(message ? {message,draft} : undefined),()=>refresh(n=>n+1),tabMode,renderMarkdown,imageClipboard,renderImage);
     active.current=instance;
     void instance.ready.then(()=>{ if (active.current===instance) setReady(true); },
       ()=>{ if (active.current===instance) setFailure({message:unavailable}); });
-    return ()=>{ active.current=undefined; instance.destroy(); };
+    const stop=trackLinkActivation(host.current!,(anchor,focus)=>{
+      try {
+        const link=instance.linkAt(anchor);
+        if (link?.target) setLinkMenu({anchor,focus,link,doc:source.state.doc});
+      } catch { /* The source can change while closing. */ }
+    });
+    return ()=>{ stop(); active.current=undefined; instance.destroy(); };
   },[]);
   let selection:ReturnType<ReturnType<typeof controller>['sourceRange']>;
   if (ready && tools) {
@@ -734,8 +767,9 @@ function VisualDocument({kit,source,write,tabMode,renderMarkdown,renderImage,ima
       </div>
       {ready && active.current && context && tools?.(context,selection,()=>active.current?.focus(),()=>active.current?.selectedLink())}
     </div>
-    {selection && active.current?.prose() &&
-      <VisualDates insert={active.current.insertDate} prose={active.current.prose()!} source={source} range={selection}/>}
+    {ready && !editingTable && active.current?.prose() &&
+      <VisualDates insert={active.current.insertDate} prose={active.current.prose()!} source={source}
+        sourceRange={active.current.sourceRange}/>}
     <article class="visual-document" ref={host} onPasteCapture={e=>{
       if (e.target instanceof Element && e.target.closest('.visual-table')) return;
       e.preventDefault(); e.stopPropagation();
@@ -746,6 +780,31 @@ function VisualDocument({kit,source,write,tabMode,renderMarkdown,renderImage,ima
       if (e.target instanceof Element && e.target.closest('.visual-table')) return;
       e.preventDefault(); e.stopPropagation();
     }}/>
+    {linkMenu && <VisualLinkMenu anchor={linkMenu.anchor} focus={linkMenu.focus} close={focus=>{
+      setLinkMenu(undefined);
+      if (focus) active.current?.focus();
+    }} open={()=>{
+      const {target}=linkMenu.link;
+      setLinkMenu(undefined);
+      if (linkMenu.anchor.hasAttribute('data-wiki')) {
+        const id=linkId(target);
+        openNote(id ? {id} : {title:target});
+      } else if (target.startsWith('diary-day:')) {
+        const day=target.slice(10);
+        if (calendarDate(day)) openDay(day);
+      } else if (/^https?:\/\//i.test(target)) {
+        window.open(target,'_blank','noopener,noreferrer');
+      }
+    }} edit={()=>{ setEditingLink(linkMenu); setLinkMenu(undefined); }}/>}
+    {editingLink && <VisualLinkDialog link={editingLink.link} book={book} close={()=>{
+      setEditingLink(undefined);
+      active.current?.focus();
+    }} save={value=>{
+      if (source.state.doc!==editingLink.doc || !active.current) throw Error(stale);
+      active.current.replaceLink(editingLink.link,value);
+      setEditingLink(undefined);
+      active.current.focus();
+    }}/>}
     {failure && <div class="visual-warning">
       <p role="alert">{failure.message}</p>
       {failure.draft!==undefined && <label>Kopiere den Entwurf vor dem Wechsel zu Markdown.<textarea readOnly rows={3} value={failure.draft}/></label>}
@@ -776,22 +835,66 @@ export function VisualEditor({source,...props}: Omit<Parameters<typeof VisualDoc
   return <VisualDocument {...props} source={initial.current} kit={kit}/>;
 }
 
-function VisualDates({prose,source,range,insert}:{insert:(from:number,to:number,text:string)=>void;prose:EditorView;source:SourceView;range:{from:number;to:number}}) {
+function nativeEditorRange(prose:EditorView) {
+  const selection=prose.dom.ownerDocument.getSelection();
+  if (!selection?.rangeCount) return;
+  const dom=selection.getRangeAt(0);
+  if (!prose.dom.contains(dom.commonAncestorContainer)) return;
+  try {
+    return {dom,from:prose.posAtDOM(dom.startContainer,dom.startOffset),
+      to:prose.posAtDOM(dom.endContainer,dom.endOffset)};
+  } catch { /* The browser can retain a selection while editor nodes are replaced. */ }
+}
+
+function VisualDates({prose,source,sourceRange,insert}:{
+  insert:(from:number,to:number,text:string)=>void;prose:EditorView;source:SourceView;
+  sourceRange:(range:{from:number;to:number})=>{from:number;to:number}|undefined;
+}) {
   const state=prose.state;
-  const [dismissed,dismiss]=useState<typeof state>();
-  const {from,to}=range;
-  const {selection}=state;
-  const selected=from!==to ? source.state.sliceDoc(from,to) : '';
-  const day=selected && /^\S.*\S$/.test(selected) && readDate(selected);
+  const sourceDoc=source.state.doc;
+  const [dismissed,dismiss]=useState<{state:typeof state;from:number;to:number}>();
+  const [touch,setTouch]=useState(()=>matchMedia('(pointer:coarse)').matches);
+  const [,refresh]=useState(0);
+  useLayoutEffect(()=>{
+    const doc=prose.dom.ownerDocument;
+    let frame=0;
+    function schedule() {
+      cancelAnimationFrame(frame);
+      frame=requestAnimationFrame(()=>refresh(n=>n+1));
+    }
+    function pointer(event:PointerEvent) { setTouch(event.pointerType==='touch'); }
+    doc.addEventListener('selectionchange',schedule);
+    prose.dom.addEventListener('pointerdown',pointer,true);
+    prose.dom.addEventListener('focus',schedule);
+    prose.dom.addEventListener('blur',schedule);
+    return ()=>{
+      cancelAnimationFrame(frame);
+      doc.removeEventListener('selectionchange',schedule);
+      prose.dom.removeEventListener('pointerdown',pointer,true);
+      prose.dom.removeEventListener('focus',schedule);
+      prose.dom.removeEventListener('blur',schedule);
+    };
+  },[prose]);
+
+  const native=nativeEditorRange(prose);
+  // A native selection can change before ProseMirror publishes its next transaction.
+  const nativeSelection=native && !native.dom.collapsed ? native : undefined;
+  const visual=nativeSelection ?? state.selection;
+  let range:ReturnType<typeof sourceRange>;
+  try { if (native && (nativeSelection || prose.hasFocus())) range=sourceRange(visual); }
+  catch { /* The source can change while closing. */ }
+  const selected=range && range.from!==range.to ? sourceDoc.sliceString(range.from,range.to) : '';
+  const day=selected && readDate(selected);
   const mark=state.schema.marks;
-  const mayLink=day && day.token===selected && selection.$from.parent===selection.$to.parent &&
-    !state.doc.rangeHasMark(selection.from,selection.to,mark.calendar_link) &&
-    !state.doc.rangeHasMark(selection.from,selection.to,mark.inlineCode) &&
-    selection.$from.parent.type.name!=='code_block';
-  const available=prose.hasFocus() ? (selected
-    ? mayLink ? {from,pos:to,fragment:selected,options:['Mit Tagebuch verlinken'],links:[dayLink(day.date,selected)]} : undefined
-    : dateHintAt(source.state.update({selection:{anchor:from}}).state)) : undefined;
-  const hint=state!==dismissed ? available : undefined;
+  const startBlock=state.doc.resolve(visual.from), endBlock=state.doc.resolve(visual.to);
+  const mayLink=day && day.token===selected && startBlock.sameParent(endBlock) &&
+    !state.doc.rangeHasMark(visual.from,visual.to,mark.calendar_link) &&
+    !state.doc.rangeHasMark(visual.from,visual.to,mark.inlineCode) &&
+    startBlock.parent.type.name!=='code_block';
+  const available=range && !prose.composing ? (selected
+    ? mayLink ? {from:range.from,pos:range.to,fragment:selected,options:['Mit Tagebuch verlinken'],links:[dayLink(day.date,selected)]} : undefined
+    : dateHintAt(source.state.update({selection:{anchor:range.from}}).state)) : undefined;
+  const hint=dismissed?.state===state && dismissed.from===visual.from && dismissed.to===visual.to ? undefined : available;
   useLayoutEffect(()=>{
     function reopen(e:KeyboardEvent) {
       if (!available || hint || prose.composing || e.isComposing || e.key!=='ArrowDown' ||
@@ -804,12 +907,23 @@ function VisualDates({prose,source,range,insert}:{insert:(from:number,to:number,
     return ()=>prose.dom.removeEventListener('keydown',reopen,true);
   });
   function accept(index:number) {
-    if (!hint || prose.state!==state || prose.composing) return;
-    const end=state.selection.to, start=end-hint.fragment.length;
-    if (start<state.selection.$from.start() || state.doc.textBetween(start,end)!==hint.fragment) return;
-    insert(hint.from,hint.pos,hint.links[index]);
+    if (!hint || prose.state!==state || source.state.doc!==sourceDoc || prose.composing) return;
+    const current=nativeEditorRange(prose);
+    const end=visual.to, start=end-hint.fragment.length;
+    if (!current || (selected && (current.from!==visual.from || current.to!==end)) ||
+        start<startBlock.start() || state.doc.textBetween(start,end)!==hint.fragment) return;
+    insert(start,end,hint.links[index]);
     prose.focus();
   }
-  return hint ? <DatePopup key={hint.pos+hint.fragment} host={prose.dom} options={hint.options} accept={accept}
-    close={()=>dismiss(state)} coords={()=>prose.isDestroyed ? undefined : prose.coordsAtPos(prose.state.selection.to)}/> : null;
+  function coords() {
+    if (prose.isDestroyed || prose.state!==state) return;
+    const current=nativeEditorRange(prose);
+    if (!current || current.to!==visual.to || (selected && current.from!==visual.from)) return;
+    if (selected) return current.dom.getBoundingClientRect();
+    const rect=current.dom.getClientRects()[0];
+    return rect?.height ? rect : prose.coordsAtPos(visual.to);
+  }
+  return hint ? <DatePopup key={hint.pos+hint.fragment} host={prose.dom} options={hint.options}
+    accept={accept} close={()=>dismiss({state,from:visual.from,to:visual.to})} coords={coords}
+    touch={touch} selection={!!selected}/> : null;
 }

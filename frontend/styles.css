@@ -530,7 +530,7 @@ article .image-resize {
 
 .visual-note.visual-drop { outline:2px dashed var(--primary); outline-offset:3px }
 .date-popup { display:grid; background:var(--surface); max-width:calc(100vw - 12px); border-radius:8px; overflow:hidden }
-.visual-dates { position:fixed; z-index:50 }
+.visual-dates { position:absolute; z-index:50 }
 .visual-links { padding:.65rem; border:1px solid var(--line); border-radius:.6rem }
 .visual-links .list { max-height:15rem; overflow:auto }
 .visual-image-size { margin-top:.5rem }
@@ -539,3 +539,8 @@ article .image-resize {
 .preserved-markdown.ProseMirror-selectednode { outline:2px solid var(--primary); outline-offset:3px }
 
 .visual-image.ProseMirror-selectednode { outline:2px solid var(--primary); outline-offset:3px }
+
+.visual-document :is([data-link-source],.visual-day-link) { cursor:pointer }
+.visual-link-menu { position:absolute; z-index:52; display:grid; gap:4px; padding:4px;
+  background:var(--surface); border:1px solid var(--line); border-radius:9px; box-shadow:0 6px 20px #0005 }
+.visual-link-menu button { min-height:44px; padding:6px 12px; text-align:left }
