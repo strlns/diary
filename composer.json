@@ -31,14 +31,19 @@
             "Composer\\Config::disableProcessTimeout",
             "node bin/deploy.mjs"
         ],
-        "analyse": "phpstan analyse --no-progress"
+        "analyse": "phpstan analyse --no-progress",
+        "format": "sh scripts/php-cs-fixer.sh fix",
+        "format:check": "sh scripts/php-cs-fixer.sh check --diff"
     },
     "scripts-descriptions": {
         "build": "Build the local Apache deployment package",
         "deploy": "Build and upload the Apache package over SCP",
-        "analyse": "Run PHPStan static analysis"
+        "analyse": "Run PHPStan static analysis",
+        "format": "Format PHP files according to PSR-12",
+        "format:check": "Check PHP formatting without changing files"
     },
     "require-dev": {
-        "phpstan/phpstan": "^2.1"
+        "phpstan/phpstan": "^2.1",
+        "php-cs-fixer/shim": "^3.0"
     }
 }

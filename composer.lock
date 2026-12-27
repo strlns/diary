@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "56bf0b5362b3b6f8198cb79e0478aee9",
+    "content-hash": "ed4f6f309aebe71a21f2aa3e2949e29c",
     "packages": [
         {
             "name": "psr/container",
@@ -1625,6 +1625,64 @@
         }
     ],
     "packages-dev": [
+        {
+            "name": "php-cs-fixer/shim",
+            "version": "v3.95.33",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/PHP-CS-Fixer/shim.git",
+                "reference": "2fce86b6a95bfb2c42f2a8d923da37007f5b0d5e"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "php-packages/php-cs-fixer/shim/v3.95.33.zip",
+                "reference": "2fce86b6a95bfb2c42f2a8d923da37007f5b0d5e",
+                "shasum": "a24021d30f69f4f86f383ae1794b6df766857cce"
+            },
+            "require": {
+                "ext-json": "*",
+                "ext-tokenizer": "*",
+                "php": "^7.4 || ^8.0"
+            },
+            "replace": {
+                "friendsofphp/php-cs-fixer": "self.version"
+            },
+            "suggest": {
+                "ext-dom": "For handling output formats in XML",
+                "ext-mbstring": "For handling non-UTF8 characters."
+            },
+            "bin": [
+                "php-cs-fixer",
+                "php-cs-fixer.phar"
+            ],
+            "type": "application",
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Fabien Potencier",
+                    "email": "fabien@symfony.com"
+                },
+                {
+                    "name": "Dariusz Rumiński",
+                    "email": "dariusz.ruminski@gmail.com"
+                }
+            ],
+            "description": "A tool to automatically fix PHP code style",
+            "support": {
+                "issues": "https://github.com/PHP-CS-Fixer/shim/issues",
+                "source": "https://github.com/PHP-CS-Fixer/shim/tree/v3.95.33"
+            },
+            "funding": [
+                {
+                    "url": "https://github.com/keradus",
+                    "type": "github"
+                }
+            ],
+            "time": "2026-12-03T17:54:54+00:00"
+        },
         {
             "name": "phpstan/phpstan",
             "version": "2.4.1",

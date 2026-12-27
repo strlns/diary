@@ -4,13 +4,24 @@ Mit Node 24, PHP ab 8.2 mit PDO SQLite, Composer, Python 3 und Chrome im Projekt
 
 ```sh
 npm ci
+COMPOSER_DISABLE_NETWORK=1 composer install
+npm run format:check
+composer format:check
+composer analyse
 composer build
 node tests/deployment.mjs
 node tests/ssh-session.mjs
 python3 tests/password.py
-find src public bin scripts -name '*.php' -exec php -l {} \;
+php -l bin/console
+php -l .php-cs-fixer.dist.php
+find src public bin examples tests -name '*.php' -exec php -l {} \;
 npm test
 ```
+
+`tests/format-staged.test.mjs` führt einen gemischten Commit in einem
+temporären Repository aus. Der Test prüft die Hook-Aktivierung, teilweise
+vorgemerkte Dateien, Ausführungsrechte von `bin/console` und den Abbruch
+ohne Indexänderung bei fehlerhaftem PHP oder TypeScript.
 
 Der Deployment-Test arbeitet mit temporären Daten. Er prüft DOCROOT, den privaten Datenpfad, Rechte, Protokollierung, Backups, den Composer-Autoloader und den Schutz vor Rückspielen eines Altstands. Der CLI-Test prüft Eingabeaufforderungen, Abbruch, abweichende Bestätigung und Passwortwechsel mit deaktiviertem exec und FFI. Playwright nutzt einen lokalen PHP-Server und eigene Konten. Die UI-Tests prüfen die Wiederherstellung beider älteren SQLite-Schemata und den direkten Import bei der Ersteinrichtung. Dabei werden eine beschädigte Datei, ein falsches Passwort, Abbruch, ein konkurrierender Tab sowie erneutes Entsperren geprüft.
 

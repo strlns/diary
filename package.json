@@ -14,8 +14,10 @@
     "test": "node --test tests/*.test.mjs && playwright test",
     "bench": "DIARY_BENCH=1 playwright test",
     "lint": "eslint frontend",
-    "format:check": "prettier --check",
-    "format": "prettier --write"
+    "prepare": "if [ -e .git ] && [ -x .githooks/pre-commit ] && ! git config --get core.hooksPath >/dev/null; then npm run hooks:install; fi",
+    "hooks:install": "git config --local core.hooksPath .githooks",
+    "format:check": "prettier --check .",
+    "format": "prettier --write ."
   },
   "engines": {
     "node": ">=24"

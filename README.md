@@ -78,6 +78,33 @@ Editor, Bilder, Tabellen sowie Backup und Wiederherstellung.
 `npm test` startet die verfügbaren Tests mit gebauten Assets und Chrome.
 Weitere Prüfungen stehen in [VALIDATION.md](VALIDATION.md).
 
+### Formatierung
+
+Nach dem Klonen aktivieren `npm ci` und `npm install` den Pre-Commit-Hook
+automatisch über `prepare`. Ein bereits konfigurierter `core.hooksPath`
+bleibt erhalten. Bei Installation mit `--ignore-scripts` oder zum bewussten
+Wechsel auf `.githooks` den Befehl `npm run hooks:install` ausführen.
+
+Der Hook formatiert die vorgemerkten Änderungen mit Prettier und
+PHP-CS-Fixer. Bei teilweise vorgemerkten Dateien bleibt die Arbeitskopie
+unverändert. Erst wenn beide Werkzeuge erfolgreich waren, übernimmt Git
+die formatierten Inhalte in den Index.
+
+| Bereich                             | Formatieren       | Nur prüfen              |
+| ----------------------------------- | ----------------- | ----------------------- |
+| Frontend, Skripte und Dokumentation | `npm run format`  | `npm run format:check`  |
+| PHP einschließlich `bin/console`    | `composer format` | `composer format:check` |
+
+Prettier liest `.prettierrc.json` und `.prettierignore`. Für PHP gilt
+`@PSR12` aus `.php-cs-fixer.dist.php`. Das Entwicklungspaket
+`php-cs-fixer/shim` enthält den Formatter samt eigenen Abhängigkeiten
+in einem Archiv. Es wird mit `composer install` lokal installiert.
+
+Der Formatter bevorzugt `php8.5` im Suchpfad oder Homebrews `php@8.5`
+und verwendet sonst `php`. PHP-CS-Fixer 3.95.33 unterstützt Syntax bis
+PHP 8.5. Für den PHP-8.2-Code von diary lässt die Konfiguration zusätzlich
+den Lauf mit PHP 8.6 zu. Dabei gibt der Formatter eine Warnung aus.
+
 ### npm-Abhängigkeiten aktualisieren
 
 Mit Node 24, npm und `tar` eine oder mehrere bestehende direkte
