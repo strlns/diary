@@ -9,7 +9,7 @@ import {
   ViewPlugin,
   type Tooltip,
 } from '@codemirror/view';
-import { suggestedLink, dateChoices, dateOptions, dateFragment, listPrefix } from './noteDates';
+import { suggestedLink, dateChoices, dateOptions, dateFragment, listPrefix } from '../noteDates';
 import { visibleViewport } from './floatingPosition';
 import { tableCell } from './noteTable';
 

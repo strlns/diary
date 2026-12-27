@@ -1,16 +1,16 @@
-import { ResizeHandle } from './ResizeHandle';
-import { MarkdownTabs, type MarkdownMode } from './MarkdownTabs';
-import { VisualEditor } from './VisualEditor';
-import { afterVisualBlock, standaloneImage, type VisualBlock } from './visualSource';
-import { VisualDiaryTools } from './VisualDiaryTools';
-import { VisualImageSize } from './VisualImageSize';
-import { VisualTable } from './VisualTable';
+import { ResizeHandle } from '../ResizeHandle';
+import { MarkdownTabs, type MarkdownMode } from '../editor/MarkdownTabs';
+import { VisualEditor } from '../editor/VisualEditor';
+import { afterVisualBlock, standaloneImage, type VisualBlock } from '../editor/visualSource';
+import { VisualDiaryTools } from '../editor/VisualDiaryTools';
+import { VisualImageSize } from '../editor/VisualImageSize';
+import { VisualTable } from '../editor/VisualTable';
 import { render } from 'preact';
 import type { EditorView } from '@codemirror/view';
-import { tablesIn, unsupported } from './tableSource';
-import { tableSession } from './tableSession';
-import type { AccountProfile } from './Profile';
-import { decodeImage, loadImage } from './images';
+import { tablesIn, unsupported } from '../editor/tableSource';
+import { tableSession } from '../editor/tableSession';
+import type { AccountProfile } from '../Profile';
+import { decodeImage, loadImage } from '../images';
 import { useEffect, useState, useRef, useLayoutEffect, useMemo } from 'preact/hooks';
 import {
   Pin,
@@ -26,11 +26,11 @@ import {
   Trash2,
   Upload,
 } from 'lucide-preact';
-import type { Book, Note } from './database';
+import type { Book, Note } from '../database';
 import { NoteEditor, type EditorImages } from './NoteEditor';
-import { markdown } from './markdown';
-import { saveFile } from './common';
-import type { LinkDraft, NoteTarget } from './noteLinks';
+import { markdown } from '../markdown';
+import { saveFile } from '../common';
+import type { LinkDraft, NoteTarget } from '../noteLinks';
 
 type NoteForm = Partial<Note> & {
   selection?: { action: 'link' | 'move'; source: Note; from: number; to: number };
@@ -124,7 +124,7 @@ function useTableEditors(
         disable(true);
         button.textContent = 'Tabelle wird geladen …';
         try {
-          const kit = await import('./milkdown');
+          const kit = await import('../editor/milkdown');
           if (
             !active ||
             frozen.current !== undefined ||

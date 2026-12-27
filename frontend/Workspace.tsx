@@ -1,4 +1,4 @@
-import { format } from './calendarDates';
+import { format, iso } from './calendarDates';
 import { PasswordChange } from './PasswordChange';
 import { changeLoginPassword } from './api';
 import { Notifications, useNotifications } from './Notifications';
@@ -26,9 +26,9 @@ import { owner, type Draft } from './cache';
 import type { User } from './api';
 import type { PageState } from './pages';
 import { Sync } from './sync';
-import { Fields } from './Fields';
-import { linkedNote, Notes } from './Notes';
-import { iso, Journal } from './Journal';
+import { Fields } from './journal/Fields';
+import { linkedNote, Notes } from './notes/Notes';
+import { Journal } from './journal/Journal';
 import {
   backupFile,
   Brand,
@@ -39,7 +39,7 @@ import {
   UpdateNotice,
 } from './common';
 import { useWorkspaceHistory } from './workspaceHistory';
-import type { MarkdownMode } from './MarkdownTabs';
+import type { MarkdownMode } from './editor/MarkdownTabs';
 
 export type Vault = {
   book: Book;

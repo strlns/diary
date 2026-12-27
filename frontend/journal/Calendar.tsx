@@ -8,8 +8,8 @@ import {
   List,
   PenLine,
 } from 'lucide-preact';
-import { type Book, type Field, icons, indicator } from './database';
-import { date, format, iso, longDate, offset } from './calendarDates';
+import { type Book, type Field, icons, indicator } from '../database';
+import { date, format, iso, longDate, offset } from '../calendarDates';
 
 type Props = {
   book: Book;

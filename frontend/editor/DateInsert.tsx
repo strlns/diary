@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
-import { iso } from './Journal';
-import { dateRange, selectedDay } from './noteDates';
-import { message } from './common';
+import { iso } from '../calendarDates';
+import { dateRange, selectedDay } from '../noteDates';
+import { message } from '../common';
 
 export function DateInsert({
   table,

@@ -12,7 +12,7 @@ import {
 } from 'lucide-preact';
 import type { EditorState, Transaction } from '@milkdown/prose/state';
 import type { EditorView } from '@milkdown/prose/view';
-import { followingDay } from './noteDates';
+import { followingDay } from '../noteDates';
 import {
   alignment,
   changeCell,

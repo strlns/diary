@@ -1,5 +1,5 @@
-import { selectedDay } from './noteDates';
-import { DateInsert } from './DateInsert';
+import { selectedDay } from '../noteDates';
+import { DateInsert } from '../editor/DateInsert';
 import { useState } from 'preact/hooks';
 import type { RefObject } from 'preact';
 import {

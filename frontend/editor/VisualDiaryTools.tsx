@@ -1,17 +1,17 @@
-import { selectedDay } from './noteDates';
+import { selectedDay } from '../noteDates';
 import { VisualLinkDialog } from './VisualLinkDialog';
 import type { VisualLink } from './VisualEditor';
 import { useState } from 'preact/hooks';
 import { CalendarDays, ImagePlus, Link2, Scissors } from 'lucide-preact';
 import { syntaxTree } from '@codemirror/language';
 import type { EditorView } from '@codemirror/view';
-import type { Book, Note } from './database';
-import { message } from './common';
+import type { Book, Note } from '../database';
+import { message } from '../common';
 import { DateCopy, datePlan } from './DateCopy';
 import { DateInsert } from './DateInsert';
 import { EditorHelp } from './EditorHelp';
 import { linkChoices } from './noteCompletion';
-import type { LinkDraft } from './noteLinks';
+import type { LinkDraft } from '../noteLinks';
 import { dateTable } from './noteTable';
 import { afterVisualBlock, type VisualBlock } from './visualSource';
 

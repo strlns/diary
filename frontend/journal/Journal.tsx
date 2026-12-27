@@ -1,5 +1,5 @@
-import type { DefaultEditor } from './MarkdownTabs';
-import { ResizeHandle } from './ResizeHandle';
+import type { DefaultEditor } from '../editor/MarkdownTabs';
+import { ResizeHandle } from '../ResizeHandle';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
   Expand,
@@ -10,13 +10,12 @@ import {
   ListChecks,
   SlidersHorizontal,
 } from 'lucide-preact';
-import { type Book } from './database';
+import { type Book } from '../database';
 import { JournalMarkdown } from './JournalMarkdown';
-import type { NoteTarget } from './noteLinks';
+import type { NoteTarget } from '../noteLinks';
 
 import { Calendar } from './Calendar';
-import { iso, offset, date, format } from './calendarDates';
-export { iso } from './calendarDates';
+import { iso, offset, date, format } from '../calendarDates';
 
 type Props = {
   large: boolean;

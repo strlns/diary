@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { VisualTable } from './VisualTable';
 import type { TableSession } from './tableSession';
 import { unsupported } from './tableSource';
-import { message } from './common';
+import { message } from '../common';
 
 type Editing = { kit: typeof import('./milkdown'); session: TableSession; close: () => void };
 

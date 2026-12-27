@@ -1,8 +1,8 @@
 import { Marked, type Token } from 'marked';
 import type { EditorView as SourceView } from '@codemirror/view';
-import { legacyPattern, linkId } from './noteLinks';
-import { calendarDate } from './noteDates';
-import { imageId, imageSize } from './imageMarkdown';
+import { legacyPattern, linkId } from '../noteLinks';
+import { calendarDate } from '../noteDates';
+import { imageId, imageSize } from '../imageMarkdown';
 
 const parser = new Marked();
 const editable = new Set([

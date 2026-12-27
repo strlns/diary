@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { Archive, ArchiveRestore, ArrowDown, ArrowUp, Pencil, Plus } from 'lucide-preact';
 import { IconPicker } from './IconPicker';
-import { type Field, type Book } from './database';
+import { type Field, type Book } from '../database';
 
 function Edit({ book, field, done }: { book: Book; field?: Field; done: () => void }) {
   const [kind, setKind] = useState(field?.kind ?? 'text');

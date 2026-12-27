@@ -1,5 +1,5 @@
 import { useRef, useState } from 'preact/hooks';
-import { catalogue, favorites, icons } from './database';
+import { catalogue, favorites, icons } from '../database';
 
 const groups = [...new Set(catalogue.map((e) => e.group))];
 

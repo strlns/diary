@@ -14,7 +14,10 @@ Build. Auf dem Webserver läuft PHP. Das gebaute Frontend läuft im Browser.
 | Pfad                             | Inhalt                                                                                                                                     |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `src/`                           | PHP-Backend mit HTTP-Controllern, Konsolenbefehlen und SQLite-Zugriff.                                                                     |
-| `frontend/`                      | TypeScript und CSS für die Browser-App. Vite bündelt diese Dateien.                                                                        |
+| `frontend/`                      | Einstieg über `main.tsx` und `Workspace.tsx`, gemeinsame Module, CSS und Assets.                                                           |
+| `frontend/editor/`               | Visueller Editor, Milkdown, Tabellen und gemeinsame Werkzeuge für Markdown und Visuell.                                                    |
+| `frontend/journal/`              | Kalender, Tagesrückblick und Eingabefelder.                                                                                                |
+| `frontend/notes/`                | Notizliste, Leseansicht und Markdown-Editor für Notizen.                                                                                   |
 | `templates/`                     | HTML-Einstieg, Boot-Skript, Manifest und App-Symbole.                                                                                      |
 | `public/`                        | Webroot für die lokale Vorschau. Enthält den PHP-Einstieg und die fertigen Browser-Dateien unter `assets/`.                                |
 | `dist/apache/`                   | Fertiges Serverpaket mit `httpdocs/diary/` und privatem App-Ordner daneben.                                                                |

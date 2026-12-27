@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import type { Book } from './database';
-import { calendarDate, selectedDay, writtenDate } from './noteDates';
-import { linkId, linkLabel, noteLink } from './noteLinks';
+import type { Book } from '../database';
+import { calendarDate, selectedDay, writtenDate } from '../noteDates';
+import { linkId, linkLabel, noteLink } from '../noteLinks';
 import type { VisualLink } from './VisualEditor';
 
 export function VisualLinkDialog({

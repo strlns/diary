@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { imageMarkdown, type ImageSize } from './imageMarkdown';
-import { message } from './common';
+import { imageMarkdown, type ImageSize } from '../imageMarkdown';
+import { message } from '../common';
 
 export function VisualImageSize({
   image,

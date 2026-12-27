@@ -1,18 +1,18 @@
-import { ResizeHandle } from './ResizeHandle';
+import { ResizeHandle } from '../ResizeHandle';
 import { render } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { history } from '@codemirror/commands';
 import { EditorView } from '@codemirror/view';
 import { markdown } from '@codemirror/lang-markdown';
 import { GFM } from '@lezer/markdown';
-import { legacyWiki } from './noteLinks';
+import { legacyWiki } from '../noteLinks';
 import { JournalSource } from './JournalSource';
-import type { Book } from './database';
-import { MarkdownTabs, type DefaultEditor, type MarkdownMode } from './MarkdownTabs';
-import { InlineVisualImage, NoteArticle } from './Notes';
-import type { NoteTarget } from './noteLinks';
-import { VisualEditor } from './VisualEditor';
-import { VisualDiaryTools } from './VisualDiaryTools';
+import type { Book } from '../database';
+import { MarkdownTabs, type DefaultEditor, type MarkdownMode } from '../editor/MarkdownTabs';
+import { InlineVisualImage, NoteArticle } from '../notes/Notes';
+import type { NoteTarget } from '../noteLinks';
+import { VisualEditor } from '../editor/VisualEditor';
+import { VisualDiaryTools } from '../editor/VisualDiaryTools';
 
 export function JournalMarkdown({
   book,

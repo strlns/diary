@@ -6,9 +6,9 @@ import {
   type CompletionResult,
 } from '@codemirror/autocomplete';
 import { syntaxTree } from '@codemirror/language';
-import type { Note } from './database';
-import { linkId, noteLink, noteIdPattern, legacyPattern, type LinkDraft } from './noteLinks';
-import { dayLink, selectedDay, listSuggestion, daySuggestion } from './noteDates';
+import type { Note } from '../database';
+import { linkId, noteLink, noteIdPattern, legacyPattern, type LinkDraft } from '../noteLinks';
+import { dayLink, selectedDay, listSuggestion, daySuggestion } from '../noteDates';
 
 export function linkChoices(
   available: Note[],

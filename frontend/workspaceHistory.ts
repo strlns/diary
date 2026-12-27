@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import type { MarkdownMode } from './MarkdownTabs';
+import type { MarkdownMode } from './editor/MarkdownTabs';
 
 type Page = 'Tagebuch' | 'Notizen' | 'Kalender' | 'Felder' | 'Sicherung';
 type Route = { page: Page; day: string; noteId?: number; noteMode?: MarkdownMode };

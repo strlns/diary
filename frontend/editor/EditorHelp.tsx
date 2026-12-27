@@ -1,4 +1,4 @@
-import { linkPrivacy } from './linkPrivacy';
+import { linkPrivacy } from '../linkPrivacy';
 import { useRef } from 'preact/hooks';
 import { CalendarDays, CircleHelp, ImagePlus, Link2, ListChecks, Table2, X } from 'lucide-preact';
 import type { ComponentChildren } from 'preact';

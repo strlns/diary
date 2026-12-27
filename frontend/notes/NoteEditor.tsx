@@ -1,10 +1,10 @@
-import { afterVisualBlock } from './visualSource';
+import { afterVisualBlock } from '../editor/visualSource';
 import type { ComponentChildren } from 'preact';
-import type { AccountProfile } from './Profile';
-import type { Profile } from './api';
-import { prepareImage } from './images';
-import { imageMarkdown } from './imageMarkdown';
-import { message } from './common';
+import type { AccountProfile } from '../Profile';
+import type { Profile } from '../api';
+import { prepareImage } from '../images';
+import { imageMarkdown } from '../imageMarkdown';
+import { message } from '../common';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
   Settings2,
@@ -57,14 +57,14 @@ import {
 } from '@codemirror/lang-markdown';
 import { syntaxTree } from '@codemirror/language';
 import { GFM } from '@lezer/markdown';
-import type { Book, Note } from './database';
-import { suggestions } from './noteCompletion';
-import { legacyWiki, type LinkDraft } from './noteLinks';
-import { EditorHelp } from './EditorHelp';
-import { DateCopy, datePlan } from './DateCopy';
-import { DateInsert } from './DateInsert';
-import { dateHint } from './dateHint';
-import { editTable, tableAt, insertTable, fillDates } from './noteTable';
+import type { Book, Note } from '../database';
+import { suggestions } from '../editor/noteCompletion';
+import { legacyWiki, type LinkDraft } from '../noteLinks';
+import { EditorHelp } from '../editor/EditorHelp';
+import { DateCopy, datePlan } from '../editor/DateCopy';
+import { DateInsert } from '../editor/DateInsert';
+import { dateHint } from '../editor/dateHint';
+import { editTable, tableAt, insertTable, fillDates } from '../editor/noteTable';
 
 const imageInsert = Annotation.define<Awaited<ReturnType<typeof prepareImage>>>();
 

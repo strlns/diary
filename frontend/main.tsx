@@ -20,7 +20,7 @@ import {
   UpdateNotice,
 } from './common';
 import { Artwork, ProfileButton, useProfile } from './Profile';
-import { HelpPage } from './EditorHelp';
+import { HelpPage } from './editor/EditorHelp';
 import './styles.css';
 import './workspace.css';
 import './appearance.css';

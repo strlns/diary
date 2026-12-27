@@ -3,7 +3,7 @@ import { CalendarPlus } from 'lucide-preact';
 import { syntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
-import { iso } from './Journal';
+import { iso } from '../calendarDates';
 import {
   dayLink,
   daysBetween,
@@ -12,7 +12,7 @@ import {
   offsetDays,
   readDate,
   writtenDate,
-} from './noteDates';
+} from '../noteDates';
 import { cells } from './noteTable';
 
 type Item = NonNullable<ReturnType<typeof readDate>> & { pos: number };

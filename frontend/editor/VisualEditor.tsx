@@ -1,17 +1,17 @@
 import { visualFocus } from './visualFocus';
-import { openExternalLink } from './linkPrivacy';
+import { openExternalLink } from '../linkPrivacy';
 import { VisualTableBlock } from './VisualTableBlock';
 import { tableSession } from './tableSession';
 import { tablesIn, unsupported } from './tableSource';
 import { dateTable } from './noteTable';
 import { DatePopup } from './DatePopup';
-import type { Book } from './database';
+import type { Book } from '../database';
 import { VisualLinkDialog } from './VisualLinkDialog';
 import { VisualLinkMenu, trackLinkActivation } from './VisualLinkMenu';
-import { linkId, type NoteTarget } from './noteLinks';
-import { calendarDate, dayLink, readDate } from './noteDates';
+import { linkId, type NoteTarget } from '../noteLinks';
+import { calendarDate, dayLink, readDate } from '../noteDates';
 import type { MarkdownNode } from '@milkdown/transformer';
-import { imageSize } from './imageMarkdown';
+import { imageSize } from '../imageMarkdown';
 import { dateHintAt } from './dateHint';
 import {
   Bold,
@@ -39,7 +39,7 @@ import type { Transaction } from '@milkdown/prose/state';
 import type { Node } from '@milkdown/prose/model';
 import type { VisualBlock } from './visualSource';
 import { syntaxTree } from '@codemirror/language';
-import { markdown } from './markdown';
+import { markdown } from '../markdown';
 import { render, type ComponentChildren } from 'preact';
 import {
   visualBlocks,

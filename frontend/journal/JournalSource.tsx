@@ -3,9 +3,9 @@ import { useState } from 'preact/hooks';
 import { EditorState } from '@codemirror/state';
 import { markdown } from '@codemirror/lang-markdown';
 import { GFM } from '@lezer/markdown';
-import { legacyWiki } from './noteLinks';
-import { dateHintAt, dateTrigger } from './dateHint';
-import { DatePopup } from './DatePopup';
+import { legacyWiki } from '../noteLinks';
+import { dateHintAt, dateTrigger } from '../editor/dateHint';
+import { DatePopup } from '../editor/DatePopup';
 import { JournalTools } from './JournalTools';
 
 const language = markdown({ extensions: [GFM, legacyWiki], addKeymap: false });
