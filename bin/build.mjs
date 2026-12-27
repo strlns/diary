@@ -127,6 +127,10 @@ export function build() {
       ],
       { cwd: stage, stdio: 'inherit' },
     );
+    execFileSync('sh', [join(root, 'scripts/trim-vendor.sh'), '--build'], {
+      cwd: stage,
+      stdio: 'inherit',
+    });
     for (const [tool, ...args] of [
       ['tsc', '--noEmit'],
       ['vite', 'build'],

@@ -22,6 +22,11 @@ diary.example.org/                DEPLOYMENT_PATH
     └── var/                      SQLite, Sitzungen und verschlüsselte Anhänge
 ```
 
+Auf einem Linux-Webspace mit Chroot gilt für `DEPLOYMENT_PATH` der Pfad
+aus Sicht der SSH-Shell. Der Pfad für `open_basedir` richtet sich nach
+der Sicht von Web-PHP. Beide können voneinander abweichen. Build und
+Formatierung laufen auf dem Entwicklungsrechner unter macOS oder Linux.
+
 ## Ziel konfigurieren
 
 `.env.example` nach `.env` kopieren. Die Datei bleibt lokal.
@@ -67,6 +72,12 @@ Tresor-Backup aufbewahren. Danach den Upload lokal starten.
 ```sh
 composer deploy
 ```
+
+Der Build installiert die Composer-Pakete mit `--no-dev`. Das Skript
+`scripts/trim-vendor.sh` entfernt im Build und beim Update die dort einzeln
+aufgeführten Symfony-Hilfsprogramme, die Windows-Eingabehilfe und
+Entwicklungsmetadaten aus `vendor/`. So gehen auch nach einem Update
+dieselben Dateien in den Release-Prüfwert ein.
 
 Der Upload aktualisiert die Programmdateien und erhält `var/` und
 `config.php`. Ein vorhandenes Konto benötigt keine erneute Einrichtung.

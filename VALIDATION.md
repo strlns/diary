@@ -30,7 +30,9 @@ Der Deployment-Test arbeitet mit temporären Daten. Er prüft DOCROOT, den priva
 Der Build erzeugt ein Apache-Paket mit dem privaten App-Ordner neben dem
 Webroot. Die Paketprüfung deckt auch einen auf den Webroot beschränkten
 `open_basedir`, die Ersteinrichtung und den Schutz einer fehlenden
-Zieldatenbank bei Updates ab.
+Zieldatenbank bei Updates ab. Sie simuliert außerdem alte Composer-Hilfsdateien
+und prüft, dass der Release-Wert nach der Bereinigung wieder stimmt und
+Symlinks zum Abbruch führen.
 
 Symfony 7.4 wurde im Apache-Paket mit PHP-FPM und einem auf Webroot und
 privaten Ordner beschränkten `open_basedir` lokal geprüft. Auf dem Zielserver

@@ -133,6 +133,7 @@ try {
         copyFileSync(join(output, file), path);
       }
       run('Privaten App-Ordner übertragen', 'scp', [...client, '-r', join(stage, root), dest]);
+      runRemoteScript('Alte Composer-Hilfsdateien entfernen', 'trim-vendor.sh', ['--upgrade']);
       run('Webroot übertragen', 'scp', [...client, '-r', join(stage, 'httpdocs'), dest]);
       // Apply the frontend rules last, after the new entry point has arrived.
       installGuard(webGuard);

@@ -14,7 +14,7 @@ import {
   chmodSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import assert from 'node:assert/strict';
 
 import { assemble } from '../bin/build.mjs';
@@ -60,6 +60,18 @@ function verifyPackage(tmp) {
   assertOnlyLicenseMarkdown(assemble(tmp, join(output, privateRoot, 'vendor')));
   assertOnlyLicenseMarkdown(readdirSync(tmp, { recursive: true }));
   const home = join(tmp, privateRoot);
+  const vendor = join(home, 'vendor');
+  for (const name of ['phpstan', 'php-cs-fixer', 'bin']) {
+    assert.ok(!existsSync(join(vendor, name)), name);
+  }
+  assert.ok(existsSync(join(vendor, 'symfony/console/LICENSE')));
+  assert.ok(
+    !readdirSync(vendor, { recursive: true }).some((name) =>
+      /(^|\/)(\.gitignore|\.editorconfig|[^/]+\.exe|patch-type-declarations|extract-tentative-return-types\.php|var-dump-server)$/.test(
+        name,
+      ),
+    ),
+  );
   assert.ok(!existsSync(join(tmp, '.env')));
   assert.ok(!existsSync(join(tmp, 'httpdocs/diary-app-data')));
   const root = join(tmp, 'httpdocs');
@@ -261,6 +273,25 @@ function verifyPackage(tmp) {
   writeFileSync(uploadedCss, originalCss);
   // Check both the scope and the exclusions of the release digest.
   const currentRelease = () => php([join(home, 'bin/console'), 'system:release']).trim();
+  // Simulate an overlay upgrade from a release that still shipped these tools.
+  const trimVendor = () =>
+    execFileSync('sh', [join(process.cwd(), 'scripts/trim-vendor.sh'), '--upgrade'], {
+      cwd: tmp,
+      stdio: 'pipe',
+    });
+  const previous = join(vendor, 'symfony/console/Resources/bin/hiddeninput.exe');
+  mkdirSync(dirname(previous), { recursive: true });
+  writeFileSync(previous, 'old tool');
+  assert.notEqual(currentRelease(), release);
+  const unsafe = join(vendor, 'bin');
+  symlinkSync(home, unsafe);
+  assert.throws(trimVendor, /Symlink/);
+  assert.ok(existsSync(previous));
+  rmSync(unsafe);
+  trimVendor();
+  assert.ok(!existsSync(previous));
+  trimVendor();
+  assert.equal(currentRelease(), release);
   for (const [name, covered] of [
     ['src/Kernel.php', true],
     ['templates/boot.js', true],
