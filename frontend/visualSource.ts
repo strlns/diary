@@ -1,5 +1,6 @@
 import { Marked, type Token } from 'marked';
 import type { EditorView as SourceView } from '@codemirror/view';
+import { legacyPattern, linkId } from './noteLinks';
 import { calendarDate } from './noteDates';
 import { imageId, imageSize } from './imageMarkdown';
 
@@ -14,8 +15,12 @@ export type VisualBlock = { from:number; to:number; text:string; locked:boolean 
 function supported(token: Token) {
   let valid=true;
   parser.walkTokens([token], t=>{
-    if (t.type==='link' && 'href' in t && String(t.href).startsWith('diary-day:') && calendarDate(String(t.href).slice(10))) return;
-    if (!editable.has(t.type) || (t.type==='text' && t.raw.includes('[['))) valid=false;
+    if (t.type==='link' && 'href' in t) {
+      const href=String(t.href);
+      if (linkId(href) || href.startsWith('diary-day:') && calendarDate(href.slice(10))) return;
+    }
+    if (t.type==='image' && 'href' in t && imageId(String(t.href))) return;
+    if (!editable.has(t.type)) valid=false;
   });
   return valid;
 }
@@ -82,4 +87,22 @@ export function standaloneImage(block:VisualBlock) {
   const text=String(node.text).replace(/\\([\\`*_{}[\]<>!&~|])/g,'$1');
   const simple=/^!\[(?:[^[\]\\]|\\.)*\]\(diary-image:[a-f0-9-]+\)$/.test(node.raw);
   if (simple) return {id,alt:text,...size?.size};
+}
+
+
+// A single text node is safe to split only when its decoded text matches the
+// source. Escapes and markup are left to the round-trip guard.
+export function wikiPieces(text:string) {
+  const pieces:{raw:string;link?:boolean}[]=[];
+  let from=0;
+  for (let at=text.indexOf('[[');at>=0;at=text.indexOf('[[',at+2)) {
+    const raw=legacyPattern.exec(text.slice(at))?.[0];
+    if (!raw || !raw.slice(2,-2).trim()) continue;
+    if (at>from) pieces.push({raw:text.slice(from,at)});
+    pieces.push({raw,link:true});
+    from=at+raw.length;
+    at=from-2;
+  }
+  if (from<text.length) pieces.push({raw:text.slice(from)});
+  return pieces;
 }

@@ -234,7 +234,7 @@ export function Workspace({ expired, account, vault, user, csrf, leave, replace,
       </div>}
       {(page === 'Tagebuch' || page === 'Kalender') && <Journal large={large} enlarge={enlarge} overview={page==='Kalender'}
         showCalendar={()=>navigate('Kalender')} writeDay={()=>navigate('Tagebuch')}
-        book={book} day={day} select={select} tabMode={account.value.tabMode ?? 'cursor'} openNote={target=>{
+        book={book} csrf={csrf} day={day} select={select} tabMode={account.value.tabMode ?? 'cursor'} openNote={target=>{
         const note=linkedNote(book.notes(),target);
         if (note) { navigate('Notizen'); chooseNote(note.id); }
       }} notes={() => navigate('Notizen')} fields={() => navigate('Felder')}/>}

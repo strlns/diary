@@ -10,13 +10,13 @@ import { legacyWiki } from './noteLinks';
 import { JournalSource } from './JournalSource';
 import type { Book } from './database';
 import { MarkdownTabs, type MarkdownMode } from './MarkdownTabs';
-import { NoteArticle } from './Notes';
+import { InlineVisualImage, NoteArticle } from './Notes';
 import type { NoteTarget } from './noteLinks';
 import { VisualEditor } from './VisualEditor';
 import { VisualDiaryTools } from './VisualDiaryTools';
 
-export function JournalMarkdown({book,day,openNote,openDay,tabMode}:{
-  book:Book; day:string; openNote:(target:NoteTarget)=>void; openDay:(day:string)=>void; tabMode:'cursor'|'line';
+export function JournalMarkdown({book,csrf,day,openNote,openDay,tabMode}:{
+  book:Book; csrf:string; day:string; openNote:(target:NoteTarget)=>void; openDay:(day:string)=>void; tabMode:'cursor'|'line';
 }) {
   const [revision,refresh]=useState(0);
   const [mode,show]=useState<MarkdownMode>(()=>day===iso()?'visual':'source');
@@ -48,7 +48,7 @@ export function JournalMarkdown({book,day,openNote,openDay,tabMode}:{
     <div hidden ref={hidden}/>
     <div class="paper-content">
     {mode==='source' && <JournalSource raw={raw} body={body} save={value=>book.setEntry(day,value)} read={()=>book.entry(day)}/>}
-    {mode==='read' && <NoteArticle book={book} body={body} open={openNote} openDay={openDay} empty="Kein Tagesrückblick."/>}
+    {mode==='read' && <NoteArticle book={book} csrf={csrf} body={body} open={openNote} openDay={openDay} empty="Kein Tagesrückblick."/>}
     {mode==='visual' && <div class="visual-note">
       <VisualEditor key={revision} source={()=>source.current} write={()=>show('source')} tabMode={tabMode}
         tools={(block,selection,focus,selectedLink)=>{
@@ -56,8 +56,12 @@ export function JournalMarkdown({book,day,openNote,openDay,tabMode}:{
           return view && <VisualDiaryTools view={view} block={block} selection={selection} focus={focus}
             selectedLink={selectedLink} book={book} close={()=>refresh(n=>n+1)}/>;
         }}
-        renderMarkdown={(host,markdown)=>{
-          render(<NoteArticle book={book} body={markdown} visualPreview open={openNote} openDay={openDay}/>,host);
+        renderImage={(host,markdown,save)=>{
+          render(<InlineVisualImage props={{book,csrf,open:openNote,openDay}} raw={markdown} save={save}/>,host);
+          return ()=>render(null,host);
+        }}
+        renderMarkdown={(host,markdown,_locate,inline)=>{
+          render(<NoteArticle book={book} csrf={csrf} body={markdown} visualPreview inline={inline} open={openNote} openDay={openDay}/>,host);
           return ()=>render(null,host);
         }}/>
     </div>}

@@ -131,9 +131,9 @@ function Preview(props:PreviewProps) {
   return <NoteArticle {...props} body={displayed} article={article}/>;
 }
 
-export function NoteArticle({ book, csrf, body, open, openDay, article, resize, visualPreview, empty = "Diese Notiz ist leer." }: {
+export function NoteArticle({ book, csrf, body, open, openDay, article, resize, visualPreview, inline, empty = "Diese Notiz ist leer." }: {
   book?:Book; csrf?:string; body:string; open:(target:NoteTarget)=>void; openDay:(day:string)=>void;
-  article?:{current:HTMLElement|null}; resize?:()=>void; visualPreview?:boolean; empty?:string;
+  article?:{current:HTMLElement|null}; resize?:()=>void; visualPreview?:boolean; inline?:boolean; empty?:string;
 }) {
   const local=useRef<HTMLElement>(null);
   const host=article ?? local;
@@ -191,14 +191,29 @@ export function NoteArticle({ book, csrf, body, open, openDay, article, resize, 
     void display(csrf,book.copies);
     return () => { active = false; urls.forEach(url=>URL.revokeObjectURL(url)); };
   },[book,csrf,rendered,resize]);
-  return <article ref={host} onClick={e => {
+  function follow(e:MouseEvent) {
     const target = (e.target as HTMLElement).closest('button')?.dataset;
     if (target?.day) return openDay(target.day);
     const index = target?.wiki;
     if (index !== undefined) open(rendered.targets[Number(index)]);
-  }} {...(rendered.html ? {dangerouslySetInnerHTML:{__html:rendered.html}} : {})}>
+  }
+  if (inline) return <span ref={host} onClick={follow}
+    dangerouslySetInnerHTML={{__html:rendered.html.replace(/^<p>|<\/p>\s*$/g,'')}}/>;
+  return <article ref={host} onClick={follow}
+    {...(rendered.html ? {dangerouslySetInnerHTML:{__html:rendered.html}} : {})}>
     {!rendered.html && <p>{empty}</p>}
   </article>;
+}
+
+export function InlineVisualImage({props,raw,save}:{props:Pick<PreviewProps,'book'|'csrf'|'open'|'openDay'>;raw:string;save:(value:string)=>void}) {
+  const [resizing,resize]=useState(false);
+  const openSize=useRef(()=>resize(true)).current;
+  const image=standaloneImage({text:raw,from:0,to:raw.length,locked:false});
+  if (!image) return null;
+  return <>
+    <NoteArticle {...props} body={raw} inline resize={openSize}/>
+    {resizing && <VisualImageSize image={image} save={save} close={()=>resize(false)}/>}
+  </>;
 }
 
 function VisualNote(props:PreviewProps & {
@@ -245,6 +260,7 @@ function VisualNote(props:PreviewProps & {
     }}
     onDragLeave={e=>{ if (!e.currentTarget.contains(e.relatedTarget as Node|null)) setOver(false); }}
     onDropCapture={e=>{
+      if (e.target instanceof Element && e.target.closest('.visual-table')) return;
       e.preventDefault(); e.stopPropagation(); setOver(false);
       const data=e.dataTransfer;
       const files=data?.files.length ? Array.from(data.files)
@@ -264,13 +280,17 @@ function VisualNote(props:PreviewProps & {
         accepts:id=>props.book.images().some(image=>image.id===id),
         insert:files=>void addImage(files,imageTarget())
       }}
-      renderMarkdown={(host,raw,locate)=>{
+      renderImage={(host,raw,save)=>{
+        render(<InlineVisualImage props={props} raw={raw} save={save}/>,host);
+        return ()=>render(null,host);
+      }}
+      renderMarkdown={(host,raw,locate,inline)=>{
         const changeSize=()=> {
           const block=locate(), view=source();
           if (view && block) resize({block,doc:view.state.doc});
         };
         const editableImage=standaloneImage({text:raw,from:0,to:raw.length,locked:true});
-        render(<NoteArticle {...props} body={raw} visualPreview resize={editableImage ? changeSize : undefined}/>,host);
+        render(<NoteArticle {...props} body={raw} visualPreview inline={inline} resize={editableImage ? changeSize : undefined}/>,host);
         return ()=>render(null,host);
       }}
       tools={(block,selection,focus,selectedLink)=>{

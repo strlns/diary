@@ -9,8 +9,8 @@ import { Calendar } from './Calendar';
 import { iso, offset, date, format } from './calendarDates';
 export { iso } from './calendarDates';
 
-type Props = { large:boolean; enlarge:(active:boolean)=>void; overview:boolean; showCalendar:()=>void; writeDay:()=>void; book: Book; day: string; select: (day: string) => void; notes: () => void; fields: () => void; openNote:(target:NoteTarget)=>void; tabMode:'cursor'|'line' };
-export function Journal({ large,enlarge,overview, showCalendar,writeDay,book, day, select, notes, fields, openNote, tabMode }: Props) {
+type Props = { large:boolean; enlarge:(active:boolean)=>void; overview:boolean; showCalendar:()=>void; writeDay:()=>void; book: Book; csrf:string; day: string; select: (day: string) => void; notes: () => void; fields: () => void; openNote:(target:NoteTarget)=>void; tabMode:'cursor'|'line' };
+export function Journal({ large,enlarge,overview, showCalendar,writeDay,book,csrf, day, select, notes, fields, openNote, tabMode }: Props) {
   const [month, setMonth] = useState(day.slice(0,7));
   const heading = useRef<HTMLHeadingElement>(null);
   const focusDay = useRef(false);
@@ -72,7 +72,7 @@ export function Journal({ large,enlarge,overview, showCalendar,writeDay,book, da
         <button class="icon" aria-label="Voriger Tag" onClick={() => jump(offset(day,-1))}><ChevronLeft/></button>
         <button class="icon" aria-label="Nächster Tag" onClick={() => jump(offset(day,1))}><ChevronRight/></button>
       </header>
-      <JournalMarkdown book={book} day={day} openNote={openNote} openDay={jump} tabMode={tabMode}/>
+      <JournalMarkdown book={book} csrf={csrf} day={day} openNote={openNote} openDay={jump} tabMode={tabMode}/>
       {config.filter(f => !f.archived).map(f => {
         const value = values.get(f.id) ?? '';
         return f.kind === 'text' ? <label key={f.id}><span><AlignLeft/>{f.name}</span>

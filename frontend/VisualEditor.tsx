@@ -1,8 +1,15 @@
+import { VisualTableBlock } from './VisualTableBlock';
+import { tableSession } from './tableSession';
+import { tablesIn, unsupported } from './tableSource';
+import { dateTable } from './noteTable';
 import { DatePopup } from './DatePopup';
-import { calendarDate } from './noteDates';
+import { linkId } from './noteLinks';
+import { calendarDate, dayLink, readDate } from './noteDates';
+import type { MarkdownNode } from '@milkdown/transformer';
+import { imageSize } from './imageMarkdown';
 import { dateHintAt } from './dateHint';
 import { Bold, Italic, Strikethrough, CodeXml, Quote, List, ListOrdered, ListChecks,
-  IndentIncrease, IndentDecrease, Minus, Undo2, Redo2, FileCode } from 'lucide-preact';
+  IndentIncrease, IndentDecrease, Minus, Undo2, Redo2, FileCode, Table2 } from 'lucide-preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { undo, redo, isolateHistory } from '@codemirror/commands';
 import { Transaction as SourceTransaction } from '@codemirror/state';
@@ -13,11 +20,12 @@ import type { Node } from '@milkdown/prose/model';
 import type { VisualBlock } from './visualSource';
 import { syntaxTree } from '@codemirror/language';
 import { markdown } from './markdown';
-import type { ComponentChildren } from 'preact';
-import { visualBlocks, markdownRuns, standaloneImage } from './visualSource';
+import { render, type ComponentChildren } from 'preact';
+import { visualBlocks, markdownRuns, standaloneImage, wikiPieces, afterVisualBlock } from './visualSource';
 
 type Kit=typeof import('./milkdownVisual');
-type RenderMarkdown = (host:HTMLElement, raw:string, locate:()=>VisualBlock|undefined)=>()=>void;
+type RenderMarkdown = (host:HTMLElement, raw:string, locate:()=>VisualBlock|undefined,inline?:boolean)=>()=>void;
+type RenderImage = (host:HTMLElement, raw:string, save:(raw:string)=>void)=>()=>void;
 type ImageClipboard = {
   accepts:(id:string)=>boolean;
   insert:(files:File[])=>void;
@@ -56,7 +64,7 @@ function sameContent(left:Node,right:Node) {
 }
 
 function controller(kit:Kit,host:HTMLElement,source:SourceView,
-    fail:(message:string,draft?:string)=>void, selectionChanged:()=>void,tabMode:'cursor'|'line',renderMarkdown:RenderMarkdown,imageClipboard?:ImageClipboard) {
+    fail:(message:string,draft?:string)=>void, selectionChanged:()=>void,tabMode:'cursor'|'line',renderMarkdown:RenderMarkdown,imageClipboard?:ImageClipboard,renderImage?:RenderImage) {
   const {
     Editor, rootCtx, editorViewCtx, editorViewOptionsCtx, defaultValueCtx, parserCtx, serializerCtx, commandsCtx,
     docSchema, textSchema, paragraphAttr, paragraphSchema, headingIdGenerator, headingAttr, headingSchema,
@@ -66,7 +74,7 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
     extendListItemSchemaForTask, strikethroughAttr, strikethroughSchema, remarkGFMPlugin, commonmarkRemark,
     remarkPreserveEmptyLinePlugin, splitListItemCommand, syncListOrderPlugin,
     taskCheckboxPlugin, toggleBlockquoteCommand, toggleBulletListCommand, toggleOrderedListCommand, toggleTaskListCommand,
-    baseKeymap, setBlockType, toggleMark, liftListItem, sinkListItem, NodeSelection, TextSelection, Fragment, $nodeSchema, $markSchema
+    baseKeymap, setBlockType, toggleMark, liftListItem, sinkListItem, NodeSelection, TextSelection, Fragment, $nodeSchema, $markSchema, $remark
   }=kit;
 
   const locations=new WeakMap<HTMLElement,()=>VisualBlock|undefined>();
@@ -77,6 +85,7 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
   let escapeTab=false;
   let structure=false;
   let wrote=false;
+  let editingTable=false;
   const check=()=>{
     if (!live || !source.dom.isConnected || source.state.doc!==snapshot) throw Error(stale);
   };
@@ -96,6 +105,69 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
     toMarkdown:{
       match:mark=>mark.type.name==='calendar_link',
       runner:(state,mark)=>{state.withMark(mark,'link',undefined,{url:mark.attrs.href,title:mark.attrs.title});}
+    }
+  }));
+  const parseInline=$remark('diary-inline',()=>()=> (root,file)=>{
+    const source=String(file.value);
+    function walk(parent:MarkdownNode) {
+      const children=parent.children ?? [];
+      for (let i=0;i<children.length;i++) {
+        const node=children[i];
+        const start=node.position?.start.offset, end=node.position?.end.offset;
+        const rawSource=start===undefined || end===undefined ? undefined : source.slice(start,end);
+        if (node.type==='text' && rawSource===node.value && rawSource?.includes('[[') && parent.type!=='link') {
+          const pieces=wikiPieces(rawSource);
+          if (!pieces.some(piece=>piece.link)) continue;
+          children.splice(i,1,...pieces.map(({raw,link})=>({type:link?'diaryNoteLink':'text',value:raw})));
+          i+=pieces.length-1;
+        } else if (node.type==='link' && typeof node.url==='string' && linkId(node.url) && rawSource) {
+          children[i]={...node,type:'diaryNoteLink',value:rawSource};
+        } else if (node.type==='image' && renderImage) {
+          if (start===undefined || end===undefined) continue;
+          const next=children[i+1];
+          const size=next?.type==='text' && next.position?.start.offset===end ? imageSize(source.slice(end)) : undefined;
+          const suffix=size && typeof next.value==='string' && next.value.startsWith(size.raw) ? size.raw : '';
+          const raw=source.slice(start,end)+suffix;
+          if (!imageReference(raw)) continue;
+          children[i]={...node,type:'diaryImage',value:raw};
+          if (suffix) {
+            next.value=String(next.value).slice(suffix.length);
+            if (!next.value) children.splice(i+1,1);
+          }
+        } else walk(node);
+      }
+    }
+    walk(root as unknown as MarkdownNode);
+  });
+  const noteLink=$nodeSchema('diary_note_link',()=>({
+    inline:true,
+    group:'inline',
+    atom:true,
+    selectable:false,
+    attrs:{raw:{}},
+    toDOM:node=>['span',{},node.attrs.raw],
+    parseMarkdown:{
+      match:node=>node.type==='diaryNoteLink',
+      runner:(state,node,type)=>{state.addNode(type,{raw:node.value});}
+    },
+    toMarkdown:{
+      match:node=>node.type.name==='diary_note_link',
+      runner:(state,node)=>{state.addNode('html',undefined,node.attrs.raw);}
+    }
+  }));
+  const diaryImage=$nodeSchema('diary_image',()=>({
+    inline:true,
+    group:'inline',
+    atom:true,
+    attrs:{raw:{}},
+    toDOM:()=>['span'],
+    parseMarkdown:{
+      match:node=>node.type==='diaryImage',
+      runner:(state,node,type)=>{state.addNode(type,{raw:node.value});}
+    },
+    toMarkdown:{
+      match:node=>node.type.name==='diary_image',
+      runner:(state,node)=>{state.addNode('html',undefined,node.attrs.raw);}
     }
   }));
   const preservedMarkdown=$nodeSchema('preserved_markdown',()=>({
@@ -121,6 +193,48 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
       attributes:{'aria-label':'Visueller Text',role:'textbox','aria-multiline':'true'},
       dispatchTransaction:dispatch,
       nodeViews:{
+        diary_note_link(node,_view,getPos) {
+          const dom=document.createElement('span');
+          dom.className='visual-note-link';
+          dom.contentEditable='false';
+          const locate=()=>{
+            const pos=getPos();
+            if (pos===undefined) return;
+            check();
+            const from=sourcePosition(pos), to=sourcePosition(pos+node.nodeSize);
+            if (from===undefined || to===undefined || current.slice(from,to)!==node.attrs.raw) return;
+            return {from,to,text:node.attrs.raw,locked:false};
+          };
+          locations.set(dom,locate);
+          const destroy=renderMarkdown(dom,node.attrs.raw,locate,true);
+          dom.addEventListener('mousedown',e=>e.preventDefault());
+          return {dom,destroy,ignoreMutation:()=>true,stopEvent:e=>e.type==='click' || e.type==='mousedown'};
+        },
+        diary_image(node,view,getPos) {
+          const dom=document.createElement('span');
+          dom.className='visual-image';
+          dom.contentEditable='false';
+          const destroy=renderImage?.(dom,node.attrs.raw,raw=>{
+            const pos=getPos();
+            if (pos===undefined || view.state.doc.nodeAt(pos)!==node || !imageReference(raw)) throw Error(stale);
+            if (raw===node.attrs.raw) return;
+            structure=true;
+            const prev=view.state.doc;
+            try { view.dispatch(view.state.tr.setNodeMarkup(pos,undefined,{raw})); }
+            finally { structure=false; }
+            if (view.state.doc===prev) throw Error('Anzeigegröße konnte nicht gespeichert werden.');
+            view.focus();
+          });
+          dom.addEventListener('mousedown',e=>{
+            if (e.button!==0 || !(e.target instanceof HTMLImageElement)) return;
+            const pos=getPos();
+            if (pos===undefined) return;
+            e.preventDefault();
+            view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc,pos)));
+            view.focus();
+          });
+          return {dom,destroy,ignoreMutation:()=>true,stopEvent:e=>e.target instanceof HTMLElement && e.target!==dom};
+        },
         preserved_markdown(node,view,getPos) {
           const dom=document.createElement('div');
           dom.className='preserved-markdown';
@@ -136,6 +250,17 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
           };
           locations.set(dom,locate);
           const destroy=renderMarkdown(dom,node.attrs.raw,locate);
+          const article=dom.querySelector('article');
+          const table=article && tablesIn(node.attrs.raw,article).find(target=>target.valid && target.source===node.attrs.raw);
+          const controls=table ? document.createElement('div') : undefined;
+          if (table && controls) {
+            dom.prepend(controls);
+            render(<VisualTableBlock table={table.table} begin={()=>{
+              const block=locate();
+              if (!block) throw Error(stale);
+              return beginTable(block,table.table);
+            }}/>,controls);
+          }
           dom.addEventListener('mousedown',e=>{
             if (e.target instanceof Element && e.target.closest('[data-day],[data-wiki],a[data-link-source]')) e.preventDefault();
           });
@@ -148,7 +273,11 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
             view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc,pos)));
             view.focus();
           });
-          return {dom,destroy,ignoreMutation:()=>true,stopEvent:e=>e.type==='click' || e.type==='mousedown'};
+          return {dom,destroy() {
+            if (controls) render(null,controls);
+            destroy();
+          },ignoreMutation:()=>true,stopEvent:e=>e.type==='click' || e.type==='mousedown' ||
+            e.target instanceof Element && !!e.target.closest('.visual-table')};
         }
       },
       handleKeyDown(v,e) {
@@ -200,7 +329,7 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
         }
       }
     });
-  }).use([preservedMarkdown,calendarLink,docSchema,textSchema,paragraphAttr,paragraphSchema,headingIdGenerator,headingAttr,headingSchema,
+  }).use([preservedMarkdown,calendarLink,noteLink,parseInline,...(renderImage?[diaryImage]:[]),docSchema,textSchema,paragraphAttr,paragraphSchema,headingIdGenerator,headingAttr,headingSchema,
     hardbreakAttr,hardbreakSchema,blockquoteAttr,blockquoteSchema,codeBlockAttr,codeBlockSchema,hrAttr,hrSchema,
     bulletListAttr,bulletListSchema,orderedListAttr,orderedListSchema,listItemAttr,listItemSchema,
     emphasisAttr,emphasisSchema,strongAttr,strongSchema,inlineCodeAttr,inlineCodeSchema,
@@ -277,7 +406,7 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
   function copyImage(view:EditorView,event:ClipboardEvent,cut:boolean) {
     const {selection}=view.state;
     if (!imageClipboard || !(selection instanceof NodeSelection) || !event.clipboardData ||
-        selection.node.type.name!=='preserved_markdown' || !imageReference(selection.node.attrs.raw)) return false;
+        !['diary_image','preserved_markdown'].includes(selection.node.type.name) || !imageReference(selection.node.attrs.raw)) return false;
     event.preventDefault();
     event.clipboardData.setData('text/plain',selection.node.attrs.raw);
     if (cut) view.dispatch(view.state.tr.deleteSelection().scrollIntoView());
@@ -285,7 +414,7 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
   }
 
   function dispatch(tr:Transaction) {
-    if (!live || !view) return;
+    if (!live || !view || editingTable) return;
     let proposed:string|undefined;
     try {
       check();
@@ -339,7 +468,7 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
       check();
       if (!view || view.composing) return;
       const {state}=view;
-      const end=state.selection.from;
+      const end=state.selection.to;
       const start=end-(to-from);
       const paragraph=parseMarkdown(insert)?.firstChild;
       if (!paragraph?.isTextblock || start<state.selection.$from.start()) return;
@@ -356,7 +485,7 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
   }
 
   function act(action:Action,level=2) {
-    if (!live || !view || view.composing) return false;
+    if (!live || !view || view.composing || editingTable) return false;
     const {state,dispatch}=view;
     const {nodes,marks}=state.schema;
     structure=true;
@@ -391,10 +520,11 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
     const doc=parse(current);
     const tr=view.state.tr.replaceWith(0,view.state.doc.content.size,doc.content);
     view.updateState(view.state.apply(tr.setSelection(TextSelection.atStart(tr.doc))));
-    view.setProps({editable:()=>true});
+    view.setProps({editable:()=>!editingTable});
     if (document.activeElement?.matches('.note-tabs button[aria-pressed=true]')) view.focus();
   });
   function sourceRange() {
+    if (editingTable) return;
     check();
     if (!view || view.composing) return;
     const {state}=view;
@@ -406,28 +536,30 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
     }
     if (!$from.parent.isTextblock || !$to.parent.isTextblock) return;
 
+    if (!current.trim() && Array.from({length:state.doc.childCount},(_,i)=>state.doc.child(i)).every(emptyParagraph)) {
+      return {from:0,to:0};
+    }
+    const start=sourcePosition(from), end=from===to ? start : sourcePosition(to);
+    if (start!==undefined && end!==undefined && start<=end) return {from:start,to:end};
+  }
+  function sourcePosition(pos:number) {
+    if (!view) return;
+    const {state}=view;
     const marker='DiaryVisualSelectionProbe';
     if (current.includes(marker)) return;
     const blocks=visualBlocks(current);
     const children=Array.from({length:state.doc.childCount},(_,i)=>state.doc.child(i));
-    if (blocks.length!==children.filter(n=>!emptyParagraph(n)).length) {
-      if (!current.trim() && children.every(emptyParagraph)) return {from:0,to:0};
-      return;
-    }
-    function map(pos:number) {
-      const index=state.doc.resolve(pos).index(0);
-      if (emptyParagraph(children[index])) return;
-      const block=blocks[children.slice(0,index).filter(n=>!emptyParagraph(n)).length];
-      if (!block || block.locked) return;
-      const probeNode=state.tr.insertText(marker,pos,pos).doc.child(index);
-      const probe=serialize(state.doc.copy(Fragment.from(probeNode)));
-      const at=probe.indexOf(marker);
-      // Only accept an exact match within the corresponding Markdown block.
-      return at>=0 && probe.slice(0,at)+probe.slice(at+marker.length)===block.text
-        ? block.from+at : undefined;
-    }
-    const start=map(from), end=from===to ? start : map(to);
-    if (start!==undefined && end!==undefined && start<=end) return {from:start,to:end};
+    if (blocks.length!==children.filter(n=>!emptyParagraph(n)).length) return;
+    const index=state.doc.resolve(pos).index(0);
+    if (!children[index] || emptyParagraph(children[index])) return;
+    const block=blocks[children.slice(0,index).filter(n=>!emptyParagraph(n)).length];
+    if (!block || block.locked) return;
+    const probeNode=state.tr.insertText(marker,pos,pos).doc.child(index);
+    const probe=serialize(state.doc.copy(Fragment.from(probeNode)));
+    const at=probe.indexOf(marker);
+    // Only accept an exact match within the corresponding Markdown block.
+    return at>=0 && probe.slice(0,at)+probe.slice(at+marker.length)===block.text
+      ? block.from+at : undefined;
   }
   function selectedLink():VisualLink|undefined {
     check();
@@ -449,7 +581,7 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
       if (!text || range.comparePoint(text,0)!==0) continue;
       for (let next=walker.nextNode();next;next=walker.nextNode()) text=next;
       if (range.comparePoint(text,text.textContent?.length ?? 0)!==0) continue;
-      const atom=link.closest<HTMLElement>('.preserved-markdown');
+      const atom=link.closest<HTMLElement>('.preserved-markdown,.visual-note-link');
       const block=atom && locations.get(atom)?.();
       if (!atom || !block) continue;
       const raw=link.dataset.linkSource;
@@ -465,15 +597,66 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
       if (match) return {...match,target:link.dataset.linkTarget?.slice(1) ?? '',label:link.textContent};
     }
   }
-  return {ready,act,insertDate,sourceRange,selectedLink,prose:()=>view,sourceBlock:():VisualBlock=>({
+  function beginTable(block:VisualBlock, table:HTMLTableElement) {
+    check();
+    if (!view || editingTable || view.composing || current.slice(block.from,block.to)!==block.text) throw Error(stale);
+    const session=tableSession(source,block.from,block.text,table);
+    const outer=view;
+    editingTable=true;
+    outer.setProps({editable:()=>false});
+    selectionChanged();
+    return {session,close() {
+      if (!live) return;
+      editingTable=false;
+      try {
+        if (source.state.doc!==snapshot) {
+          const next=source.state.sliceDoc();
+          const doc=parse(next);
+          const cursor=Math.min(outer.state.selection.head,doc.content.size);
+          snapshot=source.state.doc;
+          current=next;
+          wrote=false;
+          const tr=outer.state.tr.replaceWith(0,outer.state.doc.content.size,doc.content);
+          outer.updateState(outer.state.apply(tr.setSelection(TextSelection.near(tr.doc.resolve(cursor)))));
+        }
+        fail('');
+      } catch {
+        fail(unsupported);
+      } finally {
+        outer.setProps({editable:()=>true});
+        outer.focus();
+        selectionChanged();
+      }
+    }};
+  }
+
+  function addTable(block?:VisualBlock) {
+    if (!view || view.composing || editingTable) return;
+    try {
+      check();
+      const at=afterVisualBlock(source,block);
+      if (at===undefined) throw Error('Hier lässt sich keine Tabelle einfügen. Verwende MD bearbeiten.');
+      const prefix=at ? '\n\n' : '';
+      const suffix=at<current.length ? '\n\n' : '';
+      const insert=prefix+dateTable(['']).trimEnd()+suffix;
+      applySource(source.state.update({changes:{from:at,insert},annotations:isolateHistory.of('full')}));
+      for (const widget of host.querySelectorAll<HTMLElement>('.preserved-markdown')) {
+        if (locations.get(widget)?.()?.from!==at+prefix.length) continue;
+        widget.querySelector<HTMLButtonElement>('.visual-table-open')?.click();
+        break;
+      }
+    } catch (e) { fail(e instanceof Error ? e.message : unsupported); }
+  }
+
+  return {ready,act,addTable,insertDate,sourceRange,selectedLink,editingTable:()=>editingTable,prose:()=>view,sourceBlock:():VisualBlock=>({
     from:0,to:current.length,text:current,locked:false
   }),focus:()=>view?.focus(),paste(text:string) {
     if (!view || view.composing || !text || text.includes('\0')) return;
     const raw=text.trim();
     const image=imageReference(raw);
-    if (image && imageClipboard?.accepts(image.id)) {
+    if (image && view.state.schema.nodes.diary_image && imageClipboard?.accepts(image.id)) {
       const {state}=view;
-      const node=state.schema.nodes.preserved_markdown.create({raw});
+      const node=state.schema.nodes.diary_image.create({raw});
       view.dispatch(state.tr.replaceSelectionWith(node,false).setMeta('paste',true).scrollIntoView());
       return;
     }
@@ -489,8 +672,9 @@ const actions=[
   ['rule','Trennlinie',Minus],['undo','Rückgängig',Undo2],['redo','Wiederholen',Redo2]
 ] as const;
 
-function VisualDocument({kit,source,write,tabMode,renderMarkdown,imageClipboard,tools}:{
+function VisualDocument({kit,source,write,tabMode,renderMarkdown,renderImage,imageClipboard,tools}:{
   kit:Kit;source:SourceView;write:()=>void;tabMode:'cursor'|'line';renderMarkdown:RenderMarkdown;
+  renderImage?:RenderImage;
   imageClipboard?:ImageClipboard;
   tools?:(block:VisualBlock,selection:{from:number;to:number}|undefined,focus:()=>void,selectedLink:()=>VisualLink|undefined)=>ComponentChildren;
 }) {
@@ -500,7 +684,7 @@ function VisualDocument({kit,source,write,tabMode,renderMarkdown,imageClipboard,
   const [failure,setFailure]=useState<{message:string; draft?:string}>();
   const [,refresh]=useState(0);
   useLayoutEffect(()=>{
-    const instance=controller(kit,host.current!,source,(message,draft)=>setFailure(message ? {message,draft} : undefined),()=>refresh(n=>n+1),tabMode,renderMarkdown,imageClipboard);
+    const instance=controller(kit,host.current!,source,(message,draft)=>setFailure(message ? {message,draft} : undefined),()=>refresh(n=>n+1),tabMode,renderMarkdown,imageClipboard,renderImage);
     active.current=instance;
     void instance.ready.then(()=>{ if (active.current===instance) setReady(true); },
       ()=>{ if (active.current===instance) setFailure({message:unavailable}); });
@@ -517,6 +701,7 @@ function VisualDocument({kit,source,write,tabMode,renderMarkdown,imageClipboard,
     if (part) context={...part,from:start+part.from,to:start+part.to};
   }
   const state=active.current?.prose()?.state;
+  const editingTable=active.current?.editingTable() ?? false;
   function pressed(action:Action) {
     if (!state) return;
     const mark={bold:'strong',italic:'emphasis',strike:'strike_through',code:'inlineCode'} as Partial<Record<Action,string>>;
@@ -527,7 +712,7 @@ function VisualDocument({kit,source,write,tabMode,renderMarkdown,imageClipboard,
       : state.doc.rangeHasMark(from,to,state.schema.marks[name]);
   }
   return <section class="visual-block-editor" aria-label="Visuelle Bearbeitung">
-    <div class="visual-bar">
+    <div class="visual-bar" inert={editingTable}>
       <div class="row visual-tools" role="group" aria-label="Formatierung">
         <select aria-label="Absatzformat" disabled={!ready} value="" onChange={e=>{
           const level=Number(e.currentTarget.value);
@@ -544,17 +729,23 @@ function VisualDocument({kit,source,write,tabMode,renderMarkdown,imageClipboard,
         <button type="button" class="icon" title="Codeblock" aria-label="Codeblock"
           disabled={!ready} onMouseDown={e=>e.preventDefault()}
           onClick={()=>{active.current?.act('codeBlock'); active.current?.focus();}}><FileCode/></button>
+        <button type="button" class="icon" title="Tabelle einfügen" aria-label="Tabelle einfügen"
+          disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>active.current?.addTable(context)}><Table2/></button>
       </div>
       {ready && active.current && context && tools?.(context,selection,()=>active.current?.focus(),()=>active.current?.selectedLink())}
     </div>
-    {selection && selection.from===selection.to && active.current?.prose() &&
-      <VisualDates insert={active.current.insertDate} prose={active.current.prose()!} source={source} point={selection.from}/>}
+    {selection && active.current?.prose() &&
+      <VisualDates insert={active.current.insertDate} prose={active.current.prose()!} source={source} range={selection}/>}
     <article class="visual-document" ref={host} onPasteCapture={e=>{
+      if (e.target instanceof Element && e.target.closest('.visual-table')) return;
       e.preventDefault(); e.stopPropagation();
       const files=Array.from(e.clipboardData?.files ?? []);
       if (files.length && imageClipboard) imageClipboard.insert(files);
       else active.current?.paste(e.clipboardData?.getData('text/plain') ?? '');
-    }} onDropCapture={e=>{ e.preventDefault(); e.stopPropagation(); }}/>
+    }} onDropCapture={e=>{
+      if (e.target instanceof Element && e.target.closest('.visual-table')) return;
+      e.preventDefault(); e.stopPropagation();
+    }}/>
     {failure && <div class="visual-warning">
       <p role="alert">{failure.message}</p>
       {failure.draft!==undefined && <label>Kopiere den Entwurf vor dem Wechsel zu Markdown.<textarea readOnly rows={3} value={failure.draft}/></label>}
@@ -585,11 +776,21 @@ export function VisualEditor({source,...props}: Omit<Parameters<typeof VisualDoc
   return <VisualDocument {...props} source={initial.current} kit={kit}/>;
 }
 
-function VisualDates({prose,source,point,insert}:{insert:(from:number,to:number,text:string)=>void;prose:EditorView;source:SourceView;point:number}) {
+function VisualDates({prose,source,range,insert}:{insert:(from:number,to:number,text:string)=>void;prose:EditorView;source:SourceView;range:{from:number;to:number}}) {
   const state=prose.state;
   const [dismissed,dismiss]=useState<typeof state>();
-  const available=prose.hasFocus()
-    ? dateHintAt(source.state.update({selection:{anchor:point}}).state) : undefined;
+  const {from,to}=range;
+  const {selection}=state;
+  const selected=from!==to ? source.state.sliceDoc(from,to) : '';
+  const day=selected && /^\S.*\S$/.test(selected) && readDate(selected);
+  const mark=state.schema.marks;
+  const mayLink=day && day.token===selected && selection.$from.parent===selection.$to.parent &&
+    !state.doc.rangeHasMark(selection.from,selection.to,mark.calendar_link) &&
+    !state.doc.rangeHasMark(selection.from,selection.to,mark.inlineCode) &&
+    selection.$from.parent.type.name!=='code_block';
+  const available=prose.hasFocus() ? (selected
+    ? mayLink ? {from,pos:to,fragment:selected,options:['Mit Tagebuch verlinken'],links:[dayLink(day.date,selected)]} : undefined
+    : dateHintAt(source.state.update({selection:{anchor:from}}).state)) : undefined;
   const hint=state!==dismissed ? available : undefined;
   useLayoutEffect(()=>{
     function reopen(e:KeyboardEvent) {
@@ -604,11 +805,11 @@ function VisualDates({prose,source,point,insert}:{insert:(from:number,to:number,
   });
   function accept(index:number) {
     if (!hint || prose.state!==state || prose.composing) return;
-    const end=state.selection.from, start=end-hint.fragment.length;
+    const end=state.selection.to, start=end-hint.fragment.length;
     if (start<state.selection.$from.start() || state.doc.textBetween(start,end)!==hint.fragment) return;
     insert(hint.from,hint.pos,hint.links[index]);
     prose.focus();
   }
   return hint ? <DatePopup key={hint.pos+hint.fragment} host={prose.dom} options={hint.options} accept={accept}
-    close={()=>dismiss(state)} coords={()=>prose.isDestroyed ? undefined : prose.coordsAtPos(prose.state.selection.from)}/> : null;
+    close={()=>dismiss(state)} coords={()=>prose.isDestroyed ? undefined : prose.coordsAtPos(prose.state.selection.to)}/> : null;
 }

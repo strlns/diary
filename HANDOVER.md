@@ -22,6 +22,13 @@ Ziel ist eine vollständige Umstellung des PHP-Backends auf Symfony 7.4 LTS in e
 - [x] Gezielte Updates laufen über `npm run deps:update -- paket@VERSION`. Der Befehl aktualisiert Manifest, Lockfile, lokale Archive und npm-Lizenzhinweise gemeinsam. `--dry-run` prüft die Vorschau.
 - [x] `npm run deps:check` prüft alle Archive und die npm-Lizenzhinweise. Der Update-Befehl verlangt erfolgreiches `npm ci --offline --no-audit` mit leerem Cache, bevor er Änderungen übernimmt.
 
+## Visueller Editor
+
+- [x] Bestehende verschlüsselte Bilder direkt im visuellen Text bearbeiten können. Freistehende Bilder und Bilder mitten im Absatz laden. Alternativtext, Anzeigegröße und Entfernen im Editor unterstützen.
+- [x] Notizlinks im visuellen Absatz als Inline-Elemente darstellen, damit Eingabe, Pfeiltasten und Backspace am Link normal funktionieren.
+- [x] Beim Markieren eines Datums im visuellen Editor einen Vorschlag zum Verlinken auf den passenden Tagebucheintrag anzeigen.
+- [ ] Nach dem Bild-Commit den Tabelleneditor in „Visuell“ integrieren. Bestehende Markdown-Tabellen bearbeiten und neue Tabellen einfügen können.
+
 ## Weitere offene Punkte
 
 - [ ] GitHub-Remote `origin` ist eingerichtet. Ersten Push separat durchführen.

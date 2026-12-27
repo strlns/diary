@@ -228,7 +228,7 @@ auf anderen Geräten nach dem erneuten Laden.
 
 ### Tabellen direkt bearbeiten
 
-Wähle unter „Lesen“ über einer Tabelle **Tabelle bearbeiten**. Klicke oder tippe
+Wähle in „Visuell“ oder „Lesen“ über einer Tabelle **Tabelle bearbeiten**. In „Visuell“ öffnet **Tabelle einfügen** zusätzlich eine neue Tabelle unter dem aktuellen Absatz. Klicke oder tippe
 in eine Zelle. Mit Tab und Umschalt+Tab wechselst du zwischen Zellen. Esc und
 danach Tab verlässt das Raster. „+ Zeile“ fügt unterhalb der aktuellen Zeile
 eine neue ein, „+ Spalte“ rechts daneben. Zum Löschen ist eine Bestätigung
@@ -262,7 +262,7 @@ verkleinert es auf höchstens 2048 Pixel Kantenlänge. Die Originaldatei selbst
 wird nicht gesichert. In `![Bild](diary-image:UUID)` lässt sich „Bild“ durch
 eine Beschreibung ersetzen. Der Markdown-Export enthält nur den Verweis.
 
-Im visuellen Editor öffnet das Symbol am Bild die Anzeigegröße. Im Markdown bestimmst du sie beispielsweise mit `![Bild](diary-image:UUID){width=320}`.
+Im visuellen Editor bleiben verschlüsselte Bilder im Absatz. Text vor und nach einem Bild lässt sich direkt bearbeiten. Das Symbol am Bild öffnet Alternativtext und Anzeigegröße. Im Markdown bestimmst du sie beispielsweise mit `![Bild](diary-image:UUID){width=320}`.
 Auch `{height=180}` und `{width=320 height=180}` sind möglich. Beide Maße
 zusammen geben den Rahmen vor. Das Seitenverhältnis bleibt erhalten, die
 verfügbare Breite begrenzt die Anzeige. Erlaubt sind ganze Pixelwerte von
