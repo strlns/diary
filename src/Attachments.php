@@ -34,9 +34,11 @@ final class Attachments
         $file = $this->path($id);
         if (is_link($file)) throw new RuntimeException();
         if (!file_exists($file)) return null;
-        if (!is_file($file) || lstat($file)['nlink'] !== 1 || (fileperms($file) & 0077) || filesize($file) > self::MAX_BYTES) throw new RuntimeException();
+        $stat = lstat($file);
+        if ($stat === false || !is_file($file) || $stat['nlink'] !== 1
+            || ($stat['mode'] & 0077) !== 0 || $stat['size'] > self::MAX_BYTES) throw new RuntimeException();
         $data = file_get_contents($file);
-        if ($data === false || strlen($data) !== filesize($file)) throw new RuntimeException();
+        if ($data === false || strlen($data) !== $stat['size']) throw new RuntimeException();
         return $data;
     }
 
@@ -58,7 +60,7 @@ final class Attachments
     public function put(string $id, string $data): int
     {
         $lockPath = "$this->dir/.lock";
-        if (is_link($lockPath) || (file_exists($lockPath) && (!is_file($lockPath) || lstat($lockPath)['nlink'] !== 1))) throw new RuntimeException();
+        if (is_link($lockPath) || (file_exists($lockPath) && (!is_file($lockPath) || (lstat($lockPath)['nlink'] ?? null) !== 1))) throw new RuntimeException();
         $lock = fopen($lockPath, 'c');
         if (!$lock || !flock($lock, LOCK_EX)) throw new RuntimeException();
         try {
@@ -68,6 +70,7 @@ final class Attachments
             $size = strlen($data);
             $count = 0;
             foreach (new \FilesystemIterator($this->dir) as $entry) {
+                if (!$entry instanceof \SplFileInfo) throw new RuntimeException();
                 if ($entry->getFilename() === '.lock') continue;
                 if ($entry->isLink() || !$entry->isFile()) throw new RuntimeException();
                 $size += $entry->getSize();

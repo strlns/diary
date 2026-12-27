@@ -33,6 +33,7 @@ final class Storage
         @chmod(\diary_storage() . '/server.sqlite', 0600);
     }
 
+    /** @param array<int,string|int|null> $params */
     public function query(string $sql, array $params = []): \PDOStatement
     {
         $stmt = $this->db->prepare($sql);

@@ -63,7 +63,7 @@ try {
     $reason = $known ? $error->getMessage() : match ($code) {
         100 => 'URL-Pfad der Installation prüfen.',
         104 => 'Symbolischer Link für den App-Ordner ist nicht erlaubt.',
-        110 => $loadIssue ?: (PHP_VERSION_ID < 80200 ? 'Web-PHP auf mindestens 8.2 umstellen.' :
+        110 => $loadIssue ?: (version_compare(PHP_VERSION, '8.2.0', '<') ? 'Web-PHP auf mindestens 8.2 umstellen.' :
             'Privaten PHP-Code nicht geladen. Upload und PHP-Fehlerprotokoll prüfen.'),
         default => 'Lokale Konfiguration und PHP-Fehlerprotokoll prüfen.',
     };

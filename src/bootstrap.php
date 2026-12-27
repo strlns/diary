@@ -4,8 +4,12 @@ declare(strict_types=1);
 umask(0077);
 final class DiaryStartupError extends RuntimeException {}
 
-if (PHP_VERSION_ID < 80200 || PHP_VERSION_ID >= 90000 ||
-    !extension_loaded('pdo_sqlite') || !extension_loaded('session')) {
+function diary_php_supported(int $version): bool
+{
+    return $version >= 80200 && $version < 90000;
+}
+
+if (!diary_php_supported(PHP_VERSION_ID) || !extension_loaded('pdo_sqlite') || !extension_loaded('session')) {
     throw new DiaryStartupError('PHP 8.2 oder neuer sowie PDO SQLite und Sessions sind erforderlich.', 110);
 }
 require_once dirname(__DIR__) . '/vendor/autoload.php';
@@ -32,8 +36,11 @@ function diary_webroot(): string
     $private = dirname(__DIR__);
     $root = diary_entry_root($private);
     if ($root !== $private . '/public') $root = dirname($root);
-    if (!is_dir($root) || is_link($root) || !realpath($root)) throw new DiaryStartupError('Webroot nicht auflösbar oder symbolischer Link.', 101);
-    return realpath($root);
+    $directory = realpath($root);
+    if (!is_dir($root) || is_link($root) || $directory === false) {
+        throw new DiaryStartupError('Webroot nicht auflösbar oder symbolischer Link.', 101);
+    }
+    return $directory;
 }
 
 function diary_check_root(string $entry): void

@@ -1,8 +1,9 @@
 parameters:
-    level: 2
+    level: 8
     paths:
         - src
         - public/index.php
+        - public/router.php
         - bin/console
     scanFiles:
         - src/bootstrap.php

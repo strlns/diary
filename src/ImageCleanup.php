@@ -83,10 +83,11 @@ final class ImageCleanup
     }
 
     // A server backup must retain every file from the SQLite snapshot until copying ends.
+    /** @return resource */
     public static function backupLock(bool $backup)
     {
         $path = \diary_storage().'/.image-backup.lock';
-        if (is_link($path) || (file_exists($path) && (!is_file($path) || lstat($path)['nlink'] !== 1))) throw new RuntimeException();
+        if (is_link($path) || (file_exists($path) && (!is_file($path) || (lstat($path)['nlink'] ?? null) !== 1))) throw new RuntimeException();
         $lock = fopen($path,'c');
         if (!$lock || !flock($lock,$backup ? LOCK_EX : LOCK_SH | LOCK_NB)) throw new RuntimeException();
         return $lock;

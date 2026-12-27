@@ -27,13 +27,13 @@ final class Vault
             || !self::valid($base) || !str_starts_with($base, 'DIARY002')
             || substr($base, 0, 24) !== substr($patch, 0, 24)) return null;
 
-        $count = unpack('N', $patch, self::HEADER)[1];
+        $count = unpack('N', $patch, self::HEADER)[1] ?? 0;
         $end = self::HEADER + $count * self::RECORD;
         if (!$count || $end > self::MAX_BYTES) return null;
         $output = substr($patch, 0, self::HEADER);
         $cursor = self::HEADER;
         for ($pos = self::PATCH_HEADER; $pos < strlen($patch); $pos += self::PATCH_RECORD) {
-            $index = unpack('N', $patch, $pos)[1];
+            $index = unpack('N', $patch, $pos)[1] ?? $count;
             $start = self::HEADER + $index * self::RECORD;
             if ($start < $cursor || $index >= $count) return null;
             if ($start > $cursor) {

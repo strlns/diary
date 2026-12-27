@@ -3,6 +3,16 @@
 Die bisherige HANDOVER liegt im [Konzeptarchiv](concepts-archive/HANDOVER-editor-und-redesign.md).
 Ziel ist eine vollständige Umstellung des PHP-Backends auf Symfony 7.4 LTS in einem Release. Die Prüfung erfolgt mit isolierten Daten im einzigen Apache-Layout. Der private App-Ordner liegt neben dem Webroot. Die Zielinstallation startet leer. Der Nutzer stellt seine Daten später aus einem Tresor-Backup wieder her.
 
+## Aktuelle Aufgaben
+
+- [x] PHPStan von Stufe 2 auf 8 erhöht und den lokalen PHP-Router aufgenommen. Verbleibende Fälle für fehlende HTTP-Header, Datei- und Datenbankzugriffe sowie die Typen der API geklärt. `composer analyse -- --debug`, Paketprüfung, CLI-/Timeout-Tests und Node-Tests sind durchgelaufen.
+- [ ] Sicherheitsprüfung für öffentlichen Betrieb auf Apache/PHP-FPM. Befunde, Änderungen und Prüfgrenzen in getrennten Abschnitten dokumentieren.
+  - [ ] Anmeldung, Drosselung, Sitzungen, CSRF und Nutzertrennung.
+  - [ ] HTTP-Grenzen, Anfragen und Uploads, private Pfade, Rechte, Backup und Wiederherstellung.
+  - [ ] Browser, Markdown, Anhänge, CSP und ausgehende Anfragen.
+  - [ ] Tresor und lokale Wiederherstellung auf korrekte Bibliotheksnutzung und Umgang mit Klartext, Schlüsseln und Fehlerfällen prüfen.
+  - [ ] Produktionsabhängigkeiten, Build, Release und Apache/PHP-FPM-Konfiguration prüfen. Lokale Befunde und verbleibende Prüfungen am tatsächlichen Webserver kenntlich machen.
+
 ## PHPStan und Projektstruktur
 
 - [x] PHPStan als Entwicklungsabhängigkeit einrichten und über `composer analyse` starten. Ein geeignetes Anfangsniveau festlegen und Befunde im betroffenen Code bereinigen.

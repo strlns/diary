@@ -92,8 +92,9 @@ final class Operations
         $db = new PDO('sqlite:' . $source, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         $backupLock = ImageCleanup::backupLock(true);
         $db->exec('VACUUM INTO ' . $db->quote($file));
-        $copy = new PDO('sqlite:' . $file);
-        if ($copy->query('PRAGMA integrity_check')->fetchColumn() !== 'ok') {
+        $copy = new PDO('sqlite:' . $file, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $integrity = $copy->query('PRAGMA integrity_check');
+        if (!$integrity || $integrity->fetchColumn() !== 'ok') {
             throw new RuntimeException('Sicherung fehlerhaft.');
         }
         // Images are immutable and always published before their vault revision.
@@ -103,13 +104,16 @@ final class Operations
         if (is_dir($root)) {
             $targetDir = $file . '.attachments';
             if (!mkdir($targetDir, 0700)) throw new RuntimeException('Bildsicherung fehlgeschlagen.');
-            foreach ($copy->query('SELECT id FROM users')->fetchAll(PDO::FETCH_COLUMN) as $user) {
+            $users = $copy->query('SELECT id FROM users');
+            if (!$users) throw new RuntimeException('Bildsicherung fehlgeschlagen.');
+            foreach ($users->fetchAll(PDO::FETCH_COLUMN) as $user) {
                 $dir = "$root/$user";
                 if (is_link($dir)) throw new RuntimeException('Ungültiger Bildordner.');
                 if (!is_dir($dir)) continue;
                 $store = new Attachments((int)$user);
                 if (!mkdir("$targetDir/$user", 0700)) throw new RuntimeException('Bildsicherung fehlgeschlagen.');
                 foreach (new FilesystemIterator($dir) as $entry) {
+                    if (!$entry instanceof \SplFileInfo) throw new RuntimeException();
                     $name = $entry->getFilename();
                     if (!preg_match('~^(' . Attachments::ID . ')\.bin$~D', $name, $match)) continue;
                     $bytes = $store->read($match[1]);

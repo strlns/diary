@@ -12,6 +12,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\Handler\NativeFileSessionHandler;
 use Symfony\Component\HttpFoundation\Session\Storage\NativeSessionStorage;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 use PDO;
 
@@ -50,7 +51,7 @@ final class ApiController
         $user = $this->session->get('user');
         if ($user !== null) {
             $hash = $this->storage->query('SELECT password_hash FROM users WHERE id = ?', [$user['id']])->fetchColumn();
-            if (!$hash || time() - $this->session->get('last_seen', 0) >= $this->idleSeconds
+            if (!is_string($hash) || time() - $this->session->get('last_seen', 0) >= $this->idleSeconds
                 || time() - $this->session->get('started', 0) >= \diary_timeout('DIARY_LOGIN_MAX_SECONDS', 86400)
                 || !hash_equals(hash('sha256', $hash), $this->session->get('auth', ''))) {
                 if (!$this->session->invalidate()) throw new \RuntimeException();
@@ -62,7 +63,7 @@ final class ApiController
         if ($action === 'session') return $this->json(['user' => $user, 'csrf' => $csrf]);
 
         // Bind reads to the same login too, even if another tab changed accounts.
-        if (!hash_equals($csrf, $request->headers->get('X-CSRF-Token', ''))) {
+        if (!hash_equals($csrf, $request->headers->get('X-CSRF-Token') ?? '')) {
             return $this->json(['error' => 'Sitzung abgelaufen oder gewechselt. Bitte erneut anmelden.'], 403);
         }
         if ($action === 'login') return $this->login($request);
@@ -79,6 +80,7 @@ final class ApiController
             'vault' => $request->isMethod('GET') || $request->isMethod('HEAD')
                 ? $this->download($request->isMethod('HEAD'))
                 : $this->upload($request),
+            default => throw new NotFoundHttpException(),
         };
     }
 
@@ -204,6 +206,7 @@ final class ApiController
         return $buckets;
     }
 
+    /** @param array{string,string} $buckets */
     private function accepted(array $buckets): void
     {
         $this->storage->query('DELETE FROM login_attempts WHERE bucket = ?', [$buckets[1]]);
@@ -224,7 +227,7 @@ final class ApiController
         $buckets = $this->attempt($request, $user['username']);
         if (!$buckets) return $this->rateLimited();
         $hash = $this->storage->query('SELECT password_hash FROM users WHERE id=?', [$user['id']])->fetchColumn();
-        if (!$hash || !hash_equals($this->session->get('auth'), hash('sha256', $hash)) || !password_verify($old, $hash)) {
+        if (!is_string($hash) || !hash_equals($this->session->get('auth'), hash('sha256', $hash)) || !password_verify($old, $hash)) {
             return $this->json(['error'=>'Bisheriges Login-Passwort stimmt nicht.'], 400);
         }
         $replacement = password_hash($next, PASSWORD_BCRYPT, ['cost'=>12]);
@@ -290,11 +293,11 @@ final class ApiController
     private function upload(Request $request): Response
     {
         $patch = $request->isMethod('PATCH');
-        $changes = $request->headers->get('X-Diary-Images', '');
+        $changes = $request->headers->get('X-Diary-Images') ?? '';
         if ($changes !== 'unchanged' && !preg_match('/^[a-f0-9]{64}$/D',$changes)) {
             return $this->json(['error'=>'Bildänderungen fehlen. Bitte die App aktualisieren.'],428);
         }
-        $expected = $request->headers->get('If-Match', '');
+        $expected = $request->headers->get('If-Match') ?? '';
         if (!preg_match('/^\d{1,12}$/D', $expected)) return $this->json(['error' => 'Versionsnummer fehlt.'], 428);
         if ((int)($request->headers->get('Content-Length', '0')) > Vault::MAX_BYTES) return $this->rejectSize();
         $bytes = $this->read($request, Vault::MAX_BYTES);
@@ -318,7 +321,7 @@ final class ApiController
             }
             if ($patch) {
                 $base = $this->storage->query('SELECT data FROM vaults WHERE user_id = ?', [$userId])->fetchColumn();
-                $bytes = $base ? Vault::apply($base, $bytes) : null;
+                $bytes = is_string($base) ? Vault::apply($base, $bytes) : null;
                 unset($base);
                 if ($bytes === null) {
                     $db->exec('ROLLBACK');
@@ -354,6 +357,10 @@ final class ApiController
         return $this->json(['error' => 'Zu viele Anmeldungen. In 15 Minuten erneut versuchen.'], 429, ['Retry-After' => '900']);
     }
 
+    /**
+     * @param array<string,mixed> $data
+     * @param array<string,string> $headers
+     */
     private function json(array $data, int $status = 200, array $headers = []): JsonResponse
     {
         return JsonResponse::fromJsonString(json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), $status, $headers);

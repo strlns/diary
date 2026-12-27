@@ -20,6 +20,7 @@ use Throwable;
 
 final class UserCommand extends Command
 {
+    /** @param 'add'|'password'|'delete' $action */
     public function __construct(private string $action)
     {
         parent::__construct('user:' . $action);
@@ -153,6 +154,7 @@ final class UserCommand extends Command
             if (!is_dir($directory) && !is_link($directory)) return;
             if (realpath($directory) !== $directory) throw new RuntimeException();
             foreach (new FilesystemIterator($directory) as $entry) {
+                if (!$entry instanceof \SplFileInfo) throw new RuntimeException();
                 if ($entry->isLink() || !$entry->isFile() ||
                     !preg_match('~^(?:\.lock|' . Attachments::ID . '\.bin)$~D', $entry->getFilename()) || !unlink($entry->getPathname())) throw new RuntimeException();
             }

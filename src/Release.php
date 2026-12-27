@@ -62,6 +62,8 @@ final class Release
 
     public static function integrity(string $file): string
     {
-        return 'sha384-' . base64_encode(hash_file('sha384', $file, true));
+        $hash = hash_file('sha384', $file, true);
+        if ($hash === false) throw new RuntimeException('Release-Datei nicht lesbar.');
+        return 'sha384-' . base64_encode($hash);
     }
 }
