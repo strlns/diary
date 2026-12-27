@@ -1601,6 +1601,7 @@ main:has(> .notes) header {
   transition: none;
 }
 .account > .grow {
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -1614,7 +1615,7 @@ main:has(> .notes) header {
     letter-spacing: -0.02em;
   }
 }
-@media (max-width: 360px) {
+@media (max-width: 399px) {
   .swatches {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
