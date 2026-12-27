@@ -1,3 +1,4 @@
+import { linkPrivacy } from './linkPrivacy';
 import { useState } from 'preact/hooks';
 import { Eye, EyeOff, KeyRound, RefreshCw } from 'lucide-preact';
 import type { Bytes } from './crypto';
@@ -6,9 +7,9 @@ export function LicenseLinks() {
   return <div class="license-links">
     <small>© 2026 diary contributors · Ohne Gewähr</small>
     <div>
-      <a href="https://github.com/strlns/diary" target="_blank" rel="noopener noreferrer">Quellcode auf GitHub</a>
-      <a href="./license" target="_blank" rel="noopener noreferrer">AGPL-3.0</a>
-      <a href="./notices" target="_blank" rel="noopener noreferrer">Drittanbieter</a>
+      <a href="https://github.com/strlns/diary" target="_blank" {...linkPrivacy}>Quellcode auf GitHub</a>
+      <a href="./license" target="_blank" {...linkPrivacy}>AGPL-3.0</a>
+      <a href="./notices" target="_blank" {...linkPrivacy}>Drittanbieter</a>
     </div>
   </div>;
 }

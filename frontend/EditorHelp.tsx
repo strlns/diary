@@ -1,3 +1,4 @@
+import { linkPrivacy } from './linkPrivacy';
 import { useRef } from 'preact/hooks';
 import { CalendarDays, CircleHelp, ImagePlus, Link2, ListChecks, Table2, X } from 'lucide-preact';
 import type { ComponentChildren } from 'preact';
@@ -23,7 +24,7 @@ export function EditorHelp({visual=false}:{visual?:boolean}) {
         <div class="row"><h2 id={heading} class="grow">Schreibhilfe</h2>
           <button type="button" class="icon" aria-label="Hilfe schließen" onClick={()=>dialog.current?.close()}><X/></button>
         </div>
-        <a class="help-more" href="./#schreibhilfe" target="_blank" rel="noopener noreferrer">Ausführliche Anleitung ↗ <small>Neuer Tab</small></a>
+        <a class="help-more" href="./#schreibhilfe" target="_blank" {...linkPrivacy}>Ausführliche Anleitung ↗ <small>Neuer Tab</small></a>
         {visual && <p>Schreibe direkt im Text. Enter beginnt einen Absatz, Umschalt+Enter fügt einen Zeilenumbruch ein. Markiere einen Link vollständig und öffne das Linksymbol, um das Ziel zu ändern.
           Über das Symbol am Bild kannst du seine Anzeigegröße und seinen Alternativtext ändern.
           Die Schere verschiebt markierten Text nach Bestätigung in eine neue Notiz.

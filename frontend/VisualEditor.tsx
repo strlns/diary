@@ -1,3 +1,4 @@
+import { openExternalLink } from './linkPrivacy';
 import { VisualTableBlock } from './VisualTableBlock';
 import { tableSession } from './tableSession';
 import { tablesIn, unsupported } from './tableSource';
@@ -522,7 +523,8 @@ function controller(kit:Kit,host:HTMLElement,source:SourceView,
     const tr=view.state.tr.replaceWith(0,view.state.doc.content.size,doc.content);
     view.updateState(view.state.apply(tr.setSelection(TextSelection.atStart(tr.doc))));
     view.setProps({editable:()=>!editingTable});
-    if (document.activeElement?.matches('.note-tabs button[aria-pressed=true]')) view.focus();
+    if (!matchMedia('(pointer:coarse)').matches &&
+        document.activeElement?.matches('.note-tabs button[aria-pressed=true]')) view.focus();
   });
   function sourceRange(visual?:{from:number;to:number}) {
     if (editingTable) return;
@@ -793,7 +795,7 @@ function VisualDocument({kit,source,write,tabMode,renderMarkdown,renderImage,ima
         const day=target.slice(10);
         if (calendarDate(day)) openDay(day);
       } else if (/^https?:\/\//i.test(target)) {
-        window.open(target,'_blank','noopener,noreferrer');
+        openExternalLink(target);
       }
     }} edit={()=>{ setEditingLink(linkMenu); setLinkMenu(undefined); }}/>}
     {editingLink && <VisualLinkDialog link={editingLink.link} book={book} close={()=>{

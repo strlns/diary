@@ -1,3 +1,4 @@
+import type { DefaultEditor } from './MarkdownTabs';
 import { ResizeHandle } from './ResizeHandle';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Expand, Shrink, ChevronLeft, ChevronRight, AlignLeft, ListChecks, SlidersHorizontal } from 'lucide-preact';
@@ -9,8 +10,8 @@ import { Calendar } from './Calendar';
 import { iso, offset, date, format } from './calendarDates';
 export { iso } from './calendarDates';
 
-type Props = { large:boolean; enlarge:(active:boolean)=>void; overview:boolean; showCalendar:()=>void; writeDay:()=>void; book: Book; csrf:string; day: string; select: (day: string) => void; notes: () => void; fields: () => void; openNote:(target:NoteTarget)=>void; openDay:(day:string)=>void; tabMode:'cursor'|'line' };
-export function Journal({ large,enlarge,overview, showCalendar,writeDay,book,csrf, day, select, notes, fields, openNote, openDay, tabMode }: Props) {
+type Props = { large:boolean; enlarge:(active:boolean)=>void; overview:boolean; showCalendar:()=>void; writeDay:()=>void; book: Book; csrf:string; day: string; select: (day: string) => void; notes: () => void; fields: () => void; openNote:(target:NoteTarget)=>void; openDay:(day:string)=>void; tabMode:'cursor'|'line'; defaultEditor:DefaultEditor; readOlderEntries:boolean };
+export function Journal({ large,enlarge,overview, showCalendar,writeDay,book,csrf, day, select, notes, fields, openNote, openDay, tabMode, defaultEditor, readOlderEntries }: Props) {
   const [month, setMonth] = useState(day.slice(0,7));
   useLayoutEffect(()=>setMonth(day.slice(0,7)),[day]);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -24,7 +25,24 @@ export function Journal({ large,enlarge,overview, showCalendar,writeDay,book,csr
   const first = month + '-01';
   const config = book.fields();
   const values = new Map(book.answers(day).map(a => [a.field, a.value]));
-  const today = iso();
+  const [today,setToday]=useState(iso);
+  useLayoutEffect(()=>{
+    let timer:number;
+    function updateDay() {
+      clearTimeout(timer);
+      setToday(iso());
+      const midnight=new Date();
+      midnight.setHours(24,0,0,0);
+      timer=window.setTimeout(updateDay,midnight.getTime()-Date.now()+100);
+    }
+    updateDay();
+    document.addEventListener('visibilitychange',updateDay);
+    return ()=>{
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange',updateDay);
+    };
+  },[]);
+  const readOnly=readOlderEntries && day<offset(today,-2);
   const jump = (value: string) => {
     if (!/^\d{4}-\d\d-\d\d$/.test(value) || value < '1000-01-01' || value > '9999-12-31') return;
     select(value);
@@ -73,15 +91,15 @@ export function Journal({ large,enlarge,overview, showCalendar,writeDay,book,csr
         <button class="icon" aria-label="Voriger Tag" onClick={() => jump(offset(day,-1))}><ChevronLeft/></button>
         <button class="icon" aria-label="Nächster Tag" onClick={() => jump(offset(day,1))}><ChevronRight/></button>
       </header>
-      <JournalMarkdown book={book} csrf={csrf} day={day} openNote={openNote} openDay={openDay} tabMode={tabMode}/>
+      <JournalMarkdown book={book} csrf={csrf} day={day} openNote={openNote} openDay={openDay} tabMode={tabMode} defaultEditor={defaultEditor} readOnly={readOnly}/>
       {config.filter(f => !f.archived).map(f => {
         const value = values.get(f.id) ?? '';
         return f.kind === 'text' ? <label key={f.id}><span><AlignLeft/>{f.name}</span>
-          <textarea autoComplete="off" rows={2} placeholder="Text eintragen …" value={value}
+          <textarea readOnly={readOnly} autoComplete="off" rows={2} placeholder="Text eintragen …" value={value}
             onInput={e => book.answer(day,f,e.currentTarget.value)}/></label>
         : <div key={f.id} class="question" role="group" aria-label={f.name}><span><ListChecks/>{f.name}</span>
           <div class="options">{[['','Offen'],['yes','Ja'],['no','Nein']].map(([v,label]) =>
-            <button aria-pressed={value === v} onClick={() => book.answer(day,f,v)}>{label}</button>)}</div>
+            <button disabled={readOnly} aria-pressed={value === v} onClick={() => book.answer(day,f,v)}>{label}</button>)}</div>
         </div>;
       })}
       {config.filter(f => f.archived && values.has(f.id)).map(f => <div class="archived">

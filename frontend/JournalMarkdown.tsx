@@ -1,5 +1,4 @@
 import { ResizeHandle } from './ResizeHandle';
-import { iso } from './calendarDates';
 import { render } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { history } from '@codemirror/commands';
@@ -9,17 +8,20 @@ import { GFM } from '@lezer/markdown';
 import { legacyWiki } from './noteLinks';
 import { JournalSource } from './JournalSource';
 import type { Book } from './database';
-import { MarkdownTabs, type MarkdownMode } from './MarkdownTabs';
+import { MarkdownTabs, type DefaultEditor, type MarkdownMode } from './MarkdownTabs';
 import { InlineVisualImage, NoteArticle } from './Notes';
 import type { NoteTarget } from './noteLinks';
 import { VisualEditor } from './VisualEditor';
 import { VisualDiaryTools } from './VisualDiaryTools';
 
-export function JournalMarkdown({book,csrf,day,openNote,openDay,tabMode}:{
+export function JournalMarkdown({book,csrf,day,openNote,openDay,tabMode,defaultEditor,readOnly}:{
   book:Book; csrf:string; day:string; openNote:(target:NoteTarget)=>void; openDay:(day:string)=>void; tabMode:'cursor'|'line';
+  defaultEditor:DefaultEditor; readOnly:boolean;
 }) {
   const [revision,refresh]=useState(0);
-  const [mode,show]=useState<MarkdownMode>(()=>day===iso()?'visual':'source');
+  const [selected,show]=useState<MarkdownMode>();
+  const mode=readOnly ? 'read' : selected ?? defaultEditor;
+  useLayoutEffect(()=>show(undefined),[defaultEditor]);
   const raw=useRef<HTMLTextAreaElement>(null);
   const hidden=useRef<HTMLDivElement>(null);
   const source=useRef<EditorView>();
@@ -41,9 +43,10 @@ export function JournalMarkdown({book,csrf,day,openNote,openDay,tabMode}:{
   },[mode,book,day]);
 
   return <section class="journal-markdown">
-    <MarkdownTabs mode={mode} change={next=>{
+    <MarkdownTabs mode={mode} defaultEditor={defaultEditor} readOnly={readOnly} change={next=>{
       show(next);
-      if (next==='source') requestAnimationFrame(()=>raw.current?.focus());
+      if (next==='source' && !matchMedia('(pointer:coarse)').matches)
+        requestAnimationFrame(()=>raw.current?.focus({preventScroll:true}));
     }}/>
     <div hidden ref={hidden}/>
     <div class="paper-content">

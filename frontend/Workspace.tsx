@@ -41,7 +41,7 @@ export function Workspace({ expired, account, vault, user, csrf, leave, replace,
     enlarge(false);
     const current=nav.current();
     const id=next==='Notizen' ? current.noteId ?? book.recentNote() ?? book.notes()[0]?.id : current.noteId;
-    nav.navigate({...current,page:next,noteId:id});
+    nav.navigate({...current,page:next,noteId:id,noteMode:next==='Notizen' ? undefined : current.noteMode});
   }
   function chooseNote(id:number,mode:MarkdownMode) {
     enlarge(false);
@@ -255,9 +255,10 @@ export function Workspace({ expired, account, vault, user, csrf, leave, replace,
       {(page === 'Tagebuch' || page === 'Kalender') && <Journal large={large} enlarge={enlarge} overview={page==='Kalender'}
         showCalendar={()=>navigate('Kalender')} writeDay={()=>navigate('Tagebuch')}
         book={book} csrf={csrf} day={day} select={day=>nav.navigate({...nav.current(),day},true)}
-        openDay={openDay} tabMode={account.value.tabMode ?? 'cursor'} openNote={target=>{
+        openDay={openDay} tabMode={account.value.tabMode} defaultEditor={account.value.defaultEditor}
+        readOlderEntries={account.value.readOlderEntries} openNote={target=>{
         const note=linkedNote(book.notes(),target);
-        if (note) chooseNote(note.id,'read');
+        if (note) chooseNote(note.id,account.value.defaultEditor);
       }} notes={() => navigate('Notizen')} fields={() => navigate('Felder')}/>}
       {page === 'Notizen' && <Notes key={nav.restored} account={account} csrf={csrf} book={book} focus={focus}
         id={noteId} choose={chooseNote} openDay={openDay} initialMode={nav.route.noteMode} rememberMode={nav.noteMode}/>}

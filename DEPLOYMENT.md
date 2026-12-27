@@ -68,7 +68,11 @@ vor dem Upload prüfen.
 
 ## Betrieb und Fehlerprüfung
 
-| Einstellung für PHP | Bedeutung |
+Die App liest diese Umgebungsvariablen mit `getenv()`. Bei PHP-FPM müssen
+sie dem Web-Worker zur Verfügung stehen, etwa über `env[NAME]` im Pool.
+Die `.env` für das Deployment konfiguriert den lokalen Upload.
+
+| Umgebungsvariable | Bedeutung |
 | --- | --- |
 | `DIARY_DATA_DIR` | Optionaler absoluter Pfad zum privaten Datenverzeichnis. Standard ist `diary-app-data/var/`. |
 | `DIARY_LOGIN_IDLE_SECONDS` | Login läuft nach so vielen inaktiven Sekunden ab. Standard 7200. |

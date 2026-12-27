@@ -121,7 +121,7 @@ final class ApiController
         $current = $row ? json_decode($row['settings'], true, 8, JSON_THROW_ON_ERROR) : [
             'art' => 'lake', 'scheme' => 'auto', 'photo' => null
         ];
-        $current += ['tabMode' => 'cursor'];
+        $current += ['tabMode' => 'cursor', 'defaultEditor' => 'visual', 'readOlderEntries' => true];
         if ($request->isMethod('GET')) return $this->json(['revision' => $revision] + $current);
 
         $raw = $this->read($request, 1400000);
@@ -131,8 +131,11 @@ final class ApiController
         $scheme = $input['scheme'] ?? null;
         $color = $input['color'] ?? $current['color'] ?? '#464984';
         $tabMode = $input['tabMode'] ?? $current['tabMode'];
+        $defaultEditor = $input['defaultEditor'] ?? $current['defaultEditor'];
+        $readOlderEntries = $input['readOlderEntries'] ?? $current['readOlderEntries'];
         if (!is_string($color) || !preg_match('/^#[a-fA-F0-9]{6}$/D', $color) ||
             !in_array($tabMode, ['cursor','line'], true) ||
+            !in_array($defaultEditor, ['visual','source'], true) || !is_bool($readOlderEntries) ||
             !in_array($art, ['lake','dawn','aurora','coast','desert','forest','peaks','orbit','photo','color'], true) ||
             !in_array($scheme, ['auto','indigo','berry','amber','mint','ocean','lilac','coral','lime','sand','ice'], true)) {
             return $this->json(['error' => 'Ungültige Profilauswahl.'], 400);
@@ -150,7 +153,7 @@ final class ApiController
             }
             $photo = base64_encode($jpeg);
         }
-        $settings = json_encode(compact('art','scheme','photo','tabMode','color'), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        $settings = json_encode(compact('art','scheme','photo','tabMode','color','defaultEditor','readOlderEntries'), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
         $saved = $revision === 0
             ? $this->storage->query('INSERT INTO profiles VALUES (?,1,?) ON CONFLICT(user_id) DO NOTHING', [$user,$settings])
             : $this->storage->query('UPDATE profiles SET settings = ?, revision = revision + 1 WHERE user_id = ? AND revision = ?',

@@ -257,7 +257,7 @@ export function NoteEditor({book,note,notes,preview,createLinked,move,account,ch
   useLayoutEffect(() => {
     if (wasPreview.current && !preview) {
       editor.current?.requestMeasure();
-      editor.current?.focus();
+      if (!matchMedia('(pointer:coarse)').matches) editor.current?.focus();
     }
     wasPreview.current = preview;
   }, [preview]);

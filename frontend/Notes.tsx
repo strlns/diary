@@ -356,11 +356,16 @@ export function Notes({ book, focus, csrf, account, openDay, id, choose, initial
   const [renaming,renameFolder]=useState<string>();
   const [folded, fold] = useState(false);
   const [recent] = useState(()=>book.recentNote());
-  const [mode,setMode]=useState<MarkdownMode>(()=>initialMode ??
-    (recent!==undefined && (id===undefined || id===recent) ? 'visual' : 'read'));
+  const defaultEditor=account.value.defaultEditor;
+  const [mode,setMode]=useState<MarkdownMode>(()=>initialMode ?? defaultEditor);
+  const previousDefault=useRef(defaultEditor);
+  useLayoutEffect(()=>{
+    if (previousDefault.current===defaultEditor) return;
+    previousDefault.current=defaultEditor;
+    showMode(defaultEditor);
+  },[defaultEditor]);
   const preview=mode!=='source', visual=mode==='visual';
   function showMode(next:MarkdownMode) { setMode(next); rememberMode(next); }
-  function show(read:boolean) { showMode(read ? 'read' : 'source'); }
   const [edit, setEdit] = useState<NoteForm>();
   const moving = edit?.selection?.action === 'move' ? edit.selection : undefined;
   const titleField = useRef<HTMLInputElement>(null);
@@ -388,8 +393,8 @@ export function Notes({ book, focus, csrf, account, openDay, id, choose, initial
     setFolderChoice(index < 0 ? '' : String(index));
     fail(''); setEdit(note);
   }
-  function select(id: number, destination?: string, read = true) {
-    fold(true); choose(id,read ? 'read' : 'source'); show(read); setEdit(undefined); fail('');
+  function select(id: number, destination?: string, next:MarkdownMode = defaultEditor) {
+    fold(true); choose(id,next); showMode(next); setEdit(undefined); fail('');
     if (destination !== undefined || !matches.some(n => n.id === id)) {
       search('');
       if ((destination ?? notes.find(n=>n.id===id)?.folder) !== folder) filter(undefined);
@@ -477,7 +482,7 @@ export function Notes({ book, focus, csrf, account, openDay, id, choose, initial
       } else if (!edit.id) {
         saved = book.saveNote(title,destination,edit.body ?? '');
       }
-      if (saved) select(saved,destination,original ? preview : false);
+      if (saved) select(saved,destination,original ? mode : defaultEditor);
     }}>
       <h2>{edit.id ? 'Metadaten bearbeiten' : 'Neue Notiz'}</h2>
       {moving && <div class="selection-preview">
@@ -505,16 +510,16 @@ export function Notes({ book, focus, csrf, account, openDay, id, choose, initial
         <button class="icon" aria-label="Markdown exportieren" onClick={() =>
           saveFile(current.title.replace(/[^\p{L}\p{N} ._-]/gu,'_')+'.md',current.body)}><Download/></button>
         <button class="icon" aria-label="Notiz löschen" onClick={() => {
-          if (confirm('„'+current.title+'“ wirklich löschen?')) { book.deleteNote(current); show(true); }
+          if (confirm('„'+current.title+'“ wirklich löschen?')) { book.deleteNote(current); showMode(defaultEditor); }
         }}><Trash2/></button>
       </div>
-      <MarkdownTabs mode={mode} change={showMode}/>
-      <NoteEditor account={account} write={()=>show(false)} preview={preview || !!moving} note={current} notes={notes} book={book}
+      <MarkdownTabs mode={mode} defaultEditor={defaultEditor} change={showMode}/>
+      <NoteEditor account={account} write={()=>showMode('source')} preview={preview || !!moving} note={current} notes={notes} book={book}
         move={(from,to) => beginEdit(selectionForm(current,from,to,'move'))}
         createLinked={({title,from,to}) => beginEdit({...selectionForm(current,from,to,'link'),title})}>
         {(source,images)=>{
           if (!preview) return null;
-          const props={book,csrf,body:current.body,open,openDay,source,write:()=>show(false)};
+          const props={book,csrf,body:current.body,open,openDay,source,write:()=>showMode('source')};
           return visual
             ? <VisualNote {...props} images={images}
                 move={(from,to)=>beginEdit(selectionForm(current,from,to,'move'))}

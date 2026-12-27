@@ -18,7 +18,7 @@ function tone(r:number,g:number,b:number) {
 function colorTheme(color='#464984') {
   return tone(parseInt(color.slice(1,3),16),parseInt(color.slice(3,5),16),parseInt(color.slice(5,7),16));
 }
-const initial: Profile = { revision:0, tabMode:'cursor', art:'lake', photo:null, scheme:'auto' };
+const initial: Profile = { revision:0, tabMode:'cursor', defaultEditor:'visual', readOlderEntries:true, art:'lake', photo:null, scheme:'auto' };
 
 function dominant(bitmap: ImageBitmap): Scheme {
   const canvas = document.createElement('canvas');
@@ -168,6 +168,20 @@ function Preferences({account,close}:{account:AccountProfile;close:()=>void}) {
       </div>
       {palette(colors)}
       {more && palette(moreColors)}
+    </fieldset>
+    <fieldset disabled={busy}>
+      <legend>Editor</legend>
+      <label>Standardeditor<select value={draft.defaultEditor} onChange={e=>{
+        const defaultEditor=e.currentTarget.value==='source' ? 'source' : 'visual';
+        set({...draft,defaultEditor});
+      }}>
+        <option value="visual">Visuell</option>
+        <option value="source">Markdown</option>
+      </select></label>
+      <label class="row"><input type="checkbox" checked={draft.readOlderEntries}
+        onChange={e=>set({...draft,readOlderEntries:e.currentTarget.checked})}/>
+        Tagebucheinträge, die älter als zwei Tage sind, nur lesen
+      </label>
     </fieldset>
     {error && <p role="alert">{error}</p>}
     <div class="row">

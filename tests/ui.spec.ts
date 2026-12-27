@@ -65,6 +65,7 @@ test('visual defaults, desktop layout, full editor and saved appearance',async({
     await button(page,'Neue Notiz').click();
     await page.getByLabel('Titel',{exact:true}).fill(name);
     await button(page,'Speichern').click();
+    await button(page,'MD bearbeiten').click();
     await page.getByLabel('Markdown',{exact:true}).fill('Inhalt '+name);
   }
   await synced(page);
@@ -88,10 +89,14 @@ test('visual defaults, desktop layout, full editor and saved appearance',async({
 
 test('calendar overview shares the selected day with both diary editors',async ({page},info)=>{
   await create(page,'calendarview');
+  await button(page,'Profil und Farben').click();
+  await page.getByLabel('Tagebucheinträge, die älter als zwei Tage sind, nur lesen').uncheck();
+  await button(page,'Speichern').click();
   const input=page.getByLabel('Tagesrückblick',{exact:true});
   await page.getByLabel('Datum auswählen').fill('2026-12-22');
   await page.getByRole('group',{name:'Gelesen?'}).getByText('Ja',{exact:true}).click();
   await page.getByLabel('Datum auswählen').fill('2026-12-28');
+  await button(page,'MD bearbeiten').click();
   await input.fill('Ein klarer Winterabend');
   await input.selectText();
   await button(page,'Überschrift 1').click();
@@ -134,6 +139,7 @@ test('calendar overview shares the selected day with both diary editors',async (
   await page.screenshot({path:info.outputPath('calendar-mobile.png')});
   await page.locator('.day[aria-pressed=true]').click();
   await button(page,'Im Tagebuch öffnen').click();
+  await button(page,'MD bearbeiten').click();
   await expect(input).toHaveValue(/Winterabend/);
   await expect(page.getByLabel('Datum auswählen')).toHaveValue('2026-12-28');
   await expect(page.locator('.entry h1')).toBeInViewport();
@@ -153,6 +159,7 @@ test('nested folders and pins survive rename and reload, visual dates stay in pl
   const filter=page.getByLabel('Ordner filtern');
   await filter.selectOption('fArchiv');
   await button(page,'Ordner anheften').click();
+  await button(page,'MD bearbeiten').click();
   await button(page,'Ordner umbenennen').click();
   await page.getByLabel('Ordnername').fill('Unterwegs');
   await button(page,'Umbenennen').click();
@@ -339,6 +346,7 @@ for (const user of ['desktop','mobile']) test(user,async ({page},info) => {
   await button(page,'Neue Notiz').click();
   await page.getByLabel('Titel').fill('Erste');
   await button(page,'Speichern').click();
+  await button(page,'MD bearbeiten').click();
   const markdown = page.getByLabel('Markdown',{exact:true});
   await markdown.fill('**Text** ![alt](https://example.org/i) [url](javascript:alert(1)) <img src=x onerror=alert(1)>');
   await button(page,'Lesen').click();
@@ -352,6 +360,7 @@ for (const user of ['desktop','mobile']) test(user,async ({page},info) => {
   await page.getByRole('option',{name:'„Zweite“ anlegen …'}).click();
   await expect(page.getByLabel('Titel')).toHaveValue('Zweite');
   await button(page,'Speichern').click();
+  await button(page,'MD bearbeiten').click();
   await expect(page.getByText('Rückverweise')).toBeVisible();
   await page.getByLabel('Markdown',{exact:true}).fill('Zweiter Inhalt');
   await button(page,'Sperren').click();
@@ -367,6 +376,7 @@ for (const user of ['desktop','mobile']) test(user,async ({page},info) => {
   await page.keyboard.press('Control+k');
   await page.getByLabel('Notizen durchsuchen').fill('Inhalt');
   await page.locator('.list button').click();
+  await button(page,'Lesen').click();
   await expect(page.locator('article')).toHaveText('Zweiter Inhalt');
   await button(page,'Abmelden').click();
   await expect(button(page,'Anmelden')).toBeVisible();
@@ -519,10 +529,14 @@ test('restore only after password, SQLite checks and confirmation', async ({page
 
 test('Markdown import, rename, export, delete, date shortcuts',async ({page}) => {
   await create(page,'notes');
+  await button(page,'Profil und Farben').click();
+  await page.getByLabel('Tagebucheinträge, die älter als zwei Tage sind, nur lesen').uncheck();
+  await button(page,'Speichern').click();
   const date = page.getByLabel('Datum auswählen');
   await date.fill('2024-02-28');
   await button(page,'Nächster Tag').click();
   await expect(date).toHaveValue('2024-02-29');
+  await button(page,'MD bearbeiten').click();
   await page.getByLabel('Tagesrückblick',{exact:true}).press('ArrowRight');
   await expect(date).toHaveValue('2024-02-29');
   await page.getByLabel('Tagesrückblick',{exact:true}).blur();
@@ -539,6 +553,7 @@ test('Markdown import, rename, export, delete, date shortcuts',async ({page}) =>
   await page.getByRole('combobox',{name:'Ordner',exact:true}).selectOption({label:'Neuer Ordner …'});
   await page.getByLabel('Ordnername').fill('Proben');
   await button(page,'Speichern').click();
+  await button(page,'MD bearbeiten').click();
   await expect(page.getByLabel('Markdown',{exact:true})).toHaveText('## Überschrift');
   await expect(button(page,'Metadaten bearbeiten')).toHaveAttribute('title','Metadaten bearbeiten');
   await button(page,'Metadaten bearbeiten').click();
@@ -729,6 +744,7 @@ test('Markdown editor retains history across preview and completes local links, 
     await page.getByLabel('Titel').fill(title);
     await button(page,'Speichern').click();
   }
+  await button(page,'MD bearbeiten').click();
   const editor = page.getByRole('textbox',{name:'Markdown',exact:true});
   const lines = editor.locator('.cm-line');
   const key = page.keyboard;
@@ -833,7 +849,7 @@ test('Markdown editor retains history across preview and completes local links, 
   await unlock(page);
   await button(page,'Notizen').click();
   await page.locator('.list button').filter({hasText:'Essensplan'}).click();
-  await expect(page.locator('article')).toBeVisible();
+  await expect(page.getByRole('textbox',{name:'Visueller Text'})).toBeVisible();
   await button(page,'MD bearbeiten').click();
   await button(page,'Editor-Einstellungen').click();
   await expect(page.getByLabel('Ganze Zeile einrücken')).toBeChecked();
@@ -1034,6 +1050,7 @@ test('encrypted pictures survive retry, reload, another device and full restore'
   await button(page,'Neue Notiz').click();
   await page.getByLabel('Titel').fill('Fotos');
   await button(page,'Speichern').click();
+  await button(page,'MD bearbeiten').click();
   const editor = page.getByRole('textbox',{name:'Markdown',exact:true});
   await editor.fill('Start ');
   await synced(page);
@@ -1156,6 +1173,7 @@ test('nested lists use sibling dates and unwind one level at a time', async ({pa
   await button(page,'Neue Notiz').click();
   await page.getByLabel('Titel').fill('Reise');
   await button(page,'Speichern').click();
+  await button(page,'MD bearbeiten').click();
   const editor = page.getByRole('textbox',{name:'Markdown',exact:true});
   const last = editor.locator('.cm-line').last();
   const suggestion = page.locator('.cm-completionLabel');
@@ -1194,6 +1212,7 @@ test('quiet date hints, mobile register and calendar tables', async ({page},info
   await button(page,'Neue Notiz').click();
   await page.getByLabel('Titel').fill('Reiseplanung');
   await button(page,'Speichern').click();
+  await button(page,'MD bearbeiten').click();
   const editor = page.getByRole('textbox',{name:'Markdown',exact:true});
   const key = page.keyboard;
   const hint = page.locator('.date-hint');
@@ -1289,6 +1308,7 @@ test.describe('mobile note editor',()=>{
     await button(page,'Neue Notiz').tap();
     await page.getByLabel('Titel').fill('Termine');
     await button(page,'Speichern').tap();
+    await button(page,'MD bearbeiten').tap();
     await button(page,'Hilfe zum Editor').tap();
     await page.getByText('Datum und Wochentage').tap();
     await button(page,'Hilfe schließen').tap();
@@ -1311,6 +1331,7 @@ test.describe('mobile note editor',()=>{
     await button(page,'Lesen').tap();
     await expect(page.locator('article td')).toHaveText(['A | B','31.12.2031','C','01.01.2032']);
     await button(page,'MD bearbeiten').tap();
+    await editor.tap();
     await key.press('ControlOrMeta+a');
     await button(page,'Ausschneiden und in neue Notiz einfügen').tap();
     await expect(page.locator('.selection-preview')).toContainText('Ort');
@@ -1332,6 +1353,7 @@ test('move three Markdown lines only on confirmation and preserve the source on 
   await folder.selectOption({label:'Neuer Ordner …'});
   await page.getByLabel('Ordnername').fill('Reise');
   await button(page,'Speichern').click();
+  await button(page,'MD bearbeiten').click();
   const editor = page.getByLabel('Markdown',{exact:true});
   const move = button(page,'Ausschneiden und in neue Notiz einfügen');
   await editor.focus();
@@ -1364,6 +1386,7 @@ test('move three Markdown lines only on confirmation and preserve the source on 
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({path:info.outputPath('move.png'),fullPage:true});
   await button(page,'Speichern').click();
+  await button(page,'MD bearbeiten').click();
   await expect(editor.locator('.cm-line')).toHaveText([...lines.slice(1,4),'']);
   await synced(page);
   await page.reload();
@@ -1383,6 +1406,7 @@ test('move three Markdown lines only on confirmation and preserve the source on 
   await leaveLink.check();
   await page.getByLabel('Titel').fill('Packliste');
   await button(page,'Speichern').click();
+  await button(page,'MD bearbeiten').click();
   await expect(editor.locator('.cm-line')).toHaveText([...lines.slice(1,4),'']);
   await synced(page);
   await page.reload();
@@ -1486,6 +1510,7 @@ test('copy weekly plan, continue daily, adjust pasted dates and undo',async ({pa
   await button(page,'Neue Notiz').click();
   await page.getByLabel('Titel').fill('Wochenplan');
   await button(page,'Speichern').click();
+  await button(page,'MD bearbeiten').click();
   const editor=page.getByLabel('Markdown',{exact:true});
   const key=page.keyboard;
   const lines=editor.locator('.cm-line');
@@ -1555,6 +1580,7 @@ test('Markdown image dimensions, safe suffix handling and standalone help',async
   await button(page,'Neue Notiz').click();
   await page.getByLabel('Titel').fill('Bildgrößen');
   await button(page,'Speichern').click();
+  await button(page,'MD bearbeiten').click();
   const editor=page.getByLabel('Markdown',{exact:true});
   await editor.click();
   const png = await page.evaluate(()=>{
@@ -1608,6 +1634,7 @@ test('image retention respects Undo and an older offline draft survives pruning 
   await button(page,'Neue Notiz').click();
   await page.getByLabel('Titel').fill('Reise');
   await button(page,'Speichern').click();
+  await button(page,'MD bearbeiten').click();
   const editor=page.getByLabel('Markdown',{exact:true});
   await editor.click();
   let ciphertext:Buffer|undefined;
@@ -1714,6 +1741,7 @@ test('desktop file drag over blank editor space and reading view',async ({page})
   await button(page,'Neue Notiz').click();
   await page.getByLabel('Titel').fill('Fotos');
   await button(page,'Speichern').click();
+  await button(page,'MD bearbeiten').click();
   const editor=page.getByRole('textbox',{name:'Markdown',exact:true});
   await editor.fill('Ausflug');
   const session=await page.context().newCDPSession(page);
@@ -1763,6 +1791,7 @@ test('calendar links from notes open absolute journal days and return to the sou
     await page.getByLabel('Titel').fill(name);
     await button(page,'Speichern').click();
   }
+  await button(page,'MD bearbeiten').click();
   const editor=page.getByRole('textbox',{name:'Markdown',exact:true});
   await editor.fill('[Ungültig](diary-day:2025-02-29) [Relativ](diary-day:gestern) `[Code](diary-day:2026-01-01)` ');
   await editor.press('ControlOrMeta+End');
@@ -1798,6 +1827,7 @@ test('calendar links from notes open absolute journal days and return to the sou
     await expect(page).toHaveURL(url);
     await button(page,'Notizen').click();
     await expect(page.getByRole('heading',{name:'Wochenplan'})).toBeVisible();
+    await button(page,'Lesen').click();
   }
 });
 
@@ -2099,6 +2129,7 @@ test('visual diary tools reuse link, date, image and note workflows',async ({pag
     await button(page,'Neue Notiz').click();
     await page.getByLabel('Titel',{exact:true}).fill(title);
     await button(page,'Speichern').click();
+    await button(page,'MD bearbeiten').click();
     await md.fill(body);
   }
   await create(page,'visualtools');
@@ -2499,6 +2530,7 @@ test('workspace history returns from a linked day to the same note',async({page}
   await button(page,'Neue Notiz').click();
   await page.getByLabel('Titel',{exact:true}).fill('Ausgangsnotiz');
   await button(page,'Speichern').click();
+  await button(page,'MD bearbeiten').click();
   await page.getByRole('textbox',{name:'Markdown',exact:true}).fill('[Kalendertag](diary-day:2026-12-28)');
   await button(page,'Visuell').click();
   const link=page.getByRole('textbox',{name:'Visueller Text'}).getByText('Kalendertag',{exact:true});
@@ -2524,6 +2556,89 @@ test('workspace history returns from a linked day to the same note',async({page}
   await expect(page.getByRole('heading',{name:'Ausgangsnotiz'})).toBeHidden();
 });
 
+test('editor preferences persist and old journal days are read-only by default',async({page})=>{
+  await page.clock.setFixedTime(new Date(2026,11,28,12));
+  await create(page,'editorpreferences');
+  const tabs=page.getByRole('group',{name:'Markdown-Ansicht'});
+  const modes=tabs.getByRole('button');
+  await expect(modes).toHaveText(['Visuell','MD bearbeiten','Lesen']);
+  await expect(button(page,'Visuell')).toHaveAttribute('aria-pressed','true');
+  const date=page.getByLabel('Datum auswählen');
+  await date.fill('2026-12-26');
+  await expect(button(page,'Visuell')).toBeEnabled();
+  await date.fill('2026-12-25');
+  await expect(button(page,'Lesen')).toHaveAttribute('aria-pressed','true');
+  await expect(button(page,'Visuell')).toBeDisabled();
+  await expect(button(page,'MD bearbeiten')).toBeDisabled();
+  await expect(page.getByRole('group',{name:'Gelesen?'}).getByRole('button',{name:'Ja'})).toBeDisabled();
+
+  await button(page,'Profil und Farben').click();
+  await page.getByLabel('Standardeditor').selectOption({label:'Markdown'});
+  await page.getByLabel('Tagebucheinträge, die älter als zwei Tage sind, nur lesen').uncheck();
+  await button(page,'Speichern').click();
+  await expect(modes).toHaveText(['MD bearbeiten','Visuell','Lesen']);
+  await expect(button(page,'MD bearbeiten')).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByLabel('Tagesrückblick',{exact:true})).toBeEditable();
+  await button(page,'Notizen').click();
+  await button(page,'Neue Notiz').click();
+  await page.getByLabel('Titel',{exact:true}).fill('Editorwahl');
+  await button(page,'Speichern').click();
+  await expect(page.getByRole('textbox',{name:'Markdown',exact:true})).toBeEditable();
+  await button(page,'Visuell').click();
+  await button(page,'Tagebuch').click();
+  await button(page,'Notizen').click();
+  await expect(button(page,'MD bearbeiten')).toHaveAttribute('aria-pressed','true');
+  await synced(page);
+  await page.reload();
+  await unlock(page);
+  await date.fill('2026-12-25');
+  await expect(button(page,'MD bearbeiten')).toHaveAttribute('aria-pressed','true');
+});
+
+test('external links omit the referrer and remote resources stay blocked',async({page,context})=>{
+  const origin='http://127.0.0.1:18747';
+  const requests:{url:string;headers:Record<string,string>}[]=[];
+  await context.route(origin+'/**',async route=>{
+    requests.push({url:route.request().url(),headers:await route.request().allHeaders()});
+    await route.fulfill({contentType:'text/plain',body:'Extern'});
+  });
+  await create(page,'linkprivacy');
+  const response=await page.request.get('/',{headers:{Origin:origin}});
+  expect(response.headers()['access-control-allow-origin']).toBeUndefined();
+  expect(response.headers()['cross-origin-resource-policy']).toBe('same-origin');
+  expect(response.headers()['referrer-policy']).toBe('no-referrer');
+  expect(response.headers()['content-security-policy']).toContain("img-src 'self' blob:");
+  await expect(page.locator('meta[name=referrer]')).toHaveAttribute('content','no-referrer');
+  const icon=await page.locator('link[rel=icon][type="image/svg+xml"]').getAttribute('href');
+  expect((await page.request.get(icon!)).ok()).toBe(true);
+
+  await button(page,'MD bearbeiten').click();
+  await page.getByLabel('Tagesrückblick',{exact:true}).fill(`[Externe Seite](${origin}/link) ![Bild](${origin}/markdown.png)`);
+  await button(page,'Lesen').click();
+  await expect(page.locator('.journal-markdown article img')).toHaveCount(0);
+  const external=page.getByRole('link',{name:'Externe Seite'});
+  await expect(external).toHaveAttribute('rel','noopener noreferrer nofollow');
+  await expect(external).toHaveAttribute('referrerpolicy','no-referrer');
+  const popup=page.waitForEvent('popup');
+  await external.click();
+  await (await popup).close();
+  await button(page,'Visuell').click();
+  await external.click();
+  const visualPopup=page.waitForEvent('popup');
+  await button(page,'Link öffnen').click();
+  await (await visualPopup).close();
+
+  const blocked=await page.evaluate(url=>new Promise<string>(resolve=>{
+    document.addEventListener('securitypolicyviolation',event=>resolve(event.effectiveDirective),{once:true});
+    const image=new Image();
+    image.src=url;
+    document.body.append(image);
+  }),origin+'/blocked.png');
+  expect(blocked).toBe('img-src');
+  expect(requests.map(request=>request.url)).toEqual([origin+'/link',origin+'/link']);
+  for (const request of requests) expect(request.headers.referer).toBeUndefined();
+});
+
 test.describe('mobile editor gestures',()=>{
   test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:844},
     userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1'});
@@ -2536,6 +2651,8 @@ test.describe('mobile editor gestures',()=>{
     await button(page,'Visuell').tap();
     const link=page.locator('.visual-day-link');
     const actions=page.getByRole('group',{name:'Linkaktionen'});
+    await expect(link).toBeVisible();
+    await expect(page.getByRole('textbox',{name:'Visueller Text'})).not.toBeFocused();
     await page.evaluate(()=>{
       document.addEventListener('click',event=>{
         if (event.target instanceof Element && event.target.closest('.visual-day-link')) {
@@ -2608,6 +2725,7 @@ test.describe('mobile visual editor',()=>{
     await button(page,'Neue Notiz').tap();
     await page.getByLabel('Titel',{exact:true}).fill('Einkauf');
     await button(page,'Speichern').tap();
+    await button(page,'MD bearbeiten').tap();
     const markdown=page.getByRole('textbox',{name:'Markdown',exact:true});
     await markdown.fill('- [ ] Einkauf\n  - [ ] Brot\n\nFoto');
     await button(page,'Visuell').tap();

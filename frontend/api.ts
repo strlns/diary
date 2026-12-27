@@ -98,6 +98,7 @@ export type Scheme = 'indigo' | 'mint' | 'berry' | 'amber' | 'ocean' | 'lilac' |
 export type Profile = {
   revision: number; art: 'lake' | 'dawn' | 'aurora' | 'coast' | 'desert' | 'forest' | 'peaks' | 'orbit' | 'photo' | 'color';
   color?: string;
+  defaultEditor: 'visual' | 'source'; readOlderEntries: boolean;
   tabMode: 'cursor' | 'line'; scheme: Scheme | 'auto'; photo: string | null;
 };
 export async function profile(csrf: string): Promise<Profile> {

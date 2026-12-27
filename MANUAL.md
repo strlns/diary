@@ -65,11 +65,13 @@ Dateien anschließend nicht mehr öffnen.
 ### Schreiben in Notizen
 
 Das Fragezeichen rechts an der Werkzeugleiste öffnet die Schreibhilfe.
-Beim ersten Öffnen der Notizen nach dem Entsperren startet die zuletzt
-bearbeitete Notiz in „Visuell“. Die Auswahl einer anderen Notiz öffnet
-„Lesen“, neue Notizen starten in „MD bearbeiten“. Die App merkt sich die
-Notiz-ID ab der nächsten Bearbeitung im verschlüsselten Tresor (Schema 7).
-Vorherige App-Versionen können diesen Stand nicht mehr öffnen.
+Notizen und Tagesrückblicke starten in „Visuell“. Unter **Profil und Farben**
+kannst du „Markdown“ als Standardeditor auswählen. Der Standard steht
+jeweils links, „Lesen“ rechts. Tagebucheinträge, die älter als zwei
+Kalendertage sind, öffnen sich standardmäßig schreibgeschützt. Deaktiviere
+die Option im Profil, wenn du einen älteren Eintrag bearbeiten möchtest.
+Die App merkt sich die zuletzt bearbeitete Notiz-ID im verschlüsselten
+Tresor (Schema 7). Vorherige App-Versionen können diesen Stand nicht mehr öffnen.
 „Visuell“ (Beta) zeigt Notizen in einer durchgehenden Schreibfläche.
 Der Tagesrückblick im Tagebuch bietet ebenfalls „Lesen“, „MD bearbeiten“
 und „Visuell“. Die App speichert weiterhin Markdown im vorhandenen Eintrag.
