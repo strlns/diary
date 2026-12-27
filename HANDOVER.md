@@ -6,12 +6,8 @@ Ziel ist eine vollständige Umstellung des PHP-Backends auf Symfony 7.4 LTS in e
 ## Aktuelle Aufgaben
 
 - [x] PHPStan von Stufe 2 auf 8 erhöht und den lokalen PHP-Router aufgenommen. Verbleibende Fälle für fehlende HTTP-Header, Datei- und Datenbankzugriffe sowie die Typen der API geklärt. `composer analyse -- --debug`, Paketprüfung, CLI-/Timeout-Tests und Node-Tests sind durchgelaufen.
-- [ ] Sicherheitsprüfung für öffentlichen Betrieb auf Apache/PHP-FPM. Befunde, Änderungen und Prüfgrenzen in getrennten Abschnitten dokumentieren.
-  - [ ] Anmeldung, Drosselung, Sitzungen, CSRF und Nutzertrennung.
-  - [ ] HTTP-Grenzen, Anfragen und Uploads, private Pfade, Rechte, Backup und Wiederherstellung.
-  - [ ] Browser, Markdown, Anhänge, CSP und ausgehende Anfragen.
-  - [ ] Tresor und lokale Wiederherstellung auf korrekte Bibliotheksnutzung und Umgang mit Klartext, Schlüsseln und Fehlerfällen prüfen.
-  - [ ] Produktionsabhängigkeiten, Build, Release und Apache/PHP-FPM-Konfiguration prüfen. Lokale Befunde und verbleibende Prüfungen am tatsächlichen Webserver kenntlich machen.
+- [x] [Sicherheitsprüfung für öffentlichen Betrieb auf Apache/PHP-FPM](SECURITY-AUDIT.md). Schwerpunkt sind Bots und unbekannte Nutzer. Anonyme Anfragen legen vor einem erfolgreichen Login keine PHP-Sitzung an. Der Build legt Release-Metadaten für öffentliche HTTP-Abfragen ab. Anmeldung, Drosselung, CSRF, Nutzertrennung, HTTP-Grenzen, private Pfade, Browser, Tresor-Datenflüsse und Abhängigkeiten geprüft.
+- [ ] Vor öffentlicher Freigabe den tatsächlichen Webserver abnehmen. Insbesondere HTTP-Weiterleitung und TLS, öffentliche Request- und Verbindungslimits, effektive FPM-Einstellungen, Dateirechte sowie Backup und Wiederherstellung prüfen. [Abnahme im Audit](SECURITY-AUDIT.md#abnahme-vor-öffentlicher-freigabe)
 
 ## PHPStan und Projektstruktur
 

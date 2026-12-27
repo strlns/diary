@@ -91,8 +91,9 @@ with tempfile.TemporaryDirectory() as folder:
             $session->replace(['user'=>['id'=>(int)$argv[1]], 'auth'=>hash('sha256',$hash),
                 'csrf'=>'test', 'last_seen'=>time()-$argv[2], 'started'=>time()-$argv[3]]);
             $session->save();
-            $response = (new Diary\Controller\ApiController($db, diary_timeout('DIARY_LOGIN_IDLE_SECONDS',7200), '/'))(
-                Symfony\Component\HttpFoundation\Request::create('/api/session'), 'session');
+            $_COOKIE['diary_session'] = $session->getId();
+            $response = (new Diary\Controller\ApiController(diary_timeout('DIARY_LOGIN_IDLE_SECONDS',7200), '/'))(
+                Symfony\Component\HttpFoundation\Request::create('/api/session', 'GET', [], $_COOKIE), 'session');
             echo $response->getContent();
         """
         raw = subprocess.check_output(['php','-r',code,str(uid),str(idle),str(age)],

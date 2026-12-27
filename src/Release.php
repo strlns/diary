@@ -66,4 +66,17 @@ final class Release
         if ($hash === false) throw new RuntimeException('Release-Datei nicht lesbar.');
         return 'sha384-' . base64_encode($hash);
     }
+
+    /** @return array{release:string,boot:string,css:string,app:string} */
+    public static function metadata(): array
+    {
+        $root = dirname(__DIR__);
+        $web = \diary_entry_root($root);
+        return [
+            'release' => self::id(),
+            'boot' => self::integrity($root . '/templates/boot.js'),
+            'css' => self::integrity($web . '/assets/app.css'),
+            'app' => self::integrity($web . '/assets/app.js'),
+        ];
+    }
 }

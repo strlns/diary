@@ -6,6 +6,7 @@ use Diary\Attachments;
 use Diary\ImageCleanup;
 use Diary\Storage;
 use Diary\Vault;
+use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,26 +20,36 @@ use PDO;
 final class ApiController
 {
     private Session $session;
+    private Storage $storage;
 
-    public function __construct(private Storage $storage, private int $idleSeconds, private string $cookiePath) {}
+    public function __construct(private int $idleSeconds, private string $cookiePath) {}
 
     public function __invoke(Request $request, string $action, string $id = ''): Response
     {
         $secure = $request->isSecure() || getenv('DIARY_SECURE_COOKIE') === '1';
-        $this->session = new Session(new NativeSessionStorage([
-            'name' => $this->cookiePath === '/' ? 'diary_session' : 'diary_sub_session',
-            'use_strict_mode' => true,
-            'use_only_cookies' => true,
-            'gc_maxlifetime' => $this->idleSeconds,
-            'cookie_lifetime' => 0,
-            'cookie_path' => $this->cookiePath,
-            'cookie_secure' => $secure,
-            'cookie_httponly' => true,
-            'cookie_samesite' => 'Strict',
-            'cache_limiter' => '',
-        ], new NativeFileSessionHandler(\diary_storage() . '/sessions')));
-        $request->setSession($this->session);
-        $this->session->start();
+        $name = $this->cookiePath === '/' ? 'diary_session' : 'diary_sub_session';
+        $directory = \diary_storage() . '/sessions';
+        $sid = $request->cookies->all()[$name] ?? null;
+        if (!is_string($sid) || !preg_match('/^[a-zA-Z0-9,-]{1,256}$/D', $sid) ||
+            !is_file("$directory/sess_$sid")) {
+            $challengeName = $secure ? '__Host-diary_login' : 'diary_login';
+            $challenge = $request->cookies->all()[$challengeName] ?? null;
+            $validChallenge = is_string($challenge) && preg_match('/^[a-f0-9]{64}$/D', $challenge);
+            if ($action === 'session') {
+                if ($validChallenge) return $this->json(['user' => null, 'csrf' => $challenge]);
+                $challenge = bin2hex(random_bytes(32));
+                $response = $this->json(['user' => null, 'csrf' => $challenge]);
+                $response->headers->setCookie(Cookie::create($challengeName, $challenge, 0, '/', null, $secure, true, false, 'strict'));
+                return $response;
+            }
+            if (!$validChallenge || !hash_equals($challenge, $request->headers->get('X-CSRF-Token') ?? '')) {
+                return $this->sessionChanged();
+            }
+            if ($action !== 'login') return $this->json(['error' => 'Bitte erneut anmelden.'], 401);
+            return $this->login($request, $secure, $name, $directory);
+        }
+
+        $this->startSession($request, $secure, $name, $directory);
         try {
             return $this->respond($request, $action, $id, $secure);
         } finally {
@@ -46,10 +57,46 @@ final class ApiController
         }
     }
 
+    private function startSession(Request $request, bool $secure, string $name, string $directory, bool $fresh = false): void
+    {
+        $this->session = new Session(new NativeSessionStorage([
+            'name' => $name,
+            'use_strict_mode' => true,
+            'use_cookies' => true,
+            'gc_maxlifetime' => $this->idleSeconds,
+            'cookie_lifetime' => 0,
+            'cookie_path' => $this->cookiePath,
+            'cookie_domain' => '',
+            'cookie_secure' => $secure,
+            'cookie_httponly' => true,
+            'cookie_samesite' => 'Strict',
+            'cache_limiter' => '',
+        ], new NativeFileSessionHandler($directory)));
+        $cookie = session_get_cookie_params();
+        if (session_save_path() !== $directory || session_name() !== $name ||
+            $cookie['path'] !== $this->cookiePath || $cookie['domain'] !== '' || $cookie['lifetime'] !== 0 ||
+            !$cookie['httponly'] || ($secure && !$cookie['secure']) ||
+            strcasecmp($cookie['samesite'], 'Strict') !== 0 ||
+            !filter_var(ini_get('session.use_cookies'), FILTER_VALIDATE_BOOL) ||
+            !filter_var(ini_get('session.use_only_cookies'), FILTER_VALIDATE_BOOL) ||
+            !filter_var(ini_get('session.use_strict_mode'), FILTER_VALIDATE_BOOL) ||
+            filter_var(ini_get('session.use_trans_sid'), FILTER_VALIDATE_BOOL)) {
+            throw new \RuntimeException('Unsichere PHP-Sitzungskonfiguration.');
+        }
+        if ($fresh) {
+            $sid = session_create_id();
+            if ($sid === false) throw new \RuntimeException();
+            $this->session->setId($sid);
+        }
+        $request->setSession($this->session);
+        $this->session->start();
+    }
+
     private function respond(Request $request, string $action, string $id, bool $secure): Response
     {
         $user = $this->session->get('user');
         if ($user !== null) {
+            $this->storage = new Storage();
             $hash = $this->storage->query('SELECT password_hash FROM users WHERE id = ?', [$user['id']])->fetchColumn();
             if (!is_string($hash) || time() - $this->session->get('last_seen', 0) >= $this->idleSeconds
                 || time() - $this->session->get('started', 0) >= \diary_timeout('DIARY_LOGIN_MAX_SECONDS', 86400)
@@ -64,9 +111,9 @@ final class ApiController
 
         // Bind reads to the same login too, even if another tab changed accounts.
         if (!hash_equals($csrf, $request->headers->get('X-CSRF-Token') ?? '')) {
-            return $this->json(['error' => 'Sitzung abgelaufen oder gewechselt. Bitte erneut anmelden.'], 403);
+            return $this->sessionChanged();
         }
-        if ($action === 'login') return $this->login($request);
+        if ($action === 'login') return $this->login($request, $secure, $this->session->getName(), \diary_storage() . '/sessions');
         if ($user === null) return $this->json(['error' => 'Bitte erneut anmelden.'], 401);
         if (in_array($action, ['profile', 'attachment', 'vault'], true)) $this->session->set('last_seen', time());
 
@@ -234,14 +281,18 @@ final class ApiController
         $saved = $this->storage->query('UPDATE users SET password_hash=? WHERE id=? AND password_hash=?',
             [$replacement, $user['id'], $hash]);
         if (!$saved->rowCount()) return $this->json(['error'=>'Login wurde inzwischen geändert.'], 409);
+        if (!$this->session->migrate(true)) {
+            $this->session->invalidate();
+            return $this->json(['error'=>'Login-Passwort geändert. Bitte erneut anmelden.'], 401);
+        }
         $this->session->set('auth', hash('sha256', $replacement));
         $this->accepted($buckets);
         return $this->json(['ok'=>true]);
     }
 
-    private function login(Request $request): Response
+    private function login(Request $request, bool $secure, string $name, string $directory): Response
     {
-        if ($this->session->has('user')) return $this->json(['error' => 'Bereits angemeldet.'], 409);
+        if (isset($this->session) && $this->session->has('user')) return $this->json(['error' => 'Bereits angemeldet.'], 409);
         $raw = $this->read($request, 4096);
         $input = $raw && strlen($raw) <= 4096 ? json_decode($raw, true) : null;
         $username = is_array($input) && is_string($input['username'] ?? null) ? trim($input['username']) : '';
@@ -249,6 +300,7 @@ final class ApiController
         if (!preg_match('/^[a-zA-Z0-9._-]{3,64}$/D', $username) || strlen($password) > 72 || str_contains($password, "\0") || $password === '') {
             return $this->json(['error' => 'Benutzername und Passwort eingeben.'], 400);
         }
+        $this->storage = new Storage();
         $buckets = $this->attempt($request, $username);
         if (!$buckets) return $this->rateLimited();
         $user = $this->storage->query('SELECT * FROM users WHERE username = ?', [$username])->fetch();
@@ -266,11 +318,22 @@ final class ApiController
             $user['password_hash'] = $hash;
         }
         $this->accepted($buckets);
+        $startedHere = !isset($this->session);
+        if ($startedHere) $this->startSession($request, $secure, $name, $directory, true);
+        try {
+            return $this->finishLogin((int) $user['id'], $user['username'], $user['password_hash']);
+        } finally {
+            if ($startedHere) $this->session->save();
+        }
+    }
+
+    private function finishLogin(int $id, string $username, string $hash): Response
+    {
         if (!$this->session->migrate(true)) throw new \RuntimeException();
         \diary_log('[diary] Anmeldung erfolgreich.');
-        $this->session->replace(['user' => ['id' => (int)$user['id'], 'username' => $user['username']],
+        $this->session->replace(['user' => ['id' => $id, 'username' => $username],
             'csrf' => bin2hex(random_bytes(32)), 'last_seen' => time(), 'started' => time(),
-            'auth' => hash('sha256', $user['password_hash'])]);
+            'auth' => hash('sha256', $hash)]);
         return $this->json(['user' => $this->session->get('user'), 'csrf' => $this->session->get('csrf')]);
     }
 
@@ -355,6 +418,11 @@ final class ApiController
     private function rateLimited(): JsonResponse
     {
         return $this->json(['error' => 'Zu viele Anmeldungen. In 15 Minuten erneut versuchen.'], 429, ['Retry-After' => '900']);
+    }
+
+    private function sessionChanged(): JsonResponse
+    {
+        return $this->json(['error' => 'Sitzung abgelaufen oder gewechselt. Bitte erneut anmelden.'], 403);
     }
 
     /**

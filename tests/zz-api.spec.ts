@@ -4,13 +4,14 @@ import { test, expect, type APIRequestContext } from '@playwright/test';
 async function start(client: APIRequestContext, username: string) {
   const anonymous = await client.get('/api/session');
   expect(anonymous.headers()['cache-control']).toContain('no-store');
-  expect(anonymous.headers()['set-cookie']).toMatch(/HttpOnly; SameSite=Strict/i);
+  expect(anonymous.headers()['set-cookie']).toMatch(/^diary_login=.*HttpOnly; SameSite=Strict/i);
   const old = (await anonymous.json()).csrf;
   expect((await client.post('/api/upload-limit',{headers:{'X-CSRF-Token':old}})).status()).toBe(401);
   const data = { username, password:'local-test-password' };
   expect((await client.post('/api/login',{ data })).status()).toBe(403);
   const login = await client.post('/api/login',{ data,headers:{ 'X-CSRF-Token':old } });
   expect(login.status()).toBe(200);
+  expect(login.headers()['set-cookie']).toMatch(/diary_session=/);
   const { csrf, user } = await login.json();
   expect(user.username).toBe(username);
   expect(csrf).not.toBe(old);
@@ -21,6 +22,9 @@ test('session, CSRF, size, revision, isolation, logout and rate limit', async ({
   for (const path of ['/var/server.sqlite','/.htaccess','/src/Kernel.php','/src/Controller/ApiController.php','/bin/console']) {
     expect((await request.get(path)).status()).toBe(404);
   }
+  const anonymousVault = await request.get('/api/vault');
+  expect(anonymousVault.status()).toBe(403);
+  expect(anonymousVault.headers()['set-cookie']).toBeUndefined();
   const headers = await start(request,'alice');
   const replacement={old:'local-test-password',next:'new-account-password'};
   expect((await request.post('/api/password',{data:replacement})).status()).toBe(403);
@@ -104,11 +108,20 @@ test('session, CSRF, size, revision, isolation, logout and rate limit', async ({
   expect((await commit(await stage(refs))).status()).toBe(200);
   expect((await request.get('/api/vault',{headers})).headers()['x-diary-images']).toBeUndefined();
   await second.dispose();
+  const before = (await request.storageState()).cookies.find(cookie=>cookie.name==='diary_session')?.value;
+  expect(before).toBeTruthy();
+  const changed = await request.post('/api/password',{headers,data:replacement});
+  expect(changed.status()).toBe(200);
+  const after = (await request.storageState()).cookies.find(cookie=>cookie.name==='diary_session')?.value;
+  expect(after).toBeTruthy();
+  expect(after).not.toBe(before);
+  expect((await request.get('/api/vault',{headers})).status()).toBe(200);
   expect((await request.post('/api/logout',{headers})).status()).toBe(200);
   expect((await request.get('/api/vault',{headers})).status()).toBe(403);
   const csrf = (await (await request.get('/api/session')).json()).csrf;
   for (let i=0;i<16;i++) {
     const response = await request.post('/api/login',{headers:{'X-CSRF-Token':csrf},data:{username:'absent',password:'incorrect'}});
     expect(response.status()).toBe(i===15 ? 429 : 401);
+    expect(response.headers()['set-cookie']).toBeUndefined();
   }
 });

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { privateRoot } from './deploy-config.mjs';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, cpSync, lstatSync, mkdtempSync, symlinkSync, mkdirSync, readdirSync, rmSync, unlinkSync } from 'node:fs';
+import { copyFileSync, cpSync, lstatSync, mkdtempSync, symlinkSync, mkdirSync, readdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -72,6 +72,13 @@ export function assemble(target, composerDir) {
     if (!current.has(name) && /^[\w-]+-[\w-]{8}\.(webp|wasm|woff2|js)$/.test(name)
         && lstatSync(join(assets,name)).isFile()) unlinkSync(join(assets,name));
   }
+  const release = join(home,'release.json');
+  const metadata = execFileSync('php',['-r',
+    'require $argv[1]; echo json_encode(Diary\\Release::metadata(), JSON_THROW_ON_ERROR);',
+    join(home,'src/bootstrap.php')
+  ],{encoding:'utf8'});
+  writeFileSync(release,metadata);
+  filesBuilt.push(relative(target,release));
   return filesBuilt;
 }
 export function build() {

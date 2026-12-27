@@ -8,6 +8,9 @@ es per SSH und SCP. `composer build` erstellt dasselbe Paket in
 
 - Lokal den [Build einrichten](README.md#build). Der SSH-Alias muss auf dem Entwicklungsrechner funktionieren.
 - Auf dem Server Apache 2.4 mit HTTPS und PHP ab 8.2 mit PDO SQLite und Sessions bereitstellen. Die Apache-Regeln unter `httpdocs/diary/` brauchen die passenden Overrides für Rewrite, Header, MIME und Zugriffsregeln.
+- Für diary einen eigenen Hostnamen verwenden. Andere Anwendungen auf demselben Ursprung teilen die Browser-Sicherheitsgrenze, auch wenn sie in einem anderen URL-Pfad liegen.
+- HTTP bereits am öffentlichen Server zu HTTPS umleiten. Bei TLS-Terminierung am Proxy den Backend-Zugang auf den Proxy beschränken und HSTS dort setzen.
+- Bei öffentlichem Betrieb Request- und Verbindungslimits am HTTP-Einstieg einrichten. Insbesondere `/diary/api/login` und allgemeine PHP-Last überwachen. Die App drosselt Passwortprüfungen, während Apache oder der vorgeschaltete Proxy die Anfragen und Verbindungen begrenzen.
 - Der SSH-Benutzer schreibt die Programmdateien. Web-PHP liest den privaten App-Ordner und schreibt in dessen `var/`. Der App-Ordner bleibt außerhalb des Webroots.
 - Bei aktivem `open_basedir` beide Pfade aus Sicht von Web-PHP freigeben. Ein Beispiel ist `/srv/diary.example.org/httpdocs:/srv/diary.example.org/diary-app-data`.
 
@@ -78,10 +81,11 @@ Die `.env` für das Deployment konfiguriert den lokalen Upload.
 | `DIARY_LOGIN_IDLE_SECONDS` | Login läuft nach so vielen inaktiven Sekunden ab. Standard 7200. |
 | `DIARY_LOGIN_MAX_SECONDS` | Maximale Login-Dauer ab Anmeldung. Standard 86400. |
 | `DIARY_VAULT_IDLE_SECONDS` | Inaktivität bis zur Sperre des Tresors im Browser. Standard 600. |
-| `DIARY_SECURE_COOKIE=1` | Setzt das Secure-Attribut für das Sitzungscookie, wenn ein TLS-Proxy HTTPS bei PHP nicht signalisiert. |
+| `DIARY_SECURE_COOKIE=1` | Für einen vertrauenswürdigen TLS-Proxy, wenn PHP das öffentliche HTTPS nicht direkt erkennt. Erlaubt die Anfrage an PHP und erzwingt Secure-Cookies. Der Proxy muss HTTPS öffentlich durchsetzen. |
 
 - `php bin/console system:check` prüft den Datenpfad aus SSH-Sicht. Die App über HTTPS öffnen, um zusätzlich Web-PHP zu prüfen.
 - Bei D110 `open_basedir` und Leserechte prüfen. Bei D204 die Schreibrechte des PHP-FPM-Benutzers prüfen. Der Datenordner hat Modus `0700`, die SQLite-Datei `0600`. Fehlermeldungen stehen in `var/diary.log` oder im PHP-Fehlerlog der Domain.
 - Bei HTTP 413 zuerst den geöffneten Tresor exportieren und danach die Limits in Proxy und Webserver prüfen. Die App unterstützt verschlüsselte Tresore bis 32 MiB.
 - Optionales HTTP Basic Auth deckt den ganzen Pfad `/diary/` einschließlich Assets und Manifest ab. Mit aktivem Schutz sollte ein Aufruf ohne Zugangsdaten HTTP 401 mit Basic-Challenge liefern.
 - Die Konsolenbefehle für Sicherung und Pflege stehen im [Handbuch](MANUAL.md#server-warten). Beispiele für die Serverkonfiguration liegen unter [Apache](examples/apache.conf) und [PHP-FPM](examples/fpm.conf).
+- Die [Sicherheitsprüfung](SECURITY-AUDIT.md#abnahme-vor-öffentlicher-freigabe) nennt die zusätzlichen Prüfungen am tatsächlichen Hostingziel.

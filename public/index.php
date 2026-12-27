@@ -85,4 +85,4 @@ try {
 $_SERVER['SCRIPT_NAME'] = $prefix . '/index.php';
 $_SERVER['SCRIPT_FILENAME'] = __FILE__;
 $request = Symfony\Component\HttpFoundation\Request::createFromGlobals();
-(new Diary\Kernel($private, __DIR__, $prefix))->handle($request)->send();
+(new Diary\Kernel($private, $prefix))->handle($request)->send();

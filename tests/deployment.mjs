@@ -45,6 +45,14 @@ function verifyPackage(tmp) {
   const checkTarget = (...args) => execFileSync('sh',[join(process.cwd(),'scripts/check-deploy-target.sh'),...args],{
     cwd:tmp, encoding:'utf8', stdio:['pipe','pipe','pipe']
   });
+  const assetLink=join(assets,'previous.js');
+  symlinkSync('app.js',assetLink);
+  assert.throws(()=>checkTarget('--check-only','--initialize'),/Symlink im Upload-Ziel abgelehnt/);
+  rmSync(assetLink);
+  const sourceLink=join(home,'src/previous.php');
+  symlinkSync('Kernel.php',sourceLink);
+  assert.throws(()=>checkTarget('--check-only','--initialize'),/Symlink im Upload-Ziel abgelehnt/);
+  rmSync(sourceLink);
   renameSync(root,root+'.missing');
   assert.throws(()=>checkTarget('--check-only'),/httpdocs fehlt.*DEPLOYMENT_PATH/);
   renameSync(root+'.missing',root);
@@ -66,9 +74,18 @@ function verifyPackage(tmp) {
   const php = (args, dir = '', input = '') => execFileSync('php',args,{
     env:{ ...process.env, DIARY_DATA_DIR:dir },encoding:'utf8',input,stdio:['pipe','pipe','pipe']
   });
-  const start = (web=root,dir='',uri='/diary/') => php(['-r',
-    '$_SERVER["REQUEST_METHOD"]="GET"; $_SERVER["DOCUMENT_ROOT"]=$argv[1]; $_SERVER["REQUEST_URI"]=$argv[2]; require $argv[3];',web,uri,entry],dir);
+  const start = (web=root,dir='',uri='/diary/',transport='on') => php(['-r',
+    '$_SERVER["REQUEST_METHOD"]="GET"; $_SERVER["DOCUMENT_ROOT"]=$argv[1]; $_SERVER["REQUEST_URI"]=$argv[2]; ' +
+    '$_SERVER["HTTPS"]=$argv[4]; $_SERVER["HTTP_X_FORWARDED_PROTO"]="https"; ' +
+    'putenv("DIARY_SECURE_COOKIE=".($argv[4]==="proxy"?"1":"0")); require $argv[3];',web,uri,entry,transport],dir);
+  assert.match(start(root,'','/diary/api/session','off'), /HTTPS erforderlich/);
+  assert.ok(!existsSync(join(data,'sessions')));
+  assert.match(start(root,'','/diary/api/session'), /"user":null.*"csrf":/);
+  assert.match(start(root,'','/diary/api/vault'), /"error"/);
+  assert.ok(!existsSync(join(data,'sessions')));
+  assert.ok(!existsSync(join(data,'server.sqlite')));
   assert.match(start(), /data-release=/);
+  assert.match(start(root,'','/diary/','proxy'), /data-release=/);
   assert.equal(start(root,'','/diary/license'),readFileSync('LICENSE','utf8'));
   assert.equal(start(root,'','/diary/notices'),readFileSync('THIRD_PARTY_NOTICES.md','utf8'));
   assert.ok(!readdirSync(home).includes('diary-source.zip'));
@@ -88,7 +105,7 @@ function verifyPackage(tmp) {
   assert.match(php([join(home,'bin/console'),'system:check']), /beschreibbarer Datenordner/);
   assert.match(start(root,join(root,'diary/assets')), /D203/);
   const restrict = paths => php(['-d','log_errors=1','-d','error_log='+fallback,'-d','open_basedir='+paths+':'+fallback,
-    '-r','$_SERVER["REQUEST_METHOD"]="GET"; $_SERVER["DOCUMENT_ROOT"]=$argv[1]; $_SERVER["REQUEST_URI"]="/diary/"; require $argv[2]; diary_log("[diary] DOCROOT-Test.");',root,entry]);
+    '-r','$_SERVER["HTTPS"]="on"; $_SERVER["REQUEST_METHOD"]="GET"; $_SERVER["DOCUMENT_ROOT"]=$argv[1]; $_SERVER["REQUEST_URI"]="/diary/"; require $argv[2]; diary_log("[diary] DOCROOT-Test.");',root,entry]);
   assert.match(restrict(root),/D110/);
   const restricted = restrict(root+':'+home);
   assert.match(restricted,/data-release=/);
@@ -138,6 +155,13 @@ function verifyPackage(tmp) {
   writeFileSync(finderFile,'Finder metadata');
   const release = php([join(home,'bin/console'),'system:release']).trim();
   assert.ok(start().includes(release));
+  assert.equal(JSON.parse(readFileSync(join(home,'release.json'),'utf8')).release, release);
+  const uploadedCss=join(assets,'app.css');
+  const originalCss=readFileSync(uploadedCss);
+  writeFileSync(uploadedCss,Buffer.concat([originalCss,Buffer.from('\n/* local release check */\n')]));
+  assert.ok(start().includes(release));
+  assert.notEqual(php([join(home,'bin/console'),'system:release']).trim(),release);
+  writeFileSync(uploadedCss,originalCss);
   rmSync(finderFile);
   renameSync(join(home,'config.php'),join(home,'config.saved'));
   const target = join(data,'server.sqlite');

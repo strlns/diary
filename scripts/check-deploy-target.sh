@@ -35,8 +35,14 @@ for path in httpdocs httpdocs/diary httpdocs/diary/assets "$private" "$private/s
     test -d "$path" && test -x "$path" && test -w "$path" || fail "Verzeichnis fehlt oder ist nicht beschreibbar: $path"
   fi
 done
-for path in httpdocs/diary/.htaccess "$data/server.sqlite" "$marker"; do
+for path in httpdocs/diary/.htaccess "$private/release.json" "$data/server.sqlite" "$marker"; do
   test ! -L "$path" || fail "Symlink abgelehnt: $path"
+done
+for path in httpdocs/diary "$private/src" "$private/templates" "$private/bin" "$private/vendor"; do
+  if test -d "$path"; then
+    link=$(find "$path" -type l -print -quit) || fail "Verzeichnis konnte nicht vollständig geprüft werden: $path"
+    test -z "$link" || fail "Symlink im Upload-Ziel abgelehnt: $link"
+  fi
 done
 
 check_database() {

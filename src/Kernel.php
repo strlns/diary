@@ -24,14 +24,14 @@ use Symfony\Component\Routing\RouteCollection;
 
 final class Kernel
 {
-    public function __construct(private string $root, private string $web, private string $prefix) {}
+    public function __construct(private string $root, private string $prefix) {}
 
     public function handle(Request $request): Response
     {
         $request->headers->remove('X-HTTP-Method-Override');
         $routes = new RouteCollection();
         $api = function (Request $request, string $action, string $id = ''): Response {
-            $controller = new ApiController(new Storage(), \diary_timeout('DIARY_LOGIN_IDLE_SECONDS', 7200), $this->prefix . '/');
+            $controller = new ApiController(\diary_timeout('DIARY_LOGIN_IDLE_SECONDS', 7200), $this->prefix . '/');
             return $controller($request, $action, $id);
         };
         foreach ([
@@ -45,7 +45,7 @@ final class Kernel
             ['id' => Attachments::ID], methods: ['GET', 'PUT']));
 
         $nonce = base64_encode(random_bytes(18));
-        $page = new PageController($this->root, $this->web, $nonce);
+        $page = new PageController($this->root, $nonce);
         $routes->add('app', new Route('/', ['_controller' => $page->app(...)], methods: ['GET', 'HEAD']));
         $routes->add('index', new Route('/index.php', ['_controller' => $page->app(...)], methods: ['GET', 'HEAD']));
         foreach (PageController::PUBLIC_FILES as $path => $file) {
@@ -65,7 +65,10 @@ final class Kernel
             ], $status, $error instanceof HttpExceptionInterface ? $error->getHeaders() : []));
         });
         $kernel = new HttpKernel($events, new ControllerResolver(), $stack, new ArgumentResolver(), true);
-        $response = $kernel->handle($request);
+        $secureTransport = $request->isSecure() || getenv('DIARY_SECURE_COOKIE') === '1';
+        $response = $this->prefix !== '' && !$secureTransport
+            ? new Response('HTTPS erforderlich.', 403, ['Content-Type' => 'text/plain; charset=utf-8'])
+            : $kernel->handle($request);
         $response->headers->add([
             'Content-Security-Policy' => "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'nonce-$nonce'; img-src 'self' blob:; connect-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; frame-src 'none'; media-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
             'X-Content-Type-Options' => 'nosniff',
