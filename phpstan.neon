@@ -1,0 +1,9 @@
+parameters:
+    level: 2
+    paths:
+        - src
+        - public/index.php
+        - bin/console
+    scanFiles:
+        - src/bootstrap.php
+        - public/index.php

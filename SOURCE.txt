@@ -9,17 +9,14 @@ Drittkomponenten gelten die Hinweise in THIRD_PARTY_NOTICES.md.
 
 Lokaler Build unter Linux oder macOS mit Node 24, npm, Composer, PHP ab 8.2 mit PDO SQLite und Sessions, jeweils im PATH.
 
-    npm ci
+    npm ci --offline --no-audit
+    COMPOSER_DISABLE_NETWORK=1 composer install
     composer build
-    php bin/user.php add deinname
+    php bin/console user:add deinname
     npm run serve
 
-Im Browser http://127.0.0.1:8080/ öffnen. Die Paketmanager benötigen Zugriff
-auf ihre Paketquellen oder einen lokalen Paketcache.
+Im Browser http://127.0.0.1:8080/ öffnen. Die Paketarchive liegen im Repository.
 
-Der Build erzeugt dist/web-toplevel/ für Apache mit httpdocs/ als Document
-Root und diary-app-data/ daneben. Für die Variante mit Apache-Sperren in
-httpdocs/diary-app-data/ stattdessen DEPLOYMENT_LAYOUT=protected setzen.
-Der Build passt dafür die Pfadtiefe in public/index.php an. Der private
-Ordner muss für PHP erreichbar sein. Bei protected müssen auch statische
-Dateien die mitgelieferten Apache-Sperren durchlaufen.
+Der Build erzeugt dist/apache/ für Apache mit httpdocs/ als Document Root
+und diary-app-data/ daneben. Web-PHP muss den privaten Ordner erreichen
+und in diary-app-data/var/ schreiben können.

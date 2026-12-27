@@ -17,7 +17,7 @@ final class Release
         $web = \diary_entry_root($root);
         $files = [];
         foreach ([
-            $root => ['src/*.php','templates/*'],
+            $root => ['templates/*'],
             $web => ['index.php','.htaccess','favicon.svg','assets/*'],
         ] as $base => $patterns) {
             foreach ($patterns as $pattern) {
@@ -27,6 +27,15 @@ final class Release
                     $name = ($base === $web ? 'public' : '') . substr($file, strlen($base));
                     $files[$name] = $file;
                 }
+            }
+        }
+        $source = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($root . '/src', FilesystemIterator::SKIP_DOTS)
+        );
+        foreach ($source as $entry) {
+            if ($entry->isFile() && $entry->getExtension() === 'php') {
+                $file = $entry->getPathname();
+                $files[substr($file, strlen($root))] = $file;
             }
         }
         $vendor = new RecursiveIteratorIterator(

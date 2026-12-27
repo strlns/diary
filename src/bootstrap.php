@@ -23,7 +23,8 @@ function diary_entry_root(string $private): string
     if (is_dir($private . '/public')) return $private . '/public';
     if (basename($private) !== 'diary-app-data') throw new DiaryStartupError('Unerwarteter App-Ordner.', 104);
     $parent = dirname($private);
-    return (basename($parent) === 'httpdocs' ? $parent : $parent . '/httpdocs') . '/diary';
+    if (basename($parent) === 'httpdocs') throw new DiaryStartupError('Privater App-Ordner liegt im Webroot.', 104);
+    return $parent . '/httpdocs/diary';
 }
 
 function diary_webroot(): string
@@ -32,16 +33,6 @@ function diary_webroot(): string
     $root = diary_entry_root($private);
     if ($root !== $private . '/public') $root = dirname($root);
     if (!is_dir($root) || is_link($root) || !realpath($root)) throw new DiaryStartupError('Webroot nicht auflösbar oder symbolischer Link.', 101);
-    if ($root === dirname($private)) {
-        $deny = $private . '/.htaccess';
-        $outer = $root . '/.htaccess';
-        if (basename($root) !== 'httpdocs' || basename($private) !== 'diary-app-data'
-            || is_link($deny) || trim((string)@file_get_contents($deny)) !== 'Require all denied'
-            || is_link($outer) || !str_contains((string)@file_get_contents($outer),
-                "RewriteCond %{REQUEST_URI} ^/diary-app-data(?:/|$) [NC]\nRewriteRule ^ - [F]")) {
-            throw new DiaryStartupError('Apache-Sperren für diary-app-data prüfen.', 104);
-        }
-    }
     return realpath($root);
 }
 
@@ -55,7 +46,7 @@ function diary_check_root(string $entry): void
     if ($entry !== $root . ($shared ? '/diary' : '')) {
         throw new DiaryStartupError('Installationspfad stimmt nicht mit dem Webroot überein.', 103);
     }
-    if ($shared && dirname(__DIR__) !== dirname($entry, DIARY_PRIVATE_DEPTH) . '/diary-app-data') {
+    if ($shared && dirname(__DIR__) !== dirname($entry, 2) . '/diary-app-data') {
         throw new DiaryStartupError('Unerwarteter App-Ordner.', 104);
     }
 }
@@ -73,18 +64,16 @@ function diary_storage(): string
         throw new DiaryStartupError('DIARY_DATA_DIR muss ein absoluter Pfad sein.', 201);
     }
     $path = rtrim($path, '/');
-    // diary_webroot() has already verified both Apache guards for this layout.
-    $protectedDefault = $private === $public . '/diary-app-data' && $path === $default;
     if (!is_dir($path)) {
         $parent = realpath(dirname($path));
-        if (!$parent || (!$protectedDefault && str_starts_with($parent . '/', $public . '/'))
+        if (!$parent || str_starts_with($parent . '/', $public . '/')
             || is_link($path) || (!mkdir($path, 0700) && !is_dir($path))) {
             throw new DiaryStartupError('Datenverzeichnis konnte nicht sicher erstellt werden.', 202);
         }
     }
     $dir = realpath($path);
     if (!$dir || is_link($path) ||
-        (str_starts_with($dir . '/', $public . '/') && !($protectedDefault && $dir === $default)) ||
+        str_starts_with($dir . '/', $public . '/') ||
         str_starts_with($public . '/', $dir . '/')) {
         throw new DiaryStartupError('Datenverzeichnis und Webroot nicht sicher getrennt.', 203);
     }

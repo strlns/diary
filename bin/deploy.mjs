@@ -6,13 +6,15 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { withSession } from './ssh-session.mjs';
 import { build } from './build.mjs';
-import { deployment, layout } from './deployment.mjs';
+import { deployment, privateRoot as root } from './deployment.mjs';
 
 const args = process.argv.slice(2);
 const preview = args.includes('--dry-run');
 const checkOnly = args.includes('--check-target');
-if (args.length > 1 || (args.length && !preview && !checkOnly)) {
-  console.error('Nutzung: composer deploy [-- --dry-run|--check-target]');
+const initialize = args.includes('--initialize');
+if (new Set(args).size !== args.length || args.some(arg=>!['--dry-run','--check-target','--initialize'].includes(arg)) ||
+    (preview && (checkOnly || initialize))) {
+  console.error('Nutzung: composer deploy [-- --dry-run|--check-target [--initialize]|--initialize]');
   process.exit(2);
 }
 function run(step, command, args, options={}) {
@@ -24,11 +26,8 @@ function run(step, command, args, options={}) {
   }
 }
 
-const {host,base,origin,basicUser} = deployment(preview);
-const plan = layout();
-const {root} = plan;
+const {host,base} = deployment(preview);
 const web = 'httpdocs/diary';
-const guards = ['httpdocs/.htaccess', root + '/.htaccess'];
 const webGuard = web + '/.htaccess';
 const shellQuote = value => "'" + value.replaceAll("'", "'\\''") + "'";
 
@@ -70,57 +69,11 @@ function runRemote(client,step,script,args=[]) {
   throw Error((step+' fehlgeschlagen (ssh, '+reason+'). '+detail).trim());
 }
 
-function verifyProtection(remote) {
-  const marker = 'check-' + randomUUID();
-  const names = ['css','sqlite'].map(ext => marker + '.' + ext);
-  const paths = names.map(name => root + '/' + name).join(' ');
-  const urls = names.map(name => origin + '/diary-app-data/' + name);
-  function check(targets, auth = []) {
-    const args = ['-q','--silent','--show-error','--fail-early','--max-time','20','-w','%{http_code}\n'];
-    const result = spawnSync('curl',[...args,...auth,...targets.flatMap(url => ['-o','/dev/null',url])],
-      {encoding:'utf8',stdio:['inherit','pipe','inherit']});
-    if (result.error) throw result.error;
-    if (result.status !== 0) throw Error('HTTP-Sperrtest fehlgeschlagen.');
-    const statuses = result.stdout.trim().split('\n');
-    if (statuses.length !== targets.length) throw Error('Unerwartete Antwort beim HTTP-Sperrtest.');
-    return targets.filter((_, i) => {
-      const status = statuses[i];
-      if (status === '401') return true;
-      if (status !== '403') throw Error('Sperrtest fehlgeschlagen (HTTP ' + status + '). nginx und Apache prüfen.');
-      return false;
-    });
-  }
-  let failed = false;
-  try {
-    remote('Prüfdateien anlegen',`set -C
-for file in ${paths}; do printf '%s' diary-test > "$file"; chmod 644 "$file"; done`);
-    let pending = check(urls);
-    if (pending.length && basicUser) {
-      // One curl invocation shares its own hidden password prompt across both URLs.
-      for (let attempt = 1; pending.length && attempt <= 3; attempt++) {
-        pending = check(pending, ['--user',basicUser]);
-        if (pending.length && attempt < 3) console.error('Basic Auth abgewiesen. Bitte erneut eingeben.');
-      }
-    }
-    if (pending.length) throw Error('Basic Auth verdeckt die Apache-Prüfung. HTTP_BASIC_AUTH_USERNAME und Passwort prüfen.');
-  } catch (error) {
-    failed = true;
-    throw error;
-  } finally {
-    try { remote('Prüfdateien entfernen','rm -f ' + paths); }
-    catch (error) {
-      if (!failed) throw error;
-      console.warn(error.message);
-    }
-  }
-  console.log('Apache-Sperrtest bestanden (zweimal HTTP 403).');
-}
-
 let stage;
 const webPrefix = web + '/';
 try {
   const dest = host + ':' + base + '/';
-  const {output,files} = checkOnly ? {} : build(plan);
+  const {output,files} = checkOnly ? {} : build();
   console.log((preview ? 'Vorschau für ' : checkOnly ? 'Zielprüfung für ' : 'Deployment nach ') + dest);
   console.log('Privater App-Ordner: ' + root);
   if (preview) {
@@ -133,7 +86,7 @@ try {
       const remote = (step,script,args) => runRemote(client,step,script,args);
       const runRemoteScript = (step,file,args) => remote(step,
         readFileSync(new URL('../scripts/' + file,import.meta.url),'utf8'),args);
-      runRemoteScript('Zielprüfung','check-deploy-target.sh',[plan.name,'--check-only']);
+      runRemoteScript('Zielprüfung','check-deploy-target.sh',['--check-only', ...(initialize ? ['--initialize'] : [])]);
       if (checkOnly) return;
       stage = mkdtempSync(join(tmpdir(),'diary-upload-'));
       remote('App-Ordner anlegen',`mkdir -p ${root} ${web}`);
@@ -148,17 +101,14 @@ try {
           throw error;
         }
       }
-      // Install both private guards before sending any application files.
-      for (const file of guards) installGuard(file);
-      if (plan.inside) verifyProtection(remote);
-      runRemoteScript('Datenverzeichnis vorbereiten','check-deploy-target.sh',[plan.name]);
+      runRemoteScript('Datenverzeichnis vorbereiten','check-deploy-target.sh', initialize ? ['--initialize'] : []);
       for (const file of files) {
-        if (guards.includes(file) || file === webGuard) continue;
+        if (file === webGuard) continue;
         const path = join(stage,file);
         mkdirSync(dirname(path),{recursive:true});
         copyFileSync(join(output,file),path);
       }
-      if (!plan.inside) run('Privaten App-Ordner übertragen','scp',[...client,'-r',join(stage,root),dest]);
+      run('Privaten App-Ordner übertragen','scp',[...client,'-r',join(stage,root),dest]);
       run('Webroot übertragen','scp',[...client,'-r',join(stage,'httpdocs'),dest]);
       // Apply the frontend rules last, after the new entry point has arrived.
       installGuard(webGuard);

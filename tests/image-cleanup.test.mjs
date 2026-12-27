@@ -9,7 +9,7 @@ test('Image retention and CLI fail closed, including backup and restore races', 
   const dir=mkdtempSync(join(tmpdir(),'diary-gc-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
   const php=(...args)=>execFileSync('php',args,{env:{...process.env,DIARY_DATA_DIR:dir},encoding:'utf8',stdio:'pipe'});
-  const cli=(...args)=>php('bin/cleanup-images.php',...args);
+  const cli=(...args)=>php('bin/console','images:cleanup',...args);
   const run=code=>php('-r',String.raw`
     require 'src/bootstrap.php';
     $db = new Diary\Storage();

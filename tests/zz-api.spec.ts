@@ -18,7 +18,7 @@ async function start(client: APIRequestContext, username: string) {
   return { 'X-CSRF-Token':csrf };
 }
 test('session, CSRF, size, revision, isolation, logout and rate limit', async ({ request, playwright, baseURL }) => {
-  for (const path of ['/var/server.sqlite','/.htaccess','/src/Api.php','/bin/user.php','/bin/cleanup-images.php']) {
+  for (const path of ['/var/server.sqlite','/.htaccess','/src/Kernel.php','/src/Controller/ApiController.php','/bin/console']) {
     expect((await request.get(path)).status()).toBe(404);
   }
   const headers = await start(request,'alice');

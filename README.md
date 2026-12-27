@@ -1,6 +1,6 @@
 # diary
 
-**Kopierfertig für Apache unter /diary/** – siehe [Installationsanleitung](DEPLOYMENT.md). Mit `composer build` die Serverstruktur in `dist/web-toplevel/` erzeugen und mit `node tests/deployment.mjs` prüfen. Nur den Inhalt von `web-toplevel/` in das Domain-Verzeichnis übertragen.
+**Kopierfertig für Apache unter /diary/** – siehe [Installationsanleitung](DEPLOYMENT.md). Mit `composer build` die Serverstruktur in `dist/apache/` erzeugen und mit `node tests/deployment.mjs` prüfen. Nur den Inhalt von `dist/apache/` in das Domain-Verzeichnis übertragen.
 
 Privates Tagebuch und verknüpfte Markdown-Notizen. PHP verwaltet Konten,
 Sitzungen und pro Konto einen verschlüsselten Tresor. Preact und sql.js
@@ -33,22 +33,9 @@ Der öffentliche Einstieg liegt immer in `httpdocs/diary/`. Der private
 App-Ordner `diary-app-data/` enthält PHP-Code, Composer-Abhängigkeiten und
 unter `var/` die Datenbank, Sitzungen und verschlüsselten Bilder.
 
-| `DEPLOYMENT_LAYOUT` | Privater App-Ordner | Anforderungen an Web-PHP |
-| --- | --- | --- |
-| `outside` (Standard) | Neben `httpdocs/`, außerhalb des Webroots | Bei aktivem `open_basedir` beide Verzeichnisse freigeben. |
-| `protected` | `httpdocs/diary-app-data/` | Eine Beschränkung auf den Document Root genügt. Apache muss die beiden Zugriffssperren durchsetzen. |
-
-Warum überhaupt die zweite Variante? Manche Shared-Hosting-Tarife erlauben
-für PHP nur den Document Root oder den gesamten Webspace. Wenn sich mehrere
-Domains einen Webspace teilen, würde die zweite Freigabe den Zugriff weit
-über die App hinaus erweitern. Mit `protected` kann PHP auf die eigene
-Domain beschränkt bleiben. Die Vertraulichkeit der privaten Dateien hängt
-dann zusätzlich von Apache ab. Auch statische Dateien müssen durch Apache
-laufen. Wo möglich, den privaten Ordner außerhalb des Webroots belassen.
-
-Beide Varianten brauchen Leserechte auf den Code und Schreibrechte in
-`var/`. Bestehende Installationen unter `httpdocs/diary-app-data/` benötigen
-`DEPLOYMENT_LAYOUT=protected`. Ein Wechsel verschiebt keine Daten.
+Der private Ordner liegt neben `httpdocs/` und darf über keinen Webserver-Alias
+erreichbar sein. Bei aktivem `open_basedir` muss Web-PHP beide Ordner erreichen
+und im privaten `var/` schreiben können.
 
 ## Lokal starten
 
@@ -59,9 +46,10 @@ ausgelegt. Im Projektordner ausführen.
 
 ```sh
 chmod 700 var
-npm ci
+npm ci --offline --no-audit
+COMPOSER_DISABLE_NETWORK=1 composer install
 composer build
-php bin/user.php add deinname
+php bin/console user:add deinname
 php -d post_max_size=32M -d memory_limit=256M -S 127.0.0.1:8080 -t public public/router.php
 ```
 
@@ -69,11 +57,11 @@ php -d post_max_size=32M -d memory_limit=256M -S 127.0.0.1:8080 -t public public
 lokale Tests. Es gibt keine vorkonfigurierten Konten. Benutzername mit
 3–64 Zeichen aus A–Z, a–z, 0–9, Punkt, Unterstrich und Bindestrich wählen.
 Das CLI fragt zweimal nach dem Login-Passwort (12–72 UTF-8-Bytes).
-**Das Login-Passwort ist beim Tippen im Terminal sichtbar.** Mit `--stdin` liest das Skript zwei Zeilen ohne Eingabeaufforderung.
+Die interaktive Eingabe ist verdeckt. Für Skripte liest `--stdin` zwei Zeilen ohne Eingabeaufforderung.
 
 Beim ersten Login ein separates langes Tresor-Passwort wählen und sicher
 aufbewahren. **Bei Verlust sind die verschlüsselten Inhalte unzugänglich.**
-`php bin/user.php password deinname` ändert nur den Server-Login und macht
+`php bin/console user:password deinname` ändert nur den Server-Login und macht
 bestehende Sitzungen bei der nächsten API-Anfrage ungültig. Ein bereits
 entsperrtes Fenster auf einem anderen Gerät kann weiterhin Klartext zeigen.
 
@@ -472,13 +460,13 @@ COMPOSER_DISABLE_NETWORK=1 composer build
 Alle npm-Archive einschließlich plattformspezifischer Pakete liegen in
 `vendor/`. Die Versionsnummern stehen in `package.json`, die lokalen
 Pfade in `package-lock.json`. `node --test tests/vendor.test.mjs` prüft
-die Vollständigkeit und Integrität. Composer braucht aktuell nur PHP und
-dessen Erweiterungen.
+die Vollständigkeit und Integrität. Symfony 7.4 LTS stellt HTTP-Routing und
+Konsolenbefehle bereit. Die Composer-Archive liegen in `php-packages/`.
 Mit nvm im Projektordner `nvm use` ausführen, falls die Shell die Version
 aus `.nvmrc` beim Verzeichniswechsel nicht automatisch aktiviert.
 Prettier und ESLint gehören zu den devDependencies. Der Build übernimmt
 nur die gebündelten Assets und die in `bin/build.mjs` ausgewählten Dateien.
-`npm run lint` prüft das Frontend, `npm run lint:php` die PHP-Syntax.
+`npm run lint` prüft das Frontend, `composer analyse` startet PHPStan.
 Mit `npm run format:check -- <Datei>` und `npm run format -- <Datei>`
 lässt sich Prettier gezielt auf bearbeitete Dateien anwenden.
 
@@ -487,4 +475,6 @@ Nach `npm ci` erzeugt `composer build` über `bin/build.mjs` den Produktionsbuil
 PHP-Seite neu laden. `npm test` und `npm run bench` verwenden den zuletzt
 gebauten Stand. Details und Messwerte in [VALIDATION.md](VALIDATION.md).
 
-Für Apache gilt die [Deployment-Anleitung](DEPLOYMENT.md). Das Skript prüft die Apache-Sperren und das Datenbankziel. Die Beispiele für eigene [Apache](examples/apache.conf)- oder [Nginx](examples/nginx.conf)-vHosts mit [PHP-FPM](examples/fpm.conf) verwenden dagegen die Quellstruktur mit public/ als Webroot. Sie sind unabhängig vom Apache-Build.
+Für Apache gilt die [Deployment-Anleitung](DEPLOYMENT.md). Die Beispiele für
+[Apache](examples/apache.conf) und [PHP-FPM](examples/fpm.conf) verwenden das
+gebaute Paket mit privatem App-Ordner neben `httpdocs/`.

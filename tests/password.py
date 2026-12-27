@@ -1,22 +1,73 @@
 """Exercise the CLI without external tools, using a disposable account."""
 import json
 import os
+import errno
+import select
+import shutil
+import termios
+import time
 from pathlib import Path
 import sqlite3
 import subprocess
 import tempfile
 
 
-def run(action, lines, piped=False, success=True):
+def run(action, lines, piped=True, success=True):
     args = ['php', '-d', 'disable_functions=exec,shell_exec,system,passthru,proc_open',
-            '-d', 'ffi.enable=0', 'bin/user.php', action, 'testuser']
-    if piped:
+            '-d', 'ffi.enable=0', 'bin/console', 'user:' + action, 'testuser']
+    if piped and action != 'delete':
         args.append('--stdin')
     result = subprocess.run(args, env=env, input=lines, capture_output=True, timeout=5)
     assert result.returncode == (0 if success else 1)
     assert b'password-test' not in result.stderr + result.stdout
     assert (b'Login-Passwort' in result.stderr) == (not piped and action != "delete")
     return result.stderr
+
+
+def test_terminal_without_stty():
+    php = shutil.which('php')
+    if not any(os.access(path, os.X_OK) for path in ('/usr/bin/bash', '/bin/bash')):
+        return
+    with tempfile.TemporaryDirectory() as folder:
+        owner, terminal = os.openpty()
+        child = subprocess.Popen(
+            [php, 'bin/console', 'user:add', 'terminaltest'],
+            env=dict(os.environ, PATH=folder, DIARY_DATA_DIR=folder),
+            stdin=terminal, stdout=terminal, stderr=terminal,
+        )
+        os.close(terminal)
+        try:
+            output = b''
+            for prompt in (b'Login-Passwort', b'Wiederholen'):
+                deadline = time.monotonic() + 5
+                while prompt not in output or termios.tcgetattr(owner)[3] & termios.ECHO:
+                    assert child.poll() is None and time.monotonic() < deadline, output
+                    if select.select([owner], [], [], 0.02)[0]:
+                        output += os.read(owner, 4096)
+                os.write(owner, b'dummy-terminal-password\n')
+            assert child.wait(timeout=5) == 0
+            while select.select([owner], [], [], 0)[0]:
+                try:
+                    more = os.read(owner, 4096)
+                    if not more:
+                        break
+                    output += more
+                except OSError as error:
+                    if error.errno != errno.EIO:
+                        raise
+                    break
+            assert b'dummy-terminal-password' not in output
+            assert termios.tcgetattr(owner)[3] & termios.ECHO
+            with sqlite3.connect(folder + '/server.sqlite') as database:
+                assert database.execute('SELECT username FROM users').fetchone() == ('terminaltest',)
+        finally:
+            if child.poll() is None:
+                child.kill()
+                child.wait()
+            os.close(owner)
+
+
+test_terminal_without_stty()
 
 
 with tempfile.TemporaryDirectory() as folder:
@@ -34,12 +85,15 @@ with tempfile.TemporaryDirectory() as folder:
             require 'src/bootstrap.php';
             $db = new Diary\Storage();
             $hash = $db->query('SELECT password_hash FROM users WHERE id=?', [$argv[1]])->fetchColumn();
-            session_save_path(diary_storage());
-            session_start();
-            $_SESSION = ['user'=>['id'=>(int)$argv[1]], 'auth'=>hash('sha256',$hash),
-                'csrf'=>'test', 'last_seen'=>time()-$argv[2], 'started'=>time()-$argv[3]];
-            (new Diary\Api($db, diary_timeout('DIARY_LOGIN_IDLE_SECONDS',7200),
-                diary_timeout('DIARY_LOGIN_MAX_SECONDS',86400)))->handle('/api/session','GET');
+            $storage = new Symfony\Component\HttpFoundation\Session\Storage\NativeSessionStorage(
+                ['name'=>'diary_session'], new Symfony\Component\HttpFoundation\Session\Storage\Handler\NativeFileSessionHandler(diary_storage().'/sessions'));
+            $session = new Symfony\Component\HttpFoundation\Session\Session($storage);
+            $session->replace(['user'=>['id'=>(int)$argv[1]], 'auth'=>hash('sha256',$hash),
+                'csrf'=>'test', 'last_seen'=>time()-$argv[2], 'started'=>time()-$argv[3]]);
+            $session->save();
+            $response = (new Diary\Controller\ApiController($db, diary_timeout('DIARY_LOGIN_IDLE_SECONDS',7200), '/'))(
+                Symfony\Component\HttpFoundation\Request::create('/api/session'), 'session');
+            echo $response->getContent();
         """
         raw = subprocess.check_output(['php','-r',code,str(uid),str(idle),str(age)],
             env=dict(env, DIARY_LOGIN_IDLE_SECONDS='120', DIARY_LOGIN_MAX_SECONDS='600'))

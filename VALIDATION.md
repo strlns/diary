@@ -12,11 +12,20 @@ find src public bin scripts -name '*.php' -exec php -l {} \;
 npm test
 ```
 
-Der Deployment-Test arbeitet mit temporären Daten. Er prüft DOCROOT, beide Sperren, Rechte, Protokollierung, Backups, den Composer-Autoloader und den Schutz vor Rückspielen eines Altstands. Der CLI-Test prüft Eingabeaufforderungen, Abbruch, abweichende Bestätigung und Passwortwechsel mit deaktiviertem exec und FFI. Playwright nutzt einen lokalen PHP-Server und eigene Konten. Die UI-Tests prüfen die Wiederherstellung beider älteren SQLite-Schemata und den direkten Import bei der Ersteinrichtung. Dabei werden eine beschädigte Datei, ein falsches Passwort, Abbruch, ein konkurrierender Tab sowie erneutes Entsperren geprüft.
+Der Deployment-Test arbeitet mit temporären Daten. Er prüft DOCROOT, den privaten Datenpfad, Rechte, Protokollierung, Backups, den Composer-Autoloader und den Schutz vor Rückspielen eines Altstands. Der CLI-Test prüft Eingabeaufforderungen, Abbruch, abweichende Bestätigung und Passwortwechsel mit deaktiviertem exec und FFI. Playwright nutzt einen lokalen PHP-Server und eigene Konten. Die UI-Tests prüfen die Wiederherstellung beider älteren SQLite-Schemata und den direkten Import bei der Ersteinrichtung. Dabei werden eine beschädigte Datei, ein falsches Passwort, Abbruch, ein konkurrierender Tab sowie erneutes Entsperren geprüft.
 
-`node tests/deployment.mjs` baut beide Layouts in temporären Ordnern auf und prüft PHP-Pfadfreigaben, Startfehler, Dateirechte, Datenbankerhalt und Backups. `node tests/ssh-session.mjs` nutzt einen lokalen SSH-Ersatz.
+`node tests/deployment.mjs` baut das Apache-Layout in temporären Ordnern auf und prüft PHP-Pfadfreigaben, Startfehler, Dateirechte, Datenbankerhalt und Backups. `node tests/ssh-session.mjs` nutzt einen lokalen SSH-Ersatz.
 
-Das Layout `protected` wurde lokal mit Apache, TLS, PHP-FPM und auf httpdocs begrenztem open_basedir durchgespielt. SSH und SCP wurden lokal simuliert. Die Testdateien lieferten 403. Nach der Migration funktionierten Login und Synchronisation. Der tatsächliche Hosting-Proxy und physische Mobilgeräte wurden nicht geprüft.
+Der Build erzeugt ein Apache-Paket mit dem privaten App-Ordner neben dem
+Webroot. Die Paketprüfung deckt auch einen auf den Webroot beschränkten
+`open_basedir`, die Ersteinrichtung und den Schutz einer fehlenden
+Zieldatenbank bei Updates ab.
+
+Symfony 7.4 wurde im Apache-Paket mit PHP-FPM und einem auf Webroot und
+privaten Ordner beschränkten `open_basedir` lokal geprüft. Auf dem Zielserver
+bestätigte die HTTPS-Abnahme den Release-Wert, die CSP-Nonce, die öffentliche
+Sitzungsroute und das Manifest. Web-PHP legte die leere SQLite-Datenbank im
+privaten Ordner an. Die Wiederherstellung des Nutzer-Backups erfolgt getrennt.
 
 ## Ordner, Passwörter und Offline-Build
 
@@ -165,7 +174,7 @@ Textänderung, Zeileneinfügung, Folgetag, drei Undo- und Redo-Schritten,
 Abbruch und Reload. Geprüft werden Tab-Navigation, Ausrichtung, Entfernen
 mit Bestätigung, geschützte Links, Pipe-Eingabe, Paste mit HTML, unterbrochener
 Modulabruf und Wechsel zum passenden Quelltext. Die Deployment-Tests prüfen
-beide Layouts auf die nachgeladenen Dateien und Rückimporte von app.js.
+das Apache-Layout auf die nachgeladenen Dateien und Rückimporte von app.js.
 
 Die visuelle Bearbeitung ist auf eigenständige Tabellen mit höchstens 1.000
 Zeilen einschließlich Kopfzeile, 64 Spalten, 8.192 Zellen und 256.000

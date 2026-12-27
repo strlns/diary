@@ -67,7 +67,7 @@ esac
     function check(scenario,expected,status=1) {
       const result = spawnSync(process.execPath,['bin/deploy.mjs','--check-target'],{
         encoding:'utf8',env:{...process.env,SCENARIO:scenario,DEPLOYMENT_SSH_HOST:'test-host',
-          DEPLOYMENT_URL:'https://diary.example.org',DEPLOYMENT_PATH:target,DEPLOYMENT_LAYOUT:'protected'}
+          DEPLOYMENT_URL:'https://diary.example.org',DEPLOYMENT_PATH:target}
       });
       assert.equal(result.status,status,result.stderr);
       assert.match(result.stdout+result.stderr,expected);

@@ -13,3 +13,12 @@ test('all npm archives including platform-specific optional packages are availab
     assert.equal(createHash(algorithm).update(data).digest('base64'), expected, name);
   }
 });
+
+test('Composer archives match the offline production and development lock', () => {
+  const lock=JSON.parse(readFileSync('composer.lock','utf8'));
+  for (const pkg of [...lock.packages,...lock['packages-dev']]) {
+    assert.equal(pkg.dist.url,`php-packages/${pkg.name}/${pkg.version}.zip`);
+    const bytes=readFileSync(pkg.dist.url);
+    assert.equal(createHash('sha1').update(bytes).digest('hex'),pkg.dist.shasum,pkg.name);
+  }
+});

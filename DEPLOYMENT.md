@@ -11,14 +11,10 @@ Lokal PHP ab 8.2, Composer und Node 24 bereitstellen. Im Projektordner
 | `DEPLOYMENT_URL` | HTTPS-Adresse der Domain, z. B. `https://diary.example.org`. Optional mit `/diary/`. Für die Übertragung erforderlich. |
 | `DEPLOYMENT_SSH_HOST` | SSH-Alias aus der lokalen SSH-Konfiguration. Standard ist der Hostname der URL. Benutzer und Port im Alias konfigurieren. |
 | `DEPLOYMENT_PATH` | Absoluter SSH-Pfad zum Ordner **über** `httpdocs`. Standard im Beispiel ist `/diary.example.org`. |
-| `DEPLOYMENT_LAYOUT` | `outside` (Standard) oder `protected`. Bei bestehender Installation den bisherigen Pfad beibehalten. |
-| `HTTP_BASIC_AUTH_USERNAME` | Optionaler Benutzername, falls die Sperrprüfung bei `protected` durch Basic Auth geschützt ist. Leer oder weggelassen für Betrieb ohne Basic Auth. |
 
 Die Node-Skripte lesen die lokale `.env` als Daten. Bereits gesetzte
-Umgebungsvariablen haben Vorrang, auch ein explizit leerer Basic-Auth-Name.
-Die Datei bleibt lokal, wird von Git ignoriert und gehört nie ins Webroot.
-Kein Passwort eintragen. curl fragt es bei Bedarf verdeckt ab.
-Auf dem Server sind weder diese Variablen noch Node oder Composer nötig.
+Umgebungsvariablen haben Vorrang. Die Datei bleibt lokal und gehört nie ins
+Webroot. Auf dem Server werden weder Node noch Composer benötigt.
 
 Für das Web-PHP kannst du die Zeitlimits in Sekunden als Umgebungsvariablen setzen.
 
@@ -32,9 +28,9 @@ Gültig sind ganze Zahlen von 1 bis 2592000. Der Tresor sperrt nach Inaktivität
 
 ## Einmal einrichten
 
-1. Eine eigene Domain mit HTTPS und Document Root `httpdocs/` einrichten. Die mitgelieferten Apache-Regeln ersetzen die bisherigen Domainregeln. Keine fremden Anwendungen unter dieser Origin betreiben.
-2. Layout und PHP-Zugriff wie unten beschrieben prüfen. Alle Tabs synchronisieren und schließen, das verschlüsselte .diary-Backup aufbewahren.
-3. SSH-Zugang einrichten. Zuerst mit `composer deploy -- --dry-run` Ziel und Dateiliste prüfen. Danach mit `composer deploy` übertragen.
+1. Eine eigene Domain mit HTTPS und Document Root `httpdocs/` einrichten. Die mitgelieferten Apache-Regeln gelten im Verzeichnis `httpdocs/diary/`. Keine fremden Anwendungen unter dieser Origin betreiben.
+2. PHP-Zugriff und Datenpfad wie unten beschrieben prüfen. Alle Tabs synchronisieren und schließen, das verschlüsselte .diary-Backup aufbewahren.
+3. SSH-Zugang einrichten. Zuerst mit `composer deploy -- --dry-run` Ziel und Dateiliste prüfen. Für eine leere Installation danach `composer deploy -- --initialize` verwenden. Bei Updates genügt `composer deploy`.
 
 Anschließend die eigene Domain unter `/diary/` öffnen. Auf dem Handy im Browser anmelden und bei Bedarf zum Home-Bildschirm hinzufügen. Der erste Aufruf auf einem neuen Gerät hat keinen Versionsvergleich. Zum Öffnen ist eine Verbindung erforderlich.
 
@@ -45,8 +41,6 @@ Eine bereits laufende Web-App kann beim Öffnen die bisherige Ansicht fortsetzen
 Für den ersten Wechsel von einer Version ohne diesen Hinweis zuerst synchronisieren, die Web-App vollständig schließen und wieder öffnen. Website-Daten und lokale Sicherungen behalten.
 
 ## Dateistruktur und PHP-Zugriff
-
-**Standard mit `DEPLOYMENT_LAYOUT=outside`**
 
 ```text
 /diary.example.org/
@@ -67,24 +61,7 @@ Die realen Pfade aus Sicht von Web-PHP einsetzen. Ein SSH-Zugang kann in
 einer anderen Verzeichnisansicht starten. Nur `{DOCROOT}` reicht hier nicht.
 Eine Sperre beim Laden des PHP-Codes führt zu D110.
 
-**Gemeinsamer Document Root mit `DEPLOYMENT_LAYOUT=protected`**
-
-```text
-/diary.example.org/
-└── httpdocs/                 Document Root mit .htaccess
-    ├── diary/                index.php, Assets und Routing
-    └── diary-app-data/       eigene .htaccess mit Require all denied
-        ├── bin/, src/, templates/, php-vendor/
-        └── var/              server.sqlite, sessions/, attachments/, diary.log
-```
-
-Diese Variante eignet sich für Hosting mit festem `open_basedir={DOCROOT}`.
-Apache muss die Sperre im Webroot und die im privaten Ordner auch für
-statische Dateien auswerten. Bei nginx den Apache-Proxymodus aktivieren,
-direkte und intelligente statische Auslieferung abschalten. Der PHP-Start
-prüft die Sperrdateien. Ein vorgeschalteter Proxy kann sie trotzdem umgehen.
-
-**Für beide Varianten** werden Apache 2.4 mit mod_rewrite, mod_mime,
+Benötigt werden Apache 2.4 mit mod_rewrite, mod_mime,
 mod_headers, mod_dir und passenden Overrides einschließlich AuthConfig sowie
 PHP ab 8.2 mit PDO SQLite und Dateisitzungen benötigt. Web-PHP muss den Code
 lesen und `diary-app-data/var/` betreten und beschreiben können. Modus 0700
@@ -110,14 +87,12 @@ Für ein Update genügt lokal `composer deploy`. Die in `composer.json` definier
 
 | Befehl | Ablauf |
 | --- | --- |
-| `composer build` | `bin/build.mjs` erzeugt das Paket unter `dist/web-toplevel/`. |
+| `composer build` | `bin/build.mjs` erzeugt das Paket unter `dist/apache/`. |
 | `composer deploy -- --dry-run` | `bin/deploy.mjs` führt denselben Build aus und zeigt die Dateiliste ohne Serververbindung. |
 | `composer deploy -- --check-target` | Prüft über SSH den Zielpfad, das Layout, Verzeichnisrechte und den Datenbankpfad. Kein Build, Upload oder Schreibzugriff auf dem Server. |
-| `composer deploy` | `bin/deploy.mjs` baut, prüft bei `protected` die Apache-Sperren und überträgt das Paket per SCP. |
+| `composer deploy` | `bin/deploy.mjs` baut und überträgt das Paket per SCP. |
 
-Bei einem SSH-Fehler zeigt das Skript den fehlgeschlagenen Schritt und den Exit-Code an. Mit `composer deploy -- --check-target` lässt sich die Zielprüfung separat wiederholen. Die lokale SSH-Verbindung allein bestätigt noch keine Befehlsausführung auf dem Server. Das Skript erwartet von der entfernten Shell eine Startmeldung, eine Bestätigung des Verzeichniswechsels und eine Abschlussmeldung. Bleibt die Startmeldung aus, folgt genau ein einfacher `echo`-Test. Der fehlgeschlagene Schritt wird nicht automatisch wiederholt. Die Zielprüfung prüft die Rechte des SSH-Benutzers. Apache-Sperrtest und tatsächlicher Dateitransfer erfolgen erst beim Deployment.
-
-Bei einem lokalen Layoutwechsel bleibt der bisherige Build unter `dist/outside/` oder `dist/protected/` erhalten. Nur `dist/web-toplevel/` enthält das aktuelle Paket.
+Bei einem SSH-Fehler zeigt das Skript den fehlgeschlagenen Schritt und den Exit-Code an. Mit `composer deploy -- --check-target` lässt sich die Zielprüfung separat wiederholen. Die lokale SSH-Verbindung allein bestätigt noch keine Befehlsausführung auf dem Server. Das Skript erwartet von der entfernten Shell eine Startmeldung, eine Bestätigung des Verzeichniswechsels und eine Abschlussmeldung. Bleibt die Startmeldung aus, folgt genau ein einfacher `echo`-Test. Der fehlgeschlagene Schritt wird nicht automatisch wiederholt. Die Zielprüfung prüft die Rechte des SSH-Benutzers. Die PHP-Prüfung über HTTPS erfolgt nach der Übertragung.
 
 Das Paket enthält öffentliche Assets und Einstiegspunkte, Apache-Regeln sowie den privaten PHP-Code, Vorlagen und Wartungsskripte. `THIRD_PARTY_NOTICES.md` mit den Lizenztexten ist die einzige Markdown-Datei im Paket. `var/` im privaten App-Ordner und die optionale lokale Konfiguration werden beim Upload nicht überschrieben. Bereits übertragene Dokumentation bleibt bis zur manuellen Entfernung auf dem Server.
 
@@ -127,39 +102,39 @@ Der Build installiert die PHP-Produktionsabhängigkeiten aus `composer.lock` und
 
 Pro Deployment baut OpenSSH eine gemeinsame Verbindung zum konfigurierten SSH-Host auf. Bei einem passphrasegeschützten Schlüssel genügt normalerweise eine Eingabe. Das Skript liest und speichert die Passphrase nicht. Es ändert weder die SSH-Konfiguration noch die Keychain. Der temporäre Kontrollsocket liegt in einem eigenen Ordner mit Modus 0700. Prozesse desselben lokalen Benutzers können die Verbindung während dieser Zeit mitbenutzen.
 
-Nach Erfolg oder Fehler schließt das Skript die Verbindung. Bei einem harten Abbruch beendet OpenSSH die Verbindung nach 120 Sekunden Leerlauf. Wenn sie während eines Deployments abreißt, brechen die Folgeaufrufe ohne weitere Passphrase-Abfrage ab. Das separate HTTP-Basic-Auth-Passwort für den Sperrtest kann weiterhin abgefragt werden.
-
-Das Skript installiert zuerst die Sperren in `httpdocs/` und `diary-app-data/`.
-Nur bei `protected` müssen zwei temporäre Testdateien mit den Endungen
-.css und .sqlite per HTTPS jeweils 403 liefern. Bei unerwartetem 401 ohne
-konfigurierten Benutzernamen bricht die Übertragung ab. Mit Benutzernamen
-genügt eine Passworteingabe für beide Dateien. Bei abgewiesener Anmeldung
-sind drei Versuche möglich. Bei Fehlern bleiben die Sperren bestehen.
-Bei `outside` liegt der Ordner außerhalb der URL-Struktur.
+Nach Erfolg oder Fehler schließt das Skript die Verbindung. Bei einem harten Abbruch beendet OpenSSH die Verbindung nach 120 Sekunden Leerlauf. Wenn sie während eines Deployments abreißt, brechen die Folgeaufrufe ohne weitere Passphrase-Abfrage ab. Bei vorgeschaltetem HTTP Basic Auth die HTTPS-Abnahme mit einem Client
+durchführen, der das Passwort verdeckt abfragt. Die zusätzliche
+HTTP-Anmeldung ist unabhängig vom diary-Login.
 
 Das Deployment verwendet auf dem Server SSH, SCP und Shell-Befehle. Es prüft `var/` im privaten App-Ordner und legt den Ordner bei der Ersteinrichtung mit Modus 0700 an. Bei einer eingerichteten Installation mit fehlender Zieldatenbank bricht es ab. Die PHP-Version und die Erweiterungen für Webanfragen werden beim Start der App geprüft.
 
-**Weitere Deployments** ersetzen Programmdateien einschließlich der drei .htaccess-Dateien. Nach erfolgreichem Upload gleicht das Skript ausschließlich `httpdocs/diary/` mit dem Build ab und entfernt dort Einträge, die im Build fehlen. Eigene Dateien außerhalb dieses Webroots ablegen. Im privaten Verzeichnis entfernt das Skript nur die temporären Prüfdateien und Kopien der Sperrregeln aus dem aktuellen Lauf, solange SSH erreichbar ist. Fehlt bei vorhandener Statusdatei die Zieldatenbank, bricht das Deployment ab. Die Statusdatei behalten. Der Upload ist kein atomarer Versionswechsel.
+**Weitere Deployments** ersetzen Programmdateien unter `httpdocs/diary/`
+und im privaten App-Ordner. Der Abgleich des öffentlichen App-Ordners entfernt
+Dateien, die im Build fehlen. Der Datenordner bleibt beim Update erhalten.
+Fehlt bei vorhandener Statusdatei die Zieldatenbank, bricht das Deployment ab.
+`--initialize` ist für eine bewusst leere Installation vorgesehen und lehnt
+eine vorhandene Datenbank, Datenpfad-Konfiguration sowie einen nicht leeren
+Datenordner ab. Ein alter App-Ordner im Webroot blockiert das Deployment.
 
 ## SSH und Wiederherstellung
 
 ```sh
 ssh diary.example.org
-cd /diary.example.org/diary-app-data  # protected: /diary.example.org/httpdocs/diary-app-data
-./bin/check.php
+cd /diary.example.org/diary-app-data
+php bin/console system:check
 ```
 
-- Für die SSH-Wartungsskripte bei Bedarf das neuere PHP ausdrücklich aufrufen, etwa `/usr/local/php82/bin/php bin/check.php`.
-- Nur ohne vorhandenes Konto mit `./bin/user.php add NAME` eines anlegen. Mit `./bin/user.php password NAME` das Login-Passwort ändern. **Die Eingabe ist im Terminal sichtbar.** Das Skript benötigt weder `stty` noch `exec` oder FFI. Mit `--stdin` erwartet es das Passwort zweimal auf getrennten Zeilen. Das Tresor-Passwort bleibt unverändert.
+- Für die SSH-Wartungsskripte bei Bedarf das neuere PHP ausdrücklich aufrufen, etwa `/usr/local/php82/bin/php bin/console system:check`.
+- Nur ohne vorhandenes Konto mit `php bin/console user:add NAME` eines anlegen. Mit `php bin/console user:password NAME` das Login-Passwort ändern. Die interaktive Passworteingabe ist verdeckt. Fehlt auf Unix `stty`, verwendet der Prompt Bash mit `read -s`. Mit `--stdin` erwartet es das Passwort zweimal auf getrennten Zeilen. Das Tresor-Passwort bleibt unverändert.
 - Zum Löschen zuerst Backup prüfen und Zugriffe auf die App unterbrechen.
-  `./bin/user.php delete NAME` fragt den Kontonamen zur Bestätigung ab.
+  `php bin/console user:delete NAME` fragt den Kontonamen zur Bestätigung ab.
   Entfernt werden Konto, Profil, Tresor und Bildanhänge auf dem Server.
   Alte Backups und lokale Entwürfe bleiben bestehen. Die Konto-ID bleibt
   gesperrt. Bei einem Dateifehler den gemeldeten Bildordner prüfen.
 - Ohne Tresor direkt „Backup importieren“ wählen. Datei und bisheriges Tresor-Passwort angeben, prüfen und bestätigen. Bei bestehendem Tresor ersetzt eine Wiederherstellung unter „Sicherung“ den aktuellen Inhalt.
-- `./bin/maintenance.php` regelmäßig als PHP-Benutzer ausführen. `./bin/backup.php ZIELORDNER` erstellt eine geprüfte SQLite-Kopie in einem privaten Ordner außerhalb von httpdocs (0700). Sie enthält Konten und Passwort-Hashes. Falls Bilder vorhanden sind, entsteht daneben `<Dateiname>.sqlite.attachments/`. Beide Teile zusammen aufbewahren. Beim Rückspielen auf eine leere Installation bei gestoppter App die Datei als `var/server.sqlite` und den Begleitordner als `var/attachments/` wiederherstellen (Ordner 0700, Dateien 0600, PHP-Benutzer). Eine isolierte SQLite-Kopie enthält keine Bilder. Zusätzlich verschlüsselt extern sichern.
-- D104 bedeutet fehlende Sperren oder falsche Ordnerstruktur. Bei D110 Upload und PHP-Fehlerlog der Domain prüfen. Das App-Log steht im privaten Ordner unter `var/diary.log` (UTC, 0600, Neustart bei 1 MiB). Vor erfolgreicher Validierung des Datenpfads protokolliert PHP im Fehlerlog der Domain. SSH-PHP und Web-PHP können unterschiedliche Einstellungen haben.
-- `./bin/release.php` berechnet den Versionswert. Für den lokalen Vergleich vor dem Entsperren das Skript aus dem passenden Build verwenden, etwa `php dist/web-toplevel/httpdocs/diary-app-data/bin/release.php` für `protected`. Die Einstiegspunkte der beiden Layouts haben unterschiedliche Prüfsummen. Ein manipulierter Server kann auch den Warnhinweis austauschen.
+- `php bin/console system:maintain` regelmäßig als PHP-Benutzer ausführen. `php bin/console backup:create ZIELORDNER` erstellt eine geprüfte SQLite-Kopie in einem privaten Ordner außerhalb von httpdocs (0700). Sie enthält Konten und Passwort-Hashes. Falls Bilder vorhanden sind, entsteht daneben `<Dateiname>.sqlite.attachments/`. Beide Teile zusammen aufbewahren. Beim Rückspielen auf eine leere Installation bei gestoppter App die Datei als `var/server.sqlite` und den Begleitordner als `var/attachments/` wiederherstellen (Ordner 0700, Dateien 0600, PHP-Benutzer). Eine isolierte SQLite-Kopie enthält keine Bilder. Zusätzlich verschlüsselt extern sichern.
+- D104 bedeutet eine falsche Ordnerstruktur. Bei D110 Upload und PHP-Fehlerlog der Domain prüfen. Das App-Log steht im privaten Ordner unter `var/diary.log` (UTC, 0600, Neustart bei 1 MiB). Vor erfolgreicher Validierung des Datenpfads protokolliert PHP im Fehlerlog der Domain. SSH-PHP und Web-PHP können unterschiedliche Einstellungen haben.
+- `php bin/console system:release` berechnet den Versionswert. Für den lokalen Vergleich vor dem Entsperren das Skript aus dem passenden Build verwenden, etwa `php dist/apache/diary-app-data/bin/console system:release`. Ein manipulierter Server kann auch den Warnhinweis austauschen.
 
 ## Basic Auth, HSTS und iPhone
 
@@ -217,10 +192,10 @@ Im jeweiligen privaten App-Ordner `diary-app-data/` mit PHP ab 8.2 ausführen. A
 Kontonamen den App-Login einsetzen. Ohne `--user` werden alle Konten geprüft.
 
 ```sh
-php bin/cleanup-images.php --dry-run --user 'kontoname'
-php bin/cleanup-images.php --user 'kontoname'
-php bin/cleanup-images.php --dry-run
-php bin/cleanup-images.php
+php bin/console images:cleanup --dry-run --user 'kontoname'
+php bin/console images:cleanup --user 'kontoname'
+php bin/console images:cleanup --dry-run
+php bin/console images:cleanup
 ```
 
 Der Probelauf löscht keine Dateien. Der normale Lauf
@@ -232,7 +207,7 @@ Exit-Code 0 bedeutet Erfolg, 2 einen Aufruffehler oder unbekannten Benutzer,
 1 einen Fehler bei der Bereinigung.
 
 Optional täglich als geplante PHP-Aufgabe unter demselben Systembenutzer
-`bin/cleanup-images.php` im privaten App-Ordner
+`php bin/console images:cleanup` im privaten App-Ordner
 auswählen, ohne Argumente. Den Pfad über den Dateiauswahldialog prüfen.
 Keine URL freigeben. Bei aktiver Serversicherung kann die Bereinigung
 aussetzen. Ein späterer Lauf holt die Arbeit nach. Ohne Zeitplan werden

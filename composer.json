@@ -6,27 +6,40 @@
     "require": {
         "php": "^8.2",
         "ext-pdo_sqlite": "*",
-        "ext-session": "*"
+        "ext-session": "*",
+        "symfony/http-kernel": "7.4.*",
+        "symfony/routing": "7.4.*",
+        "symfony/console": "7.4.*"
     },
     "autoload": {
         "psr-4": {
             "Diary\\": "src/"
         },
-        "exclude-from-classmap": ["/src/bootstrap.php"]
+        "exclude-from-classmap": [
+            "/src/bootstrap.php"
+        ]
     },
     "config": {
         "vendor-dir": "php-vendor",
-        "platform-check": true
+        "platform-check": true,
+        "platform": {
+            "php": "8.2.0"
+        }
     },
     "scripts": {
         "build": "node bin/build.mjs",
         "deploy": [
             "Composer\\Config::disableProcessTimeout",
             "node bin/deploy.mjs"
-        ]
+        ],
+        "analyse": "phpstan analyse --no-progress"
     },
     "scripts-descriptions": {
         "build": "Build the local Apache deployment package",
-        "deploy": "Build and upload the Apache package over SCP"
+        "deploy": "Build and upload the Apache package over SCP",
+        "analyse": "Run PHPStan static analysis"
+    },
+    "require-dev": {
+        "phpstan/phpstan": "^2.1"
     }
 }

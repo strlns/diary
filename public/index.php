@@ -2,9 +2,7 @@
 declare(strict_types=1);
 ini_set('display_errors', '0');
 $shared = basename(__DIR__) === 'diary' && basename(dirname(__DIR__)) === 'httpdocs';
-// The build fixes this path. Never fall back to another installation.
-const DIARY_PRIVATE_DEPTH = 2;
-$private = $shared ? dirname(__DIR__, DIARY_PRIVATE_DEPTH) . '/diary-app-data' : dirname(__DIR__);
+$private = $shared ? dirname(__DIR__, 2) . '/diary-app-data' : dirname(__DIR__);
 $prefix = $shared ? '/diary' : '';
 
 // Available even if loading the private PHP files fails. Only log fixed messages.
@@ -36,16 +34,9 @@ function diary_log(string $message): void
     error_log($message);
 }
 
-$styleNonce = base64_encode(random_bytes(18));
-header("Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'nonce-$styleNonce'; img-src 'self' blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
-header('X-Content-Type-Options: nosniff');
-header('Referrer-Policy: no-referrer');
-header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
-header('Cache-Control: no-store');
-header('X-Frame-Options: DENY');
-
 $path = explode('?', $_SERVER['REQUEST_URI'], 2)[0];
 $code = 100;
+$loadIssue = '';
 try {
     if ($prefix && str_starts_with($path, $prefix . '/')) $path = substr($path, strlen($prefix));
     elseif ($prefix) throw new RuntimeException();
@@ -54,7 +45,6 @@ try {
         throw new RuntimeException();
     }
     $code = 110;
-    $loadIssue = '';
     set_error_handler(static function (int $severity, string $message) use (&$loadIssue): bool {
         if (str_contains($message, 'open_basedir')) $loadIssue = 'open_basedir blockiert den privaten PHP-Code.';
         elseif (!$loadIssue && str_contains($message, 'Permission denied')) $loadIssue = 'Leserechte für den privaten PHP-Code fehlen.';
@@ -81,6 +71,9 @@ try {
     diary_log("[diary] Start verweigert D$code. $reason " . $error::class . " in $location, PHP " . PHP_VERSION);
     $hint = htmlspecialchars($reason, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     http_response_code(503);
+    header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
+    header('Cache-Control: no-store');
+    header('X-Content-Type-Options: nosniff');
     if (str_starts_with($path, '/api/')) {
         header('Content-Type: application/json; charset=utf-8');
         exit(json_encode(['error' => "Start verweigert (D$code). $reason"], JSON_THROW_ON_ERROR));
@@ -88,62 +81,8 @@ try {
     header('Content-Type: text/html; charset=utf-8');
     exit('<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>diary · Konfiguration prüfen</title><main><h1>Start aus Sicherheitsgründen verweigert</h1><p><strong>D' . $code . '</strong> · ' . $hint . '</p></main></html>');
 }
-try {
-    if (str_starts_with($path, '/api/')) {
-        $sessions = diary_storage() . '/sessions';
-        if (!is_dir($sessions) && !mkdir($sessions, 0700) && !is_dir($sessions)) {
-            throw new RuntimeException();
-        }
-        ini_set('session.use_strict_mode', '1');
-        ini_set('session.use_only_cookies', '1');
-        $loginIdle = diary_timeout('DIARY_LOGIN_IDLE_SECONDS', 7200);
-        ini_set('session.gc_maxlifetime', (string) $loginIdle);
-        session_save_path($sessions);
-        session_name($shared ? 'diary_sub_session' : 'diary_session');
-        session_set_cookie_params(['lifetime' => 0, 'path' => $prefix . '/', 'secure' =>
-            (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || getenv('DIARY_SECURE_COOKIE') === '1',
-            'httponly' => true, 'samesite' => 'Strict']);
-        session_cache_limiter('');
-        if (!session_start()) throw new RuntimeException();
-        $_SESSION['csrf'] ??= bin2hex(random_bytes(32));
-        (new Diary\Api(new Diary\Storage(), $loginIdle, diary_timeout('DIARY_LOGIN_MAX_SECONDS', 86400)))->handle($path, $_SERVER['REQUEST_METHOD']);
-    }
-    // Public, fixed build artifacts only. Never resolve a request path against the private directory.
-    $documents = [
-        '/license' => 'LICENSE',
-        '/notices' => 'THIRD_PARTY_NOTICES.md',
-    ];
-    if (isset($documents[$path])) {
-        $file = $private . '/' . $documents[$path];
-        if (!is_file($file) || realpath($file) !== $file) { http_response_code(404); exit; }
-        header('Content-Type: text/plain; charset=utf-8');
-        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'HEAD') readfile($file);
-        exit;
-    }
-    $templates = $private . '/templates';
-    $static = ['/manifest.webmanifest' => 'application/manifest+json', '/boot.js' => 'text/javascript',
-        '/icon-192.png' => 'image/png', '/icon-512.png' => 'image/png'];
-    if (isset($static[$path])) {
-        header('Content-Type: ' . $static[$path]);
-        readfile($templates . $path);
-        exit;
-    }
-    if ($path !== '/' && $path !== '/index.php') { http_response_code(404); exit('Nicht gefunden.'); }
-    header('Content-Type: text/html; charset=utf-8');
-    $release = Diary\Release::id();
-    header('X-Diary-Release: ' . $release);
-    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
-    echo strtr(file_get_contents($templates . '/app.html'), [
-        '{{styleNonce}}' => $styleNonce,
-        '{{vaultIdle}}' => (string) diary_timeout('DIARY_VAULT_IDLE_SECONDS', 600),
-        '{{release}}' => $release,
-        '{{boot}}' => Diary\Release::integrity($templates . '/boot.js'),
-        '{{css}}' => Diary\Release::integrity(__DIR__ . '/assets/app.css'),
-        '{{app}}' => Diary\Release::integrity(__DIR__ . '/assets/app.js'),
-    ]);
-} catch (Throwable $error) {
-    diary_log('[diary] ' . $error::class . ' in ' . basename($error->getFile()) . ' line ' . $error->getLine());
-    http_response_code(500);
-    header('Content-Type: application/json; charset=utf-8');
-    echo '{"error":"Serverfehler. PHP-Log und Schreibrechte des Datenverzeichnisses prüfen."}';
-}
+// Fix the script name to the validated mount point, including Apache internal rewrites.
+$_SERVER['SCRIPT_NAME'] = $prefix . '/index.php';
+$_SERVER['SCRIPT_FILENAME'] = __FILE__;
+$request = Symfony\Component\HttpFoundation\Request::createFromGlobals();
+(new Diary\Kernel($private, __DIR__, $prefix))->handle($request)->send();

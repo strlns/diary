@@ -2,16 +2,16 @@
 set -eu
 umask 077
 
-case "${1-}" in
-  outside) private=diary-app-data; other=httpdocs/diary-app-data ;;
-  protected) private=httpdocs/diary-app-data; other=diary-app-data ;;
-  *) echo 'Unbekanntes Layout.' >&2; exit 1 ;;
-esac
-case "${2-}" in
-  --check-only) readonly_check=yes ;;
-  '') readonly_check=no ;;
-  *) echo 'Unbekannter Prüfmodus.' >&2; exit 1 ;;
-esac
+private=diary-app-data
+readonly_check=no
+initialize=no
+for arg in "$@"; do
+  case "$arg" in
+    --check-only) readonly_check=yes ;;
+    --initialize) initialize=yes ;;
+    *) echo 'Unbekannter Prüfmodus.' >&2; exit 1 ;;
+  esac
+done
 data=$private/var
 marker=.diary-database-initialized
 
@@ -19,6 +19,9 @@ fail() { printf '%s\n' "$*" >&2; exit 1; }
 mode_is() { test -n "$(find "$1" -prune -perm "$2" -print)"; }
 
 test -d httpdocs && test -x httpdocs || fail 'httpdocs fehlt oder ist nicht zugänglich. DEPLOYMENT_PATH muss auf den Ordner darüber zeigen.'
+if test ! -d "$private"; then
+  test -w . || fail 'SSH-Benutzer hat keine Schreibrechte im Domain-Verzeichnis für den privaten App-Ordner.'
+fi
 for path in httpdocs httpdocs/diary httpdocs/diary/assets "$private" "$private/src" "$private/templates" \
   "$private/bin" "$private/php-vendor" "$private/php-vendor/composer" "$data"; do
   test ! -L "$path" || fail "Symlink abgelehnt: $path"
@@ -26,7 +29,7 @@ for path in httpdocs httpdocs/diary httpdocs/diary/assets "$private" "$private/s
     test -d "$path" && test -x "$path" && test -w "$path" || fail "Verzeichnis fehlt oder ist nicht beschreibbar: $path"
   fi
 done
-for path in httpdocs/.htaccess httpdocs/diary/.htaccess "$private/.htaccess" "$data/server.sqlite" "$marker"; do
+for path in httpdocs/diary/.htaccess "$data/server.sqlite" "$marker"; do
   test ! -L "$path" || fail "Symlink abgelehnt: $path"
 done
 
@@ -37,22 +40,22 @@ check_database() {
 if test -e "$data"; then
   test -d "$data" && mode_is "$data" 0700 || fail 'Datenordner benötigt Modus 0700.'
 fi
-# A leftover directory alone is not a second installation. Only allow this
-# exception on updates to an existing database, never to bootstrap a new one.
-if test -e "$other" || test -L "$other"; then
-  test -f "$data/server.sqlite" || fail "Anderes Layout vorhanden ($other), Zieldatenbank fehlt. DEPLOYMENT_LAYOUT prüfen."
-  for dir in "$other" "$other/var"; do
-    test ! -L "$dir" || fail "Symlink abgelehnt: $dir"
-    if test -e "$dir"; then
-      test -d "$dir" && test -x "$dir" || fail "Anderes Layout nicht prüfbar: $dir"
-    fi
-  done
-  for candidate in "$other/config.php" "$other/server.sqlite" "$other/var/server.sqlite"; do
-    test ! -e "$candidate" && test ! -L "$candidate" || fail "Zweite Datenbank oder Konfiguration gefunden: $candidate. DEPLOYMENT_LAYOUT prüfen."
-  done
-  printf 'Zusätzlicher Ordner %s bleibt unverändert.\n' "$other"
+# Refuse to shadow a legacy installation. Moving or removing data is manual.
+if test -e httpdocs/diary-app-data || test -L httpdocs/diary-app-data; then
+  fail 'Alter App-Ordner im Webroot vorhanden. Vor dem Deployment außerhalb des Webroots sichern und aus dem Webroot entfernen.'
 fi
-if test -e "$data/server.sqlite"; then
+if test "$initialize" = yes; then
+  test ! -e "$data/server.sqlite" || fail 'Ersteinrichtung abgelehnt. Zieldatenbank ist bereits vorhanden.'
+  test ! -e "$private/config.php" || fail 'Ersteinrichtung abgelehnt. Lokale Datenpfad-Konfiguration vorhanden.'
+  if test -d "$data" && test -n "$(find "$data" ! -path "$data" -print -quit)"; then
+    fail 'Ersteinrichtung abgelehnt. Datenordner ist nicht leer.'
+  fi
+  if test "$readonly_check" = no; then
+    mkdir -p "$data"
+    if test -f "$marker"; then rm -- "$marker"; fi
+  fi
+  printf '%s\n' 'Ausdrückliche Ersteinrichtung ohne bestehende Zieldatenbank.'
+elif test -e "$data/server.sqlite"; then
   check_database "$data/server.sqlite"
   if test "$readonly_check" = no && test ! -f "$marker"; then
     (set -C; : > "$marker")

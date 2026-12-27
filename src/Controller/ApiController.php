@@ -1,0 +1,358 @@
+<?php
+declare(strict_types=1);
+namespace Diary\Controller;
+
+use Diary\Attachments;
+use Diary\ImageCleanup;
+use Diary\Storage;
+use Diary\Vault;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\Session\Session;
+use Symfony\Component\HttpFoundation\Session\Storage\Handler\NativeFileSessionHandler;
+use Symfony\Component\HttpFoundation\Session\Storage\NativeSessionStorage;
+
+use PDO;
+
+final class ApiController
+{
+    private Session $session;
+
+    public function __construct(private Storage $storage, private int $idleSeconds, private string $cookiePath) {}
+
+    public function __invoke(Request $request, string $action, string $id = ''): Response
+    {
+        $secure = $request->isSecure() || getenv('DIARY_SECURE_COOKIE') === '1';
+        $this->session = new Session(new NativeSessionStorage([
+            'name' => $this->cookiePath === '/' ? 'diary_session' : 'diary_sub_session',
+            'use_strict_mode' => true,
+            'use_only_cookies' => true,
+            'gc_maxlifetime' => $this->idleSeconds,
+            'cookie_lifetime' => 0,
+            'cookie_path' => $this->cookiePath,
+            'cookie_secure' => $secure,
+            'cookie_httponly' => true,
+            'cookie_samesite' => 'Strict',
+            'cache_limiter' => '',
+        ], new NativeFileSessionHandler(\diary_storage() . '/sessions')));
+        $request->setSession($this->session);
+        $this->session->start();
+        try {
+            return $this->respond($request, $action, $id, $secure);
+        } finally {
+            $this->session->save();
+        }
+    }
+
+    private function respond(Request $request, string $action, string $id, bool $secure): Response
+    {
+        $user = $this->session->get('user');
+        if ($user !== null) {
+            $hash = $this->storage->query('SELECT password_hash FROM users WHERE id = ?', [$user['id']])->fetchColumn();
+            if (!$hash || time() - $this->session->get('last_seen', 0) >= $this->idleSeconds
+                || time() - $this->session->get('started', 0) >= \diary_timeout('DIARY_LOGIN_MAX_SECONDS', 86400)
+                || !hash_equals(hash('sha256', $hash), $this->session->get('auth', ''))) {
+                if (!$this->session->invalidate()) throw new \RuntimeException();
+                $user = null;
+            }
+        }
+        if (!$this->session->has('csrf')) $this->session->set('csrf', bin2hex(random_bytes(32)));
+        $csrf = $this->session->get('csrf');
+        if ($action === 'session') return $this->json(['user' => $user, 'csrf' => $csrf]);
+
+        // Bind reads to the same login too, even if another tab changed accounts.
+        if (!hash_equals($csrf, $request->headers->get('X-CSRF-Token', ''))) {
+            return $this->json(['error' => 'Sitzung abgelaufen oder gewechselt. Bitte erneut anmelden.'], 403);
+        }
+        if ($action === 'login') return $this->login($request);
+        if ($user === null) return $this->json(['error' => 'Bitte erneut anmelden.'], 401);
+        if (in_array($action, ['profile', 'attachment', 'vault'], true)) $this->session->set('last_seen', time());
+
+        return match ($action) {
+            'password' => $this->changePassword($request),
+            'image-changes' => $this->imageChanges($request),
+            'profile' => $this->profile($request),
+            'upload-limit' => $this->reportUploadLimit(),
+            'attachment' => $this->attachment($request, $id),
+            'logout' => $this->logout($secure),
+            'vault' => $request->isMethod('GET') || $request->isMethod('HEAD')
+                ? $this->download($request->isMethod('HEAD'))
+                : $this->upload($request),
+        };
+    }
+
+    private function imageChanges(Request $request): Response
+    {
+        $raw = $this->read($request, ImageCleanup::MAX_CHANGES);
+        if (!$raw || !ImageCleanup::validChanges($raw)) return $this->json(['error'=>'Ungültige Bildänderungen.'],400);
+        $this->session->set('image_changes', $raw);
+        return $this->json(['digest'=>hash('sha256',$raw)]);
+    }
+
+    private function reportUploadLimit(): Response
+    {
+        if (time() - $this->session->get('limit_report', 0) >= 300) {
+            $this->session->set('limit_report', time());
+            \diary_log('[diary] Browser meldet HTTP 413 beim Upload. Proxy und Webserver-Limits prüfen.');
+        }
+        return new Response('', 204);
+    }
+
+    private function logout(bool $secure): Response
+    {
+        if (!$this->session->invalidate()) throw new \RuntimeException();
+        $response = $this->json(['ok' => true]);
+        $response->headers->clearCookie($this->session->getName(), $this->cookiePath, null, $secure, true, 'strict');
+        return $response;
+    }
+
+    private function read(Request $request, int $limit): string|false
+    {
+        return stream_get_contents($request->getContent(true), $limit + 1);
+    }
+
+    // Account preferences must be readable before the vault is unlocked.
+    private function profile(Request $request): Response
+    {
+        $user = $this->session->get('user')['id'];
+        $row = $this->storage->query('SELECT revision, settings FROM profiles WHERE user_id = ?', [$user])->fetch();
+        $revision = (int)($row['revision'] ?? 0);
+        $current = $row ? json_decode($row['settings'], true, 8, JSON_THROW_ON_ERROR) : [
+            'art' => 'lake', 'scheme' => 'auto', 'photo' => null
+        ];
+        $current += ['tabMode' => 'cursor'];
+        if ($request->isMethod('GET')) return $this->json(['revision' => $revision] + $current);
+
+        $raw = $this->read($request, 1400000);
+        if ($raw === false || strlen($raw) > 1400000) return $this->json(['error' => 'Profilbild zu groß.'], 413);
+        $input = json_decode($raw, true, 8);
+        $art = $input['art'] ?? null;
+        $scheme = $input['scheme'] ?? null;
+        $color = $input['color'] ?? $current['color'] ?? '#464984';
+        $tabMode = $input['tabMode'] ?? $current['tabMode'];
+        if (!is_string($color) || !preg_match('/^#[a-fA-F0-9]{6}$/D', $color) ||
+            !in_array($tabMode, ['cursor','line'], true) ||
+            !in_array($art, ['lake','dawn','aurora','coast','desert','forest','peaks','orbit','photo','color'], true) ||
+            !in_array($scheme, ['auto','indigo','berry','amber','mint','ocean','lilac','coral','lime','sand','ice'], true)) {
+            return $this->json(['error' => 'Ungültige Profilauswahl.'], 400);
+        }
+        $conflict = ['error' => 'Profil wurde inzwischen geändert. Bitte neu laden.'];
+        if (($input['revision'] ?? null) !== $revision) return $this->json($conflict, 409);
+        $photo = null;
+        if ($art === 'photo') {
+            $photo = $input['photo'] ?? $current['photo'];
+            $jpeg = is_string($photo) ? base64_decode($photo, true) : false;
+            $size = $jpeg ? @getimagesizefromstring($jpeg) : false;
+            if (!$size || $size[2] !== IMAGETYPE_JPEG || max($size[0], $size[1]) > 1200 ||
+                strlen($jpeg) > 1048576 || !str_ends_with($jpeg, "\xff\xd9")) {
+                return $this->json(['error' => 'Ungültiges Profilbild.'], 400);
+            }
+            $photo = base64_encode($jpeg);
+        }
+        $settings = json_encode(compact('art','scheme','photo','tabMode','color'), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        $saved = $revision === 0
+            ? $this->storage->query('INSERT INTO profiles VALUES (?,1,?) ON CONFLICT(user_id) DO NOTHING', [$user,$settings])
+            : $this->storage->query('UPDATE profiles SET settings = ?, revision = revision + 1 WHERE user_id = ? AND revision = ?',
+                [$settings,$user,$revision]);
+        if (!$saved->rowCount()) return $this->json($conflict, 409);
+        return $this->json(['revision' => $revision + 1]);
+    }
+
+    private function attachment(Request $request, string $id): Response
+    {
+        $store = new Attachments($this->session->get('user')['id']);
+        if ($request->isMethod('GET')) {
+            $bytes = $store->read($id);
+            if ($bytes === null) return $this->json(['error' => 'Bild fehlt.'], 404);
+            return new Response($bytes, 200, ['Content-Type' => 'application/octet-stream',
+                'Content-Length' => (string) strlen($bytes)]);
+        }
+        $bytes = $this->read($request, Attachments::MAX_BYTES);
+        if ($bytes === false || strlen($bytes) > Attachments::MAX_BYTES) return $this->json(['error' => 'Bild zu groß.'], 413);
+        if (strlen($bytes) <= 36 || !str_starts_with($bytes, 'DIMG0001') ||
+            ($request->headers->has('Content-Length') && strlen($bytes) !== (int)$request->headers->get('Content-Length'))) {
+            return $this->json(['error' => 'Ungültiger oder unvollständiger Bildanhang.'], 400);
+        }
+        if (($request->headers->get('X-Diary-Images', '')) !== 'v2') return $this->json(['error'=>'Bitte App aktualisieren.'],428);
+        $status = (new ImageCleanup($this->storage))->put($this->session->get('user')['id'],$id,$bytes);
+        if ($status === 409) return $this->json(['error' => 'Bild-ID bereits vergeben.'], 409);
+        if ($status === 507) return $this->json(['error' => 'Bildspeicher voll (128 MiB oder 1024 Bilder). Backup exportieren.'], 507);
+        return new Response('', 204);
+    }
+
+    /** @return array{string,string}|null */
+    private function attempt(Request $request, string $username): ?array
+    {
+        // Use the peer address, independently of proxy headers.
+        $buckets = [hash('sha256', 'ip:' . $request->server->get('REMOTE_ADDR', 'local')), hash('sha256', 'user:' . $username)];
+        foreach ($buckets as $bucket) {
+            $this->storage->query('INSERT INTO login_attempts VALUES (?, 1, ?) ON CONFLICT(bucket) DO UPDATE SET
+                attempts = CASE WHEN window_start < ? THEN 1 ELSE attempts + 1 END,
+                window_start = CASE WHEN window_start < ? THEN excluded.window_start ELSE window_start END',
+                [$bucket, time(), time() - 900, time() - 900]);
+            $row = $this->storage->query('SELECT attempts FROM login_attempts WHERE bucket = ?', [$bucket])->fetch();
+            if ($row['attempts'] > 15) {
+                \diary_log('[diary] Login-Limit erreicht.');
+                return null;
+            }
+        }
+        $this->storage->query('DELETE FROM login_attempts WHERE window_start < ?', [time() - 86400]);
+        return $buckets;
+    }
+
+    private function accepted(array $buckets): void
+    {
+        $this->storage->query('DELETE FROM login_attempts WHERE bucket = ?', [$buckets[1]]);
+        $this->storage->query('UPDATE login_attempts SET attempts = max(0, attempts - 1) WHERE bucket = ?', [$buckets[0]]);
+    }
+
+    private function changePassword(Request $request): Response
+    {
+        $raw = $this->read($request, 4096);
+        $data = $raw && strlen($raw) <= 4096 ? json_decode($raw, true, 4) : null;
+        $old = $data['old'] ?? null;
+        $next = $data['next'] ?? null;
+        if (!is_string($old) || !is_string($next) || $old === $next || strlen($old) > 72 ||
+            strlen($next) < 12 || strlen($next) > 72 || str_contains($old . $next, "\0")) {
+            return $this->json(['error'=>'Ein neues Login-Passwort mit 12–72 Bytes eingeben.'], 400);
+        }
+        $user = $this->session->get('user');
+        $buckets = $this->attempt($request, $user['username']);
+        if (!$buckets) return $this->rateLimited();
+        $hash = $this->storage->query('SELECT password_hash FROM users WHERE id=?', [$user['id']])->fetchColumn();
+        if (!$hash || !hash_equals($this->session->get('auth'), hash('sha256', $hash)) || !password_verify($old, $hash)) {
+            return $this->json(['error'=>'Bisheriges Login-Passwort stimmt nicht.'], 400);
+        }
+        $replacement = password_hash($next, PASSWORD_BCRYPT, ['cost'=>12]);
+        $saved = $this->storage->query('UPDATE users SET password_hash=? WHERE id=? AND password_hash=?',
+            [$replacement, $user['id'], $hash]);
+        if (!$saved->rowCount()) return $this->json(['error'=>'Login wurde inzwischen geändert.'], 409);
+        $this->session->set('auth', hash('sha256', $replacement));
+        $this->accepted($buckets);
+        return $this->json(['ok'=>true]);
+    }
+
+    private function login(Request $request): Response
+    {
+        if ($this->session->has('user')) return $this->json(['error' => 'Bereits angemeldet.'], 409);
+        $raw = $this->read($request, 4096);
+        $input = $raw && strlen($raw) <= 4096 ? json_decode($raw, true) : null;
+        $username = is_array($input) && is_string($input['username'] ?? null) ? trim($input['username']) : '';
+        $password = is_array($input) && is_string($input['password'] ?? null) ? $input['password'] : '';
+        if (!preg_match('/^[a-zA-Z0-9._-]{3,64}$/D', $username) || strlen($password) > 72 || str_contains($password, "\0") || $password === '') {
+            return $this->json(['error' => 'Benutzername und Passwort eingeben.'], 400);
+        }
+        $buckets = $this->attempt($request, $username);
+        if (!$buckets) return $this->rateLimited();
+        $user = $this->storage->query('SELECT * FROM users WHERE username = ?', [$username])->fetch();
+        $dummy = '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.';
+        $valid = password_verify($password, $user ? $user['password_hash'] : $dummy);
+        if (!$user || !$valid) {
+            \diary_log('[diary] Anmeldung fehlgeschlagen.');
+            return $this->json(['error' => 'Benutzername oder Passwort stimmt nicht.'], 401);
+        }
+        if (password_needs_rehash($user['password_hash'], PASSWORD_BCRYPT, ['cost' => 12])) {
+            $hash = password_hash($password, PASSWORD_BCRYPT, ['cost' => 12]);
+            $stmt = $this->storage->query('UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?',
+                [$hash, $user['id'], $user['password_hash']]);
+            if (!$stmt->rowCount()) return $this->json(['error' => 'Bitte erneut anmelden.'], 401);
+            $user['password_hash'] = $hash;
+        }
+        $this->accepted($buckets);
+        if (!$this->session->migrate(true)) throw new \RuntimeException();
+        \diary_log('[diary] Anmeldung erfolgreich.');
+        $this->session->replace(['user' => ['id' => (int)$user['id'], 'username' => $user['username']],
+            'csrf' => bin2hex(random_bytes(32)), 'last_seen' => time(), 'started' => time(),
+            'auth' => hash('sha256', $user['password_hash'])]);
+        return $this->json(['user' => $this->session->get('user'), 'csrf' => $this->session->get('csrf')]);
+    }
+
+    private function download(bool $metadataOnly): Response
+    {
+        $columns = $metadataOnly ? 'revision' : 'revision, data';
+        $row = $this->storage->query("SELECT $columns FROM vaults WHERE user_id = ?", [$this->session->get('user')['id']])->fetch();
+        $headers = ['Content-Type' => 'application/octet-stream', 'X-Vault-Revision' => (string) ($row['revision'] ?? 0)];
+        if (!$row) return new Response('', 204, $headers);
+        if ($metadataOnly) return new Response('', 200, $headers);
+        return new Response($row['data'], 200, $headers + ['Content-Length' => (string) strlen($row['data'])]);
+    }
+
+    private function rejectSize(): Response
+    {
+        \diary_log('[diary] Upload in PHP abgewiesen (HTTP 413, maximal 32 MiB).');
+        return $this->json(['error' => 'Tresor zu groß (maximal 32 MiB).'], 413, ['X-Diary-Upload-Error' => 'size']);
+    }
+
+    private function upload(Request $request): Response
+    {
+        $patch = $request->isMethod('PATCH');
+        $changes = $request->headers->get('X-Diary-Images', '');
+        if ($changes !== 'unchanged' && !preg_match('/^[a-f0-9]{64}$/D',$changes)) {
+            return $this->json(['error'=>'Bildänderungen fehlen. Bitte die App aktualisieren.'],428);
+        }
+        $expected = $request->headers->get('If-Match', '');
+        if (!preg_match('/^\d{1,12}$/D', $expected)) return $this->json(['error' => 'Versionsnummer fehlt.'], 428);
+        if ((int)($request->headers->get('Content-Length', '0')) > Vault::MAX_BYTES) return $this->rejectSize();
+        $bytes = $this->read($request, Vault::MAX_BYTES);
+        if ($bytes !== false && strlen($bytes) > Vault::MAX_BYTES) return $this->rejectSize();
+        if ($bytes === false || ($request->headers->has('Content-Length') && strlen($bytes) !== (int)$request->headers->get('Content-Length'))) {
+            \diary_log('[diary] Upload unvollständig. Proxy, PHP-Limits und Verbindung prüfen.');
+            return $this->json(['error' => 'Upload unvollständig. Backup exportieren und erneut versuchen.'], 400);
+        }
+        if (!$patch && !Vault::valid($bytes)) {
+            return $this->json(['error' => 'Ungültige Tresordatei.'], 400);
+        }
+        $db = $this->storage->db;
+        $db->exec('BEGIN IMMEDIATE');
+        try {
+            $userId = $this->session->get('user')['id'];
+            $row = $this->storage->query('SELECT revision FROM vaults WHERE user_id = ?', [$userId])->fetch();
+            $revision = $row ? (int)$row['revision'] : 0;
+            if ($revision !== (int)$expected) {
+                $db->exec('ROLLBACK');
+                return $this->json(['error' => 'Der Tresor wurde auf einem anderen Gerät geändert. Lokale Sicherung exportieren und den Serverstand laden.', 'revision' => $revision], 409);
+            }
+            if ($patch) {
+                $base = $this->storage->query('SELECT data FROM vaults WHERE user_id = ?', [$userId])->fetchColumn();
+                $bytes = $base ? Vault::apply($base, $bytes) : null;
+                unset($base);
+                if ($bytes === null) {
+                    $db->exec('ROLLBACK');
+                    return $this->json(['error' => 'Ungültiges Seitenupdate.'], 400);
+                }
+            }
+            $cleanup = new ImageCleanup($this->storage);
+            if (!$cleanup->commit($userId,$revision+1,$changes,$this->session->get('image_changes', ''))) {
+                $db->exec('ROLLBACK');
+                return $this->json(['error'=>'Bildänderungen nicht bestätigt. Bitte erneut synchronisieren.'],422);
+            }
+            $stmt = $db->prepare('INSERT INTO vaults(user_id, revision, data, updated_at) VALUES (?, ?, ?, ?)
+                ON CONFLICT(user_id) DO UPDATE SET revision=excluded.revision, data=excluded.data, updated_at=excluded.updated_at');
+            $stmt->bindValue(1, $userId, PDO::PARAM_INT);
+            $stmt->bindValue(2, $revision + 1, PDO::PARAM_INT);
+            $stmt->bindValue(3, $bytes, PDO::PARAM_LOB);
+            $stmt->bindValue(4, gmdate('c'));
+            $stmt->execute();
+            $db->exec('COMMIT');
+        } catch (\Throwable $error) {
+            $db->exec('ROLLBACK');
+            throw $error;
+        }
+        // Maintenance failure must never turn a committed upload into a failed write.
+        $this->session->remove('image_changes');
+        try { $cleanup->collect($userId,false); }
+        catch (\Throwable) { \diary_log('[diary] Bildbereinigung ausgesetzt.'); }
+        return $this->json(['revision' => $revision + 1]);
+    }
+
+    private function rateLimited(): JsonResponse
+    {
+        return $this->json(['error' => 'Zu viele Anmeldungen. In 15 Minuten erneut versuchen.'], 429, ['Retry-After' => '900']);
+    }
+
+    private function json(array $data, int $status = 200, array $headers = []): JsonResponse
+    {
+        return JsonResponse::fromJsonString(json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), $status, $headers);
+    }
+}

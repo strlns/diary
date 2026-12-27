@@ -18,18 +18,10 @@ export function deployment(preview = false, get = settings()) {
   if (!['/','/diary','/diary/'].includes(pathname)) throw Error('Ungültiger App-Pfad.');
   const host = get('DEPLOYMENT_SSH_HOST') ?? hostname;
   const base = get('DEPLOYMENT_PATH') ?? '/' + hostname;
-  const basicUser = get('HTTP_BASIC_AUTH_USERNAME') ?? '';
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(host)) throw Error('Ungültiger SSH-Alias.');
   if (!base.startsWith('/') || !base.slice(1).split('/').every(part=>
       /^[a-zA-Z0-9._-]+$/.test(part) && part!=='.' && part!=='..')) throw Error('Ungültiger absoluter Zielpfad.');
-  if (/[:\x00-\x1f\x7f]/.test(basicUser)) throw Error('Nur den Basic-Auth-Namen angeben.');
-  return {origin,host,base,basicUser};
+  return {origin,host,base};
 }
 
-export function layout(get = settings()) {
-  const name = get('DEPLOYMENT_LAYOUT') ?? 'outside';
-  if (!['outside','protected'].includes(name)) throw Error('DEPLOYMENT_LAYOUT muss outside oder protected sein.');
-  const inside = name === 'protected';
-  const inner = 'httpdocs/diary-app-data', outer = 'diary-app-data';
-  return {name,inside,root:inside ? inner : outer,other:inside ? outer : inner};
-}
+export const privateRoot = 'diary-app-data';

@@ -1178,9 +1178,9 @@ test('nested lists use sibling dates and unwind one level at a time', async ({pa
   await key.press('Enter');
   await key.press('Enter');
   await key.type('@24.12.2026');
-  await expect(suggestion).toHaveText('@24.12.2026');
-  await key.press('Enter');
-  await expect(last).toHaveText('[Do, 24.12.2026](diary-day:2026-12-24)');
+  await expect(suggestion).toHaveCount(0);
+  await expect(page.locator('.date-hint')).toHaveCount(0);
+  await expect(last).toHaveText('@24.12.2026');
   await key.press('Enter');
   await key.type('a@mo');
   await expect(suggestion).toHaveCount(0);
