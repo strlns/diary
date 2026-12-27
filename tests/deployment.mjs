@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import assert from 'node:assert/strict';
 
 import { assemble } from '../bin/build.mjs';
-import { deployment, privateRoot } from '../bin/deployment.mjs';
+import { deployment, privateRoot } from '../bin/deploy-config.mjs';
 
 const output = 'dist/apache';
 assert.ok(existsSync(join(output,privateRoot,'bin/console')));
@@ -27,7 +27,7 @@ function verifyPackage(tmp) {
   function assertOnlyLicenseMarkdown(paths) {
     assert.deepEqual(paths.filter(path => /\.(md|markdown)$/i.test(path)), [notice]);
   }
-  assertOnlyLicenseMarkdown(assemble(tmp,join(output,privateRoot,'php-vendor')));
+  assertOnlyLicenseMarkdown(assemble(tmp,join(output,privateRoot,'vendor')));
   assertOnlyLicenseMarkdown(readdirSync(tmp,{recursive:true}));
   const home = join(tmp,privateRoot);
   assert.ok(!existsSync(join(tmp,'.env')));
@@ -59,9 +59,9 @@ function verifyPackage(tmp) {
   renameSync(join(root,'diary/index.php.pending'),join(root,'diary/index.php'));
   assert.equal(statSync(data).mode & 0o777, 0o700);
   const entry = join(root,'diary/index.php');
-  const autoload = join(home,'php-vendor/autoload.php');
+  const autoload = join(home,'vendor/autoload.php');
   assert.ok(existsSync(autoload));
-  assert.ok(!existsSync(join(root,'diary/php-vendor')));
+  assert.ok(!existsSync(join(root,'diary/vendor')));
   assert.ok(!existsSync(join(root,'diary/router.php')));
   const php = (args, dir = '', input = '') => execFileSync('php',args,{
     env:{ ...process.env, DIARY_DATA_DIR:dir },encoding:'utf8',input,stdio:['pipe','pipe','pipe']
@@ -133,7 +133,7 @@ function verifyPackage(tmp) {
   const backup = php([join(home,'bin/console'),'backup:create',tmp]).trim();
   assert.equal(readFileSync(join(backup+'.attachments','1',img),'utf8'),'DIMG0001'+'x'.repeat(64));
   assert.equal(php(['-r','echo (new PDO("sqlite:".$argv[1]))->query("SELECT username FROM users")->fetchColumn();',backup]),'tester');
-  const finderFile = join(home,'php-vendor','.DS_Store');
+  const finderFile = join(home,'vendor','.DS_Store');
   assert.ok(!existsSync(finderFile));
   writeFileSync(finderFile,'Finder metadata');
   const release = php([join(home,'bin/console'),'system:release']).trim();
@@ -166,7 +166,7 @@ function verifyPackage(tmp) {
   writeFileSync(join(home,'DEPLOYMENT.md'),'Stale build documentation');
   mkdirSync(join(home,'examples'),{recursive:true});
   writeFileSync(join(home,'examples/config.example.php'),'Stale configuration example');
-  const files = assemble(tmp,join(output,privateRoot,'php-vendor'));
+  const files = assemble(tmp,join(output,privateRoot,'vendor'));
   assertOnlyLicenseMarkdown(files);
   assertOnlyLicenseMarkdown(readdirSync(tmp,{recursive:true}));
   assert.ok(!existsSync(join(home,'examples/config.example.php')));
@@ -180,7 +180,7 @@ function verifyPackage(tmp) {
   writeFileSync(join(web,'assets/retired.js'),'old asset');
   symlinkSync(home,join(web,'old-link'));
   const webFiles = files.filter(path => path.startsWith('httpdocs/diary/')).map(path => path.slice('httpdocs/diary/'.length));
-  const mirror = list => execFileSync('sh',[join(process.cwd(),'scripts/mirror-web.sh'),...list],{
+  const mirror = list => execFileSync('sh',[join(process.cwd(),'scripts/finish-deploy.sh'),...list],{
     cwd:tmp, encoding:'utf8', stdio:['pipe','pipe','pipe']
   });
   assert.throws(() => mirror([...webFiles,'assets/missing.js']));
@@ -192,4 +192,17 @@ function verifyPackage(tmp) {
     .map(entry => join(entry.parentPath,entry.name).slice(web.length+1)).sort(),webFiles.sort());
   assert.equal(readFileSync(target,'utf8'),'preserve');
   assert.equal(mirror(webFiles),'');
+  const legacy = join(home,'php-vendor');
+  mkdirSync(legacy);
+  writeFileSync(join(legacy,'autoload.php'),'old');
+  assert.throws(()=>checkTarget('--check-only'),/Altes Composer-Verzeichnis/);
+  assert.throws(()=>mirror(webFiles),/Altes Composer-Verzeichnis/);
+  assert.ok(existsSync(legacy));
+  mkdirSync(join(legacy,'composer'));
+  writeFileSync(join(legacy,'composer/installed.php'),'old');
+  assert.match(checkTarget('--check-only'),/bleibt erhalten/);
+  assert.match(mirror(webFiles),/Altes Composer-Verzeichnis entfernt/);
+  assert.ok(!existsSync(legacy));
+  assert.equal(readFileSync(target,'utf8'),'preserve');
+
 }

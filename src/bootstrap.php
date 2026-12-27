@@ -8,7 +8,7 @@ if (PHP_VERSION_ID < 80200 || PHP_VERSION_ID >= 90000 ||
     !extension_loaded('pdo_sqlite') || !extension_loaded('session')) {
     throw new DiaryStartupError('PHP 8.2 oder neuer sowie PDO SQLite und Sessions sind erforderlich.', 110);
 }
-require_once dirname(__DIR__) . '/php-vendor/autoload.php';
+require_once dirname(__DIR__) . '/vendor/autoload.php';
 
 function diary_timeout(string $variable, int $default): int
 {

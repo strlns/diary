@@ -7,7 +7,7 @@ test('all npm archives including platform-specific optional packages are availab
   const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'));
   for (const [name, pkg] of Object.entries(lock.packages)) {
     if (!name) continue;
-    assert.match(pkg.resolved, /^file:vendor\/.+\.tgz$/, name);
+    assert.match(pkg.resolved, /^file:npm-packages\/.+\.tgz$/, name);
     const [algorithm, expected] = pkg.integrity.split('-');
     const data = readFileSync(pkg.resolved.slice(5));
     assert.equal(createHash(algorithm).update(data).digest('base64'), expected, name);

@@ -22,8 +22,14 @@ test -d httpdocs && test -x httpdocs || fail 'httpdocs fehlt oder ist nicht zug√
 if test ! -d "$private"; then
   test -w . || fail 'SSH-Benutzer hat keine Schreibrechte im Domain-Verzeichnis f√ºr den privaten App-Ordner.'
 fi
+legacy_vendor=$private/php-vendor
+if test -e "$legacy_vendor" || test -L "$legacy_vendor"; then
+  test -d "$legacy_vendor" && test ! -L "$legacy_vendor" && test -f "$legacy_vendor/autoload.php" &&
+    test -f "$legacy_vendor/composer/installed.php" ||
+    fail 'Altes Composer-Verzeichnis konnte nicht sicher erkannt werden.'
+fi
 for path in httpdocs httpdocs/diary httpdocs/diary/assets "$private" "$private/src" "$private/templates" \
-  "$private/bin" "$private/php-vendor" "$private/php-vendor/composer" "$data"; do
+  "$private/bin" "$private/vendor" "$private/vendor/composer" "$data"; do
   test ! -L "$path" || fail "Symlink abgelehnt: $path"
   if test -e "$path"; then
     test -d "$path" && test -x "$path" && test -w "$path" || fail "Verzeichnis fehlt oder ist nicht beschreibbar: $path"

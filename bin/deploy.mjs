@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { withSession } from './ssh-session.mjs';
 import { build } from './build.mjs';
-import { deployment, privateRoot as root } from './deployment.mjs';
+import { deployment, privateRoot as root } from './deploy-config.mjs';
 
 const args = process.argv.slice(2);
 const preview = args.includes('--dry-run');
@@ -113,7 +113,7 @@ try {
       // Apply the frontend rules last, after the new entry point has arrived.
       installGuard(webGuard);
       const webFiles = files.filter(path => path.startsWith(webPrefix)).map(path => path.slice(webPrefix.length));
-      runRemoteScript('Frontend abgleichen','mirror-web.sh',webFiles);
+      runRemoteScript('Dateien abgleichen und Deployment abschließen','finish-deploy.sh',webFiles);
     });
     console.log(checkOnly ? 'Zielprüfung bestanden. Keine Änderungen am Server.' : 'Übertragung abgeschlossen.');
   }

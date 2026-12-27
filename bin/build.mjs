@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { privateRoot } from './deployment.mjs';
+import { privateRoot } from './deploy-config.mjs';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, cpSync, lstatSync, mkdtempSync, symlinkSync, mkdirSync, readdirSync, rmSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,6 +14,8 @@ export function assemble(target, composerDir) {
   const filesBuilt = [];
   const home = join(target,privateRoot);
   const web = join(target,'httpdocs/diary');
+  // Drop the former generated Composer directory from a reused local package.
+  rmSync(join(home,'php-vendor'),{recursive:true,force:true});
   const assets = join(web,'assets');
   const copy = (src, dest) => {
     mkdirSync(dirname(dest),{recursive:true});
@@ -52,8 +54,8 @@ export function assemble(target, composerDir) {
   phpFiles('src',join(home,'src'));
   files('bin',join(home,'bin'),/^(?:console|.*\.php)$/);
   files('templates',join(home,'templates'),/\.(html|js|png|webmanifest)$/);
-  rmSync(join(home,'php-vendor'),{recursive:true,force:true});
-  composerFiles(composerDir,join(home,'php-vendor'));
+  rmSync(join(home,'vendor'),{recursive:true,force:true});
+  composerFiles(composerDir,join(home,'vendor'));
   for (const name of ['LICENSE','THIRD_PARTY_NOTICES.md']) copy(name,join(home,name));
   // Remove obsolete files from a reused build directory.
   for (const name of ['diary-source.zip','DEPLOYMENT.md','examples/config.example.php']) {
@@ -84,7 +86,7 @@ export function build() {
     for (const [tool, ...args] of [['tsc','--noEmit'],['vite','build']]) {
       execFileSync(join(root,'node_modules/.bin',tool),args,{cwd:root,stdio:'inherit'});
     }
-    files = assemble(output,join(stage,'php-vendor'));
+    files = assemble(output,join(stage,'vendor'));
   } finally { rmSync(stage,{recursive:true,force:true}); }
   console.log('Apache-Build in ' + relative(root,output) + '/');
   return { output, files };

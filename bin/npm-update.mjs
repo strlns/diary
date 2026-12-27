@@ -12,7 +12,7 @@ const startNotice = '<!-- npm licenses: start -->';
 const endNotice = '<!-- npm licenses: end -->';
 const namePattern = /^(?:@[a-z0-9._-]+\/)?[a-z0-9][a-z0-9._-]*$/;
 const exactVersion = /^\d+\.\d+\.\d+(?:-[0-9a-z.-]+)?(?:\+[0-9a-z.-]+)?$/i;
-const localArchive = /^file:(vendor\/(?:@[a-z0-9._-]+\/)?[a-z0-9][a-z0-9._-]*\/[a-z0-9._+-]+\.tgz)$/i;
+const localArchive = /^file:(npm-packages\/(?:@[a-z0-9._-]+\/)?[a-z0-9][a-z0-9._-]*\/[a-z0-9._+-]+\.tgz)$/i;
 const licenseFile = /^[^/]+\/(?:licen[cs]e|copying|notice|copyright)(?:[._ -][^/]*)?$/i;
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -131,7 +131,7 @@ function vendorNewArchives(stage, lock) {
     if (url.protocol !== 'https:' || url.username || url.password) {
       throw Error('Nur HTTPS-Archive ohne Zugangsdaten unterstützt: ' + location);
     }
-    const path = 'vendor/' + name + '/' + name.split('/').at(-1) + '-' + version + '.tgz';
+    const path = 'npm-packages/' + name + '/' + name.split('/').at(-1) + '-' + version + '.tgz';
     if (!mirrored.has(path)) {
       const filename = JSON.parse(runNpm(stage,
         ['pack', url.href, '--ignore-scripts', '--json', '--pack-destination', download], true))[0]?.filename;
@@ -186,7 +186,7 @@ function publish(dir, stage, originals, before, after) {
     if (after.has(path)) continue;
     const file = join(dir, path);
     unlinkSync(file);
-    for (let parent = dirname(file); relative(dir, parent) !== 'vendor'; parent = dirname(parent)) {
+    for (let parent = dirname(file); relative(dir, parent) !== 'npm-packages'; parent = dirname(parent)) {
       try { rmdirSync(parent); }
       catch (error) {
         if (error.code !== 'ENOTEMPTY' && error.code !== 'EEXIST') throw error;

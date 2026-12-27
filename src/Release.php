@@ -39,7 +39,7 @@ final class Release
             }
         }
         $vendor = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($root . '/php-vendor', FilesystemIterator::SKIP_DOTS)
+            new RecursiveDirectoryIterator($root . '/vendor', FilesystemIterator::SKIP_DOTS)
         );
         foreach ($vendor as $entry) {
             if (!$entry->isFile() || $entry->getFilename() === '.DS_Store' || preg_match('~(?:^|/)\.git/~',$entry->getPathname())) continue;

@@ -20,7 +20,6 @@
         ]
     },
     "config": {
-        "vendor-dir": "php-vendor",
         "platform-check": true,
         "platform": {
             "php": "8.2.0"

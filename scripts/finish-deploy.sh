@@ -40,3 +40,14 @@ find "$web" -depth ! -path "$web" -exec sh -c '
     printf "Aus dem Webroot entfernt: %s\n" "$path"
   done
 ' sh "$keep" {} +
+
+# A release can be upgrading from the former Composer directory name.
+legacy=diary-app-data/php-vendor
+if test -e "$legacy" || test -L "$legacy"; then
+  test ! -L diary-app-data && test -d "$legacy" && test ! -L "$legacy" &&
+    test -f "$legacy/autoload.php" && test -f "$legacy/composer/installed.php" &&
+    test -f diary-app-data/vendor/autoload.php ||
+    { echo 'Altes Composer-Verzeichnis konnte nicht sicher erkannt werden.' >&2; exit 1; }
+  rm -rf -- "$legacy"
+  printf '%s\n' 'Altes Composer-Verzeichnis entfernt.'
+fi
