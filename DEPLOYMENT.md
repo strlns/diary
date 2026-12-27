@@ -55,6 +55,12 @@ Beim ersten Login einen Tresor anlegen oder „Backup importieren“ wählen.
 
 ## Updates
 
+Beim ersten Wechsel auf `__Host-diary_sub_session` ist eine erneute Anmeldung
+nötig. Die App ignoriert das bisherige Cookie `diary_sub_session`. Die
+Umbenennung löscht keine serverseitigen Sitzungsdateien. PHP-FPM muss
+`session.cookie_path=/` und eine leere `session.cookie_domain` zulassen.
+Das Cookie gilt für alle HTTPS-Pfade des eigenen Diary-Hosts.
+
 Vor dem Update synchronisieren, offene Tabs schließen und ein aktuelles
 Tresor-Backup aufbewahren. Danach den Upload lokal starten.
 

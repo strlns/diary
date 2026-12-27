@@ -27,6 +27,56 @@ bestätigte die HTTPS-Abnahme den Release-Wert, die CSP-Nonce, die öffentliche
 Sitzungsroute und das Manifest. Web-PHP legte die leere SQLite-Datenbank im
 privaten Ordner an. Die Wiederherstellung des Nutzer-Backups erfolgt getrennt.
 
+## Sicherheitsaudit
+
+Nach dem Build aus dem Projektordner ausführen. Die folgenden Tests nutzen
+temporäre Daten. Der Playwright-Filter wählt acht Browserfälle und einen
+API-Fall aus. Für den vollständigen Lauf gilt weiterhin `npm test`.
+
+```sh
+node tests/deployment.mjs
+node tests/ssh-session.mjs
+python3 tests/password.py
+php tests/login-limits.php
+node --test tests/vendor.test.mjs
+python3 tests/apache.py
+npx --no-install playwright test tests/ui.spec.ts tests/zz-api.spec.ts -g 'visual defaults|password changes|delayed upload|failed upload|logout in another tab|restore only after|external links omit|session, CSRF'
+```
+
+Der Deployment-Test setzt die HTTPS-Variable im PHP-CLI-Prozess.
+`tests/apache.py` baut zusätzlich mit `assemble` aus den aktuellen Quellen,
+Assets und dem gebauten Produktions-Vendor-Verzeichnis ein temporäres Paket
+unter `/tmp`. Als normaler Benutzer ohne sudo starten. Benötigt werden
+Python ab 3.10, OpenSSL mit `req -addext`, PHP-FPM im PATH und Apache 2.4
+mit den in `configure()` aufgeführten dynamischen Modulen. Die Vorgaben
+für `HTTPD`, `APACHE_MODULES` und `APACHE_MIME` sind `httpd`,
+`/usr/libexec/apache2` und `/etc/apache2/mime.types` (macOS).
+Der Test startet drei FPM-Pools an Unix-Sockets und Apache auf vier freien
+Loopback-Ports. Er prüft das `__Host-`-Sitzungscookie bei Login,
+Passwortwechsel und Logout sowie die Ablehnung des alten Namens. Zwei
+Pools erzwingen separat eine fremde Cookie-Domain und den alten Pfad
+`/diary/`. Beide müssen den Login ablehnen. Er prüft das temporäre Zertifikat mit einem auf TLS 1.2
+begrenzten Client. HTTP erreicht absichtlich die Anwendung. Die öffentliche
+Umleitung, TLS 1.3 und ein vorgeschalteter Proxy bleiben separat zu prüfen.
+
+Für den aktuellen Advisory-Stand werden die Paketlisten online abgefragt.
+
+```sh
+date -u
+git rev-parse HEAD
+shasum -a 256 package-lock.json composer.lock
+npm --version
+npm audit --json
+composer --version
+composer audit --locked --format=json
+```
+
+Zeitpunkt, Anwendungsstand, Versionen, Prüfsummen, Befehle und vollständige
+JSON-Ausgaben zusammen unter `tests/evidence/` mit neuem Datum ablegen.
+Bei fehlender Verbindung die Prüfung als offen vermerken. Die lokale
+Archivprüfung bleibt unabhängig davon möglich. Der [Auditbericht](SECURITY-AUDIT.md)
+beschreibt den Umfang und die offenen Prüfungen am Hostingziel.
+
 ## Ordner, Passwörter und Offline-Build
 
 - Die Browserprüfungen benennen einen übergeordneten Ordner bei offenem Editor um, schreiben anschließend weiter und prüfen beide Pins nach erneutem Entsperren. Der Test für Notizlinks prüft auch den aktuellen Titel im Tagesrückblick.

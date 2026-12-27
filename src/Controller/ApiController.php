@@ -23,14 +23,15 @@ final class ApiController
     private Session $session;
     private Storage $storage;
 
-    public function __construct(private int $idleSeconds, private string $cookiePath)
+    public function __construct(private int $idleSeconds, private string $mountPath)
     {
     }
 
     public function __invoke(Request $request, string $action, string $id = ''): Response
     {
         $secure = $request->isSecure() || getenv('DIARY_SECURE_COOKIE') === '1';
-        $name = $this->cookiePath === '/' ? 'diary_session' : 'diary_sub_session';
+        $baseName = $this->mountPath === '/' ? 'diary_session' : 'diary_sub_session';
+        $name = $secure ? '__Host-' . $baseName : $baseName;
         $directory = \diary_storage() . '/sessions';
         $sid = $request->cookies->all()[$name] ?? null;
         if (!is_string($sid) || !preg_match('/^[a-zA-Z0-9,-]{1,256}$/D', $sid) ||
@@ -72,7 +73,8 @@ final class ApiController
             'use_cookies' => true,
             'gc_maxlifetime' => $this->idleSeconds,
             'cookie_lifetime' => 0,
-            'cookie_path' => $this->cookiePath,
+            // __Host- requires the root path even when the app is mounted at /diary/.
+            'cookie_path' => '/',
             'cookie_domain' => '',
             'cookie_secure' => $secure,
             'cookie_httponly' => true,
@@ -81,7 +83,7 @@ final class ApiController
         ], new NativeFileSessionHandler($directory)));
         $cookie = session_get_cookie_params();
         if (session_save_path() !== $directory || session_name() !== $name ||
-            $cookie['path'] !== $this->cookiePath || $cookie['domain'] !== '' || $cookie['lifetime'] !== 0 ||
+            $cookie['path'] !== '/' || $cookie['domain'] !== '' || $cookie['lifetime'] !== 0 ||
             !$cookie['httponly'] || ($secure && !$cookie['secure']) ||
             strcasecmp($cookie['samesite'], 'Strict') !== 0 ||
             !filter_var(ini_get('session.use_cookies'), FILTER_VALIDATE_BOOL) ||
@@ -177,7 +179,7 @@ final class ApiController
             throw new \RuntimeException();
         }
         $response = $this->json(['ok' => true]);
-        $response->headers->clearCookie($this->session->getName(), $this->cookiePath, null, $secure, true, 'strict');
+        $response->headers->clearCookie($this->session->getName(), '/', null, $secure, true, 'strict');
         return $response;
     }
 

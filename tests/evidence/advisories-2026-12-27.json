@@ -1,0 +1,43 @@
+{
+  "checkedAt": "2026-12-27T19:20:08.371Z",
+  "commit": "9f99b18beeaeeb656a0475720c60b10d53ba48f1",
+  "npm": {
+    "version": "11.19.1",
+    "lock": "package-lock.json",
+    "sha256": "aa5e71c23cda61c42a428fb56ec113c14e21bf0f3d946237d3ded575bc9b38fb",
+    "command": "npm audit --json",
+    "result": {
+      "auditReportVersion": 2,
+      "vulnerabilities": {},
+      "metadata": {
+        "vulnerabilities": {
+          "info": 0,
+          "low": 0,
+          "moderate": 0,
+          "high": 0,
+          "critical": 0,
+          "total": 0
+        },
+        "dependencies": {
+          "prod": 131,
+          "dev": 162,
+          "optional": 54,
+          "peer": 0,
+          "peerOptional": 0,
+          "total": 293
+        }
+      }
+    }
+  },
+  "composer": {
+    "version": "Composer version 2.10.3 2026-08-27 13:34:23",
+    "lock": "composer.lock",
+    "sha256": "291fbc51b3d31d447f420a68e6b9ff235c57876bc74126609a4ad5fb7a4a47aa",
+    "command": "composer audit --locked --format=json",
+    "result": {
+      "advisories": [],
+      "abandoned": [],
+      "filter": []
+    }
+  }
+}

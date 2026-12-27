@@ -259,6 +259,23 @@ function verifyPackage(tmp) {
   assert.ok(start().includes(release));
   assert.notEqual(php([join(home, 'bin/console'), 'system:release']).trim(), release);
   writeFileSync(uploadedCss, originalCss);
+  // Check both the scope and the exclusions of the release digest.
+  const currentRelease = () => php([join(home, 'bin/console'), 'system:release']).trim();
+  for (const [name, covered] of [
+    ['src/Kernel.php', true],
+    ['templates/boot.js', true],
+    ['vendor/autoload.php', true],
+    ['bin/console', false],
+    ['release.json', false],
+    ['LICENSE', false],
+  ]) {
+    const file = join(home, name);
+    const bytes = readFileSync(file);
+    writeFileSync(file, Buffer.concat([bytes, Buffer.from('\n')]));
+    assert.equal(currentRelease() !== release, covered, name);
+    writeFileSync(file, bytes);
+  }
+  assert.equal(currentRelease(), release);
   rmSync(finderFile);
   renameSync(join(home, 'config.php'), join(home, 'config.saved'));
   const target = join(data, 'server.sqlite');

@@ -13,7 +13,7 @@ async function start(client: APIRequestContext, username: string) {
   expect((await client.post('/api/login', { data })).status()).toBe(403);
   const login = await client.post('/api/login', { data, headers: { 'X-CSRF-Token': old } });
   expect(login.status()).toBe(200);
-  expect(login.headers()['set-cookie']).toMatch(/diary_session=/);
+  expect(login.headers()['set-cookie']).toMatch(/^diary_session=/);
   const { csrf, user } = await login.json();
   expect(user.username).toBe(username);
   expect(csrf).not.toBe(old);
@@ -164,9 +164,11 @@ test('session, CSRF, size, revision, isolation, logout and rate limit', async ({
     (await request.get('/api/vault', { headers })).headers()['x-diary-images'],
   ).toBeUndefined();
   await second.dispose();
-  const before = (await request.storageState()).cookies.find(
-    (cookie) => cookie.name === 'diary_session',
-  )?.value;
+  const parallel = await playwright.request.newContext({ baseURL });
+  const parallelHeaders = await start(parallel, 'alice');
+  expect((await parallel.get('/api/vault', { headers: parallelHeaders })).status()).toBe(200);
+  const oldState = await request.storageState();
+  const before = oldState.cookies.find((cookie) => cookie.name === 'diary_session')?.value;
   expect(before).toBeTruthy();
   const changed = await request.post('/api/password', { headers, data: replacement });
   expect(changed.status()).toBe(200);
@@ -175,6 +177,15 @@ test('session, CSRF, size, revision, isolation, logout and rate limit', async ({
   )?.value;
   expect(after).toBeTruthy();
   expect(after).not.toBe(before);
+  const previous = await playwright.request.newContext({ baseURL, storageState: oldState });
+  for (const [client, token] of [
+    [previous, headers],
+    [parallel, parallelHeaders],
+  ] as const) {
+    expect((await client.get('/api/vault', { headers: token })).status()).toBe(403);
+    expect((await (await client.get('/api/session')).json()).user).toBeNull();
+    await client.dispose();
+  }
   expect((await request.get('/api/vault', { headers })).status()).toBe(200);
   expect((await request.post('/api/logout', { headers })).status()).toBe(200);
   expect((await request.get('/api/vault', { headers })).status()).toBe(403);
