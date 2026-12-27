@@ -50,7 +50,8 @@ test('gradient, typography and Markdown survive mode changes and reload', async 
       await button(page, 'Farben tauschen').click();
       await page.getByLabel('Richtung', { exact: true }).press('Home');
       await page.getByLabel('Richtung', { exact: true }).press('ArrowRight');
-      await page.getByLabel('App-Überschriften mit Serifen').check();
+      await expect(page.getByLabel('App-Überschriften mit Serifen')).toBeChecked();
+      await expect(page.getByLabel('Markdown-Überschriften mit Serifen')).not.toBeChecked();
     }
     await page.getByLabel('Schrift für Einträge und Notizen').selectOption(font);
     await button(page, 'Speichern').click();
@@ -73,6 +74,11 @@ test('gradient, typography and Markdown survive mode changes and reload', async 
     await button(page, 'MD bearbeiten').click();
     await expect(raw).toHaveValue(body);
   }
+  await button(page, 'Profil und Farben').click();
+  await page.getByLabel('App-Überschriften mit Serifen').uncheck();
+  await page.getByLabel('Markdown-Überschriften mit Serifen').check();
+  await button(page, 'Speichern').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await synced(page);
   await page.reload();
   await expect(page.locator('.art .color')).toHaveCSS(
@@ -81,9 +87,36 @@ test('gradient, typography and Markdown survive mode changes and reload', async 
   );
   await unlock(page);
   await expect(page.locator('html')).toHaveAttribute('data-font', 'mono');
-  await expect(page.locator('.heading h1')).toHaveCSS('font-family', /Source Serif/);
+  await expect(page.locator('.heading h1')).toHaveCSS('font-family', /Space Grotesk/);
+  for (const mode of ['Visuell', 'Lesen']) {
+    await button(page, mode).click();
+    await expect(page.locator('.journal-markdown article h2')).toHaveCSS(
+      'font-family',
+      /Source Serif/,
+    );
+  }
   await button(page, 'MD bearbeiten').click();
   await expect(raw).toHaveValue(body);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await button(page, 'Notizen').click();
+  await button(page, 'Neue Notiz').click();
+  await page.getByLabel('Titel', { exact: true }).fill('Gliederung');
+  await button(page, 'Speichern').click();
+  await button(page, 'MD bearbeiten').click();
+  const markdown = page.getByLabel('Markdown', { exact: true });
+  const headings = [1, 2, 3, 4, 5, 6].map((n) => '#'.repeat(n) + ' Ebene ' + n).join('\n\n');
+  await markdown.fill(headings);
+  for (const mode of ['Visuell', 'Lesen']) {
+    await button(page, mode).click();
+    for (let n = 1; n <= 6; n++) {
+      await expect(page.locator('.note-sheet article h' + n)).toHaveCSS(
+        'font-family',
+        /Source Serif/,
+      );
+    }
+  }
+  await button(page, 'MD bearbeiten').click();
+  await expect(markdown.locator('.cm-line')).toHaveText(headings.split('\n'));
 });
 
 test('visual defaults, desktop layout, full editor and saved appearance', async ({
@@ -398,8 +431,8 @@ for (const user of ['desktop', 'mobile'])
     await shot('vault');
     await setupVault(page);
     await page.evaluate(() => document.fonts.ready);
-    await expect(page.locator('header h1')).toHaveCSS('font-family', /Space Grotesk/);
-    expect(await page.evaluate(() => document.fonts.check('600 24px "Space Grotesk"'))).toBe(true);
+    await expect(page.locator('header h1')).toHaveCSS('font-family', /Source Serif/);
+    expect(await page.evaluate(() => document.fonts.check('700 24px "Source Serif 4"'))).toBe(true);
     await expect(page.locator('footer')).toHaveCount(1);
     await shot('day');
     for (const section of ['Notizen', 'Sicherung', 'Felder']) {
@@ -1752,6 +1785,7 @@ test('profile artwork, automatic palette, contrast and account isolation', async
   for (const invalid of [
     { font: 'other' },
     { serifHeadings: 1 },
+    { serifMarkdownHeadings: 1 },
     { angle: 361 },
     { gradient: 1 },
     { endColor: 'url(unsafe)' },

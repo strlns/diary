@@ -210,6 +210,8 @@ Der Test „gradient, typography“ prüft den Farbtausch, den Winkel und die
 Schriftwahl nach dem Neuladen. Für jede Schrift prüft er Fett, Kursiv,
 Durchstreichen, Zitate, Inline-Code und Codeblöcke im visuellen Editor
 und in der Leseansicht sowie den unveränderten Markdown-Quelltext.
+Er prüft die getrennten Einstellungen für App- und Markdown-Überschriften
+nach einem Reload und alle sechs Überschriftenebenen in einer Notiz.
 
 Der Test „visual defaults“ prüft den Start ohne Tastaturfokus, das Umschalten
 der Großansicht, die Größenänderung mit Pfeiltasten und die Maße nach dem

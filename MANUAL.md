@@ -12,9 +12,11 @@ Bei Verläufen schlägt der Browser anhand der Startfarbe ein Farbschema vor.
 bei einem Bildwechsel erhalten.
 
 Unter „Lesen und Schreiben“ wählst du DM Sans, Source Serif 4 oder IBM Plex Mono
-für Einträge und Notizen. Code bleibt in IBM Plex Mono. „App-Überschriften mit
-Serifen“ ändert unabhängig davon die Überschriften der Oberfläche. Deine
-Markdown-Texte bleiben unverändert. Alle Schriften werden lokal geladen.
+für Einträge und Notizen. Code bleibt in IBM Plex Mono. App-Überschriften haben standardmäßig
+Serifen. „Markdown-Überschriften mit Serifen“ lässt sich separat einschalten
+und gilt für alle sechs Überschriftenebenen in Notizen und Tagebucheinträgen,
+sowohl beim visuellen Schreiben als auch beim Lesen. Der Markdown-Quelltext
+bleibt unverändert. Alle Schriften werden lokal geladen.
 Erst „Speichern“ übernimmt die Änderungen.
 
 **Das Willkommensbild ist außerhalb des Tresors sichtbar.** Wähle dafür

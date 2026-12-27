@@ -167,8 +167,12 @@ export function useProfile(csrf?: string) {
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.font = value.font ?? 'sans';
-    document.documentElement.toggleAttribute('data-serif-headings', !!value.serifHeadings);
-  }, [theme, value.font, value.serifHeadings]);
+    document.documentElement.toggleAttribute('data-serif-headings', value.serifHeadings ?? true);
+    document.documentElement.toggleAttribute(
+      'data-serif-markdown-headings',
+      !!value.serifMarkdownHeadings,
+    );
+  }, [theme, value.font, value.serifHeadings, value.serifMarkdownHeadings]);
   async function save(next: Profile) {
     if (!csrf || !current) return;
     const saved = await saveProfile(csrf, next, current);
@@ -461,10 +465,18 @@ function Preferences({ account, close }: { account: AccountProfile; close: () =>
         <label class="row">
           <input
             type="checkbox"
-            checked={draft.serifHeadings}
+            checked={draft.serifHeadings ?? true}
             onChange={(e) => set({ ...draft, serifHeadings: e.currentTarget.checked })}
           />
           App-Überschriften mit Serifen
+        </label>
+        <label class="row">
+          <input
+            type="checkbox"
+            checked={draft.serifMarkdownHeadings ?? false}
+            onChange={(e) => set({ ...draft, serifMarkdownHeadings: e.currentTarget.checked })}
+          />
+          Markdown-Überschriften mit Serifen
         </label>
         <label>
           Standardeditor

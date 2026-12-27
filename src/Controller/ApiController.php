@@ -198,6 +198,7 @@ final class ApiController
             'art' => 'lake', 'scheme' => 'auto', 'photo' => null
         ];
         $current += ['tabMode' => 'cursor', 'defaultEditor' => 'visual', 'readOlderEntries' => true];
+        $current += ['serifHeadings' => true, 'serifMarkdownHeadings' => false];
         if ($request->isMethod('GET')) {
             return $this->json(['revision' => $revision] + $current);
         }
@@ -212,7 +213,8 @@ final class ApiController
         $color = $input['color'] ?? $current['color'] ?? '#464984';
         $gradient = $input['gradient'] ?? $current['gradient'] ?? false;
         $endColor = $input['endColor'] ?? $current['endColor'] ?? '#e59ba9';
-        $serifHeadings = $input['serifHeadings'] ?? $current['serifHeadings'] ?? false;
+        $serifHeadings = $input['serifHeadings'] ?? $current['serifHeadings'];
+        $serifMarkdownHeadings = $input['serifMarkdownHeadings'] ?? $current['serifMarkdownHeadings'];
         $font = $input['font'] ?? $current['font'] ?? 'sans';
         $angle = $input['angle'] ?? $current['angle'] ?? 135;
         $tabMode = $input['tabMode'] ?? $current['tabMode'];
@@ -220,7 +222,8 @@ final class ApiController
         $readOlderEntries = $input['readOlderEntries'] ?? $current['readOlderEntries'];
         if (!is_string($color) || !preg_match('/^#[a-fA-F0-9]{6}$/D', $color) ||
             !is_bool($gradient) || !is_string($endColor) || !preg_match('/^#[a-fA-F0-9]{6}$/D', $endColor) ||
-            !is_bool($serifHeadings) || !in_array($font, ['sans', 'serif', 'mono'], true) ||
+            !is_bool($serifHeadings) || !is_bool($serifMarkdownHeadings) ||
+            !in_array($font, ['sans', 'serif', 'mono'], true) ||
             !is_int($angle) || $angle < 0 || $angle > 360 ||
             !in_array($tabMode, ['cursor','line'], true) ||
             !in_array($defaultEditor, ['visual','source'], true) || !is_bool($readOlderEntries) ||
@@ -254,6 +257,7 @@ final class ApiController
             'angle',
             'font',
             'serifHeadings',
+            'serifMarkdownHeadings',
             'defaultEditor',
             'readOlderEntries'
         ), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
