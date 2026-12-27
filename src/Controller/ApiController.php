@@ -103,14 +103,21 @@ final class ApiController
         $this->session->start();
     }
 
+    private function remainingSeconds(): int
+    {
+        return min(
+            $this->session->get('last_seen', 0) + $this->idleSeconds,
+            $this->session->get('started', 0) + \diary_timeout('DIARY_LOGIN_MAX_SECONDS', 86400),
+        ) - time();
+    }
+
     private function respond(Request $request, string $action, string $id, bool $secure): Response
     {
         $user = $this->session->get('user');
         if ($user !== null) {
             $this->storage = new Storage();
             $hash = $this->storage->query('SELECT password_hash FROM users WHERE id = ?', [$user['id']])->fetchColumn();
-            if (!is_string($hash) || time() - $this->session->get('last_seen', 0) >= $this->idleSeconds
-                || time() - $this->session->get('started', 0) >= \diary_timeout('DIARY_LOGIN_MAX_SECONDS', 86400)
+            if (!is_string($hash) || $this->remainingSeconds() <= 0
                 || !hash_equals(hash('sha256', $hash), $this->session->get('auth', ''))) {
                 if (!$this->session->invalidate()) {
                     throw new \RuntimeException();
@@ -123,7 +130,8 @@ final class ApiController
         }
         $csrf = $this->session->get('csrf');
         if ($action === 'session') {
-            return $this->json(['user' => $user, 'csrf' => $csrf]);
+            return $this->json(['user' => $user, 'csrf' => $csrf,
+                'remainingSeconds' => $user ? $this->remainingSeconds() : 0]);
         }
 
         // Bind reads to the same login too, even if another tab changed accounts.
@@ -428,7 +436,8 @@ final class ApiController
         $this->session->replace(['user' => ['id' => $id, 'username' => $username],
             'csrf' => bin2hex(random_bytes(32)), 'last_seen' => time(), 'started' => time(),
             'auth' => hash('sha256', $hash)]);
-        return $this->json(['user' => $this->session->get('user'), 'csrf' => $this->session->get('csrf')]);
+        return $this->json(['user' => $this->session->get('user'), 'csrf' => $this->session->get('csrf'),
+            'remainingSeconds' => $this->remainingSeconds()]);
     }
 
     private function download(bool $metadataOnly): Response

@@ -134,6 +134,12 @@ wiederholte sowie widersprüchliche Uploads. Der Deployment-Test prüft die
 Begleitdateien des CLI-Backups. Reale Kameradialoge und die Speichergrenze
 eines Mobilgeräts sind damit nicht getestet.
 
+Die Tests `lockedtimer` und `lockedresume` sperren den Tresor per
+Browseruhr und entfernen danach die Cookies. Sie prüfen die Reihenfolge
+von Anmeldung und einmaligem Entsperren im sichtbaren Desktop-Tab und
+bei simulierter Rückkehr in der Mobilansicht. `tests/password.py` prüft
+mit künstlich gealterten PHP-Sitzungen die Restzeit und beide Login-Grenzen.
+
 Die Editor-Tests prüfen außerdem Datumsvorschläge beim Wechsel zwischen
 Listenebenen, das Ausrücken leerer Unterpunkte und die Ordnerfilter.
 Die Datumsprüfung umfasst Wochentage, Schaltjahre, Jahreswechsel und

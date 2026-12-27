@@ -80,7 +80,7 @@ with tempfile.TemporaryDirectory() as folder:
     db = sqlite3.connect(folder + '/server.sqlite')
     uid = db.execute('SELECT id FROM users').fetchone()[0]
     # Exercise both configured limits with synthetic session ages and no wall-clock waits.
-    def logged_in(idle, age):
+    def session_state(idle, age):
         code = r"""
             require 'src/bootstrap.php';
             $db = new Diary\Storage();
@@ -98,11 +98,12 @@ with tempfile.TemporaryDirectory() as folder:
         """
         raw = subprocess.check_output(['php','-r',code,str(uid),str(idle),str(age)],
             env=dict(env, DIARY_LOGIN_IDLE_SECONDS='120', DIARY_LOGIN_MAX_SECONDS='600'))
-        return json.loads(raw)['user'] is not None
+        return json.loads(raw)
 
-    assert logged_in(60, 300)
-    assert not logged_in(121, 300)
-    assert not logged_in(30, 601)
+    assert 58 <= session_state(60, 300)['remainingSeconds'] <= 60
+    assert 28 <= session_state(30, 570)['remainingSeconds'] <= 30
+    assert session_state(121, 300)['user'] is None
+    assert session_state(30, 601)['user'] is None
     images = Path(folder) / 'attachments' / str(uid)
     images.mkdir(parents=True)
     image = images / '11111111-1111-4111-8111-111111111111.bin'

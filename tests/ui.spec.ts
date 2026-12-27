@@ -797,6 +797,29 @@ test('idle timeout and explicit lock across tabs', async ({ page, context }) => 
   await expect(button(second, 'Entsperren')).toBeVisible();
 });
 
+for (const name of ['lockedtimer', 'lockedresume']) {
+  test(
+    name + ' asks for login before a single unlock after both timeouts',
+    async ({ page, context }) => {
+      if (name === 'lockedresume') await page.setViewportSize({ width: 390, height: 844 });
+      await page.clock.install();
+      await create(page, name);
+      await page.clock.fastForward(482000);
+      await expect(button(page, 'Entsperren')).toBeVisible();
+      await expect(page.locator('#password')).toBeFocused();
+      await context.clearCookies();
+      if (name === 'lockedtimer') await page.clock.fastForward(3601000);
+      else await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await expect(page.getByLabel('Benutzername')).toBeFocused();
+      await expect(button(page, 'Entsperren')).toHaveCount(0);
+      await page.getByLabel('Benutzername').fill(name);
+      await page.getByLabel('Login-Passwort', { exact: true }).fill('local-test-password');
+      await button(page, 'Anmelden').click();
+      await unlock(page);
+    },
+  );
+}
+
 test('release change blocks the app until confirmed', async ({ page }) => {
   await page.goto('/');
   await expect(button(page, 'Anmelden')).toBeVisible();

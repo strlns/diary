@@ -62,6 +62,9 @@ speichert nur die Maße lokal für alle Konten auf diesem Gerät.
   Monat. ↑ und ↓ springen um eine Woche. H springt zu heute. Strg+K bzw. ⌘K öffnet die Notizsuche.
 - „Sperren“ benachrichtigt andere aktive Tabs derselben Origin. Nach zehn Minuten Inaktivität sperrt sich der jeweilige Tab automatisch. „Abmelden“ beendet zusätzlich
   die Serversitzung. Auf geteilten Rechnern alle entsperrten Tabs schließen.
+- Der gesperrte Tab prüft die Sitzung beim Zurückkehren und zum erwarteten
+  Ablaufzeitpunkt. Ist sie abgelaufen, melde dich zuerst an und entsperre
+  dann den Tresor einmal.
 
 Notizen sind nach Titel sortiert. Wähle einen Ordner im Filter, um ihn über
 das Stiftsymbol umzubenennen. Alle darin enthaltenen Notizen ziehen gemeinsam
@@ -312,7 +315,9 @@ alle Einträge, Felder und Notizen.
   Proxys können dadurch mehrere Nutzer gemeinsam betreffen. Die Sitzung läuft
   nach zwei Stunden ohne authentifizierte Tresor-, Anhang- oder Profilanfrage oder spätestens 24 Stunden nach dem Login ab, ggf. früher
   durch serverseitige Bereinigung. Cookies sind HttpOnly und SameSite=Strict.
-- `GET /api/session` liefert Login-Status und Token. `POST /api/login` wechselt
+- `GET /api/session` liefert Login-Status, Token und bei aktivem Login die
+  verbleibenden Sekunden. Die Abfrage verlängert die Sitzung nicht.
+  `POST /api/login` wechselt
   Sitzungs-ID und Token. `POST /api/logout` beendet die Sitzung. Alle Anfragen
   außer der Session-Abfrage brauchen `X-CSRF-Token`. `HEAD /api/vault` liefert
   nur Metadaten, `GET` den gesamten Tresor, bei leerem Konto 204. Revision in

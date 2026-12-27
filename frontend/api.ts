@@ -2,7 +2,7 @@ import { patch } from './pages';
 import type { Bytes } from './crypto';
 
 export type User = { id: number; username: string };
-export type Session = { user: User | null; csrf: string };
+export type Session = { user: User | null; csrf: string; remainingSeconds?: number };
 export type Snapshot = { revision: number; bytes: Bytes };
 
 export class HttpError extends Error {

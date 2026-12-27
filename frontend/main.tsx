@@ -54,6 +54,51 @@ function LockInfo() {
   );
 }
 
+// /session checks both login limits without extending the idle timeout.
+function useLockedSession(session: api.Session | undefined, expire: (csrf: string) => void) {
+  const [checking, setChecking] = useState(false);
+  useLayoutEffect(() => {
+    if (!session?.user) return;
+    const { csrf, user } = session;
+    let stopped = false;
+    let pending = false;
+    let timer: number;
+    function schedule(seconds = 60) {
+      clearTimeout(timer);
+      timer = window.setTimeout(check, Math.min(Math.max(1, seconds) * 1000, 2147483647));
+    }
+    async function check() {
+      if (document.hidden || pending) return;
+      pending = true;
+      setChecking(true);
+      try {
+        const next = await api.session();
+        if (stopped) return;
+        if (next.csrf !== csrf || next.user?.id !== user.id) expire(csrf);
+        else schedule(next.remainingSeconds);
+      } catch {
+        // A network failure is no evidence of logout. Retry when back online.
+        if (!stopped) schedule();
+      } finally {
+        pending = false;
+        if (!stopped) setChecking(false);
+      }
+    }
+    schedule(session.remainingSeconds);
+    document.addEventListener('visibilitychange', check);
+    const events = ['focus', 'pageshow', 'online'];
+    events.forEach((name) => window.addEventListener(name, check));
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', check);
+      events.forEach((name) => window.removeEventListener(name, check));
+      setChecking(false);
+    };
+  }, [session, expire]);
+  return checking;
+}
+
 function App() {
   const updateAvailable = useUpdateAvailable();
   const [session, setSession] = useState<api.Session>();
@@ -226,6 +271,8 @@ function App() {
     choose(undefined);
   }
   const ready = session && (!user || exists !== undefined);
+  const checking = useLockedSession(ready && !vault && !busy ? session : undefined, expire);
+  const blocked = busy || checking || (!!expired && expired === session?.csrf);
   const action = !user
     ? 'Anmelden'
     : importing
@@ -237,7 +284,7 @@ function App() {
           : 'Entsperren';
   const gateForm = useRef<HTMLFormElement>(null);
   // A new form may mount while the gate is still inert during session loading.
-  const activeForm = ready && !vault && !busy ? action : undefined;
+  const activeForm = ready && !vault && !blocked ? action : undefined;
   useLayoutEffect(() => {
     if (activeForm) gateForm.current?.querySelector('input')?.focus({ preventScroll: true });
   }, [activeForm]);
@@ -268,7 +315,7 @@ function App() {
             <ProfileButton account={account} edit />
           </div>
         )}
-        <div class="gate" inert={busy} aria-busy={busy}>
+        <div class="gate" inert={blocked} aria-busy={blocked}>
           {updateAvailable && <UpdateNotice reload={() => location.reload()} />}
           {user && (
             <div class="row identity">

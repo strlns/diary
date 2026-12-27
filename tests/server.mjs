@@ -27,6 +27,8 @@ for (const name of [
   'race',
   'session',
   'idle',
+  'lockedtimer',
+  'lockedresume',
   'exporter',
   'firstimport',
   'editor',
