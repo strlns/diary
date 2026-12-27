@@ -152,6 +152,11 @@ export type Profile = {
     | 'photo'
     | 'color';
   color?: string;
+  gradient?: boolean;
+  endColor?: string;
+  angle?: number;
+  serifHeadings?: boolean;
+  font?: 'sans' | 'serif' | 'mono';
   defaultEditor: 'visual' | 'source';
   readOlderEntries: boolean;
   tabMode: 'cursor' | 'line';

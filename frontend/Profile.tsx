@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Check, ImagePlus, Ellipsis, Pencil } from 'lucide-preact';
+import { Check, ImagePlus, Ellipsis, Pencil, ArrowLeftRight } from 'lucide-preact';
 import { profile, saveProfile, type Profile, type Scheme } from './api';
 import { message } from './common';
 import { resize } from './images';
@@ -57,7 +57,7 @@ function tone(r: number, g: number, b: number) {
           ? 'ocean'
           : 'indigo';
 }
-function colorTheme(color = '#464984') {
+function colorTheme(color = baseColor) {
   return tone(
     parseInt(color.slice(1, 3), 16),
     parseInt(color.slice(3, 5), 16),
@@ -166,7 +166,9 @@ export function useProfile(csrf?: string) {
   const { url, theme } = useAppearance(value);
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
-  }, [theme]);
+    document.documentElement.dataset.font = value.font ?? 'sans';
+    document.documentElement.toggleAttribute('data-serif-headings', !!value.serifHeadings);
+  }, [theme, value.font, value.serifHeadings]);
   async function save(next: Profile) {
     if (!csrf || !current) return;
     const saved = await saveProfile(csrf, next, current);
@@ -176,22 +178,97 @@ export function useProfile(csrf?: string) {
 }
 export type AccountProfile = ReturnType<typeof useProfile>;
 
+const baseColor = '#464984';
+const endColor = '#e59ba9';
+const defaultAngle = 135;
+
 export function Artwork({
   art,
   url,
-  color,
+  palette,
 }: {
   art: Profile['art'];
   url?: string;
-  color?: string;
+  palette?: Pick<Profile, 'color' | 'gradient' | 'endColor' | 'angle'>;
 }) {
+  const start = palette?.color ?? baseColor;
+  const backgroundImage = palette?.gradient
+    ? `linear-gradient(${palette.angle ?? defaultAngle}deg, ${start}, ${palette.endColor ?? endColor})`
+    : undefined;
   return (
     <div
       class={'scene ' + art}
-      style={art === 'color' ? { backgroundColor: color ?? '#464984' } : undefined}
+      style={art === 'color' ? { backgroundColor: start, backgroundImage } : undefined}
     >
       {art === 'lake' && <Landscape />}
       {art === 'photo' && url && <img src={url} alt="Eigenes Willkommensbild" />}
+    </div>
+  );
+}
+
+function ColorPicker({ draft, set }: { draft: Profile; set: (value: Profile) => void }) {
+  const custom = draft.art === 'color';
+  const gradient = custom && draft.gradient;
+  const start = draft.color ?? baseColor;
+  const end = draft.endColor ?? endColor;
+  const angle = draft.angle ?? defaultAngle;
+  function choose(changes: Partial<Profile>) {
+    set({ ...draft, art: 'color', ...changes });
+  }
+  return (
+    <div class="custom-color">
+      <div class="color-modes">
+        <button aria-pressed={custom && !gradient} onClick={() => choose({ gradient: false })}>
+          {custom && !gradient && <Check />}Eigene Farbe
+        </button>
+        <button aria-pressed={!!gradient} onClick={() => choose({ gradient: true })}>
+          {gradient && <Check />}Verlauf
+        </button>
+      </div>
+      <div class="color-stops">
+        <input
+          type="color"
+          aria-label="Hintergrundfarbe"
+          title="Hintergrundfarbe"
+          value={start}
+          onInput={(e) => choose({ color: e.currentTarget.value, gradient: !!gradient })}
+        />
+        <Artwork art="color" palette={{ ...draft, gradient: !!gradient }} />
+        {gradient && (
+          <>
+            <input
+              type="color"
+              aria-label="Endfarbe"
+              title="Endfarbe"
+              value={end}
+              onInput={(e) => choose({ endColor: e.currentTarget.value })}
+            />
+            <button
+              class="icon"
+              aria-label="Farben tauschen"
+              title="Farben tauschen"
+              onClick={() => choose({ color: end, endColor: start })}
+            >
+              <ArrowLeftRight />
+            </button>
+          </>
+        )}
+      </div>
+      {gradient && (
+        <label class="angle">
+          Richtung
+          <input
+            type="range"
+            min="0"
+            max="360"
+            value={angle}
+            aria-label="Richtung"
+            aria-valuetext={angle + ' Grad'}
+            onInput={(e) => choose({ angle: e.currentTarget.valueAsNumber })}
+          />
+          <span>{angle}°</span>
+        </label>
+      )}
     </div>
   );
 }
@@ -216,7 +293,7 @@ export function ProfileButton({
         class={edit ? 'icon edit-art' : 'icon avatar'}
         disabled={!account.ready && !account.failed}
         aria-label={title}
-        title={title}
+        title={account.ready ? title + ' · Farben, Schrift und Überschriften anpassen' : title}
         aria-haspopup="dialog"
         onClick={() => (account.failed ? account.reload() : show(true))}
       >
@@ -224,7 +301,7 @@ export function ProfileButton({
           <Pencil />
         ) : (
           <span aria-hidden="true">
-            <Artwork art={account.value.art} color={account.value.color} url={account.url} />
+            <Artwork art={account.value.art} palette={account.value} url={account.url} />
           </span>
         )}
       </button>
@@ -304,21 +381,7 @@ function Preferences({ account, close }: { account: AccountProfile; close: () =>
             </button>
           ))}
         </div>
-        <div class="row custom-color">
-          <button
-            aria-pressed={draft.art === 'color'}
-            onClick={() => set({ ...draft, art: 'color' })}
-          >
-            {draft.art === 'color' && <Check />}Eigene Farbe
-          </button>
-          <input
-            aria-label="Hintergrundfarbe"
-            type="color"
-            value={draft.color ?? '#464984'}
-            onInput={(e) => set({ ...draft, art: 'color', color: e.currentTarget.value })}
-          />
-          {draft.art === 'color' && <Artwork art="color" color={draft.color} />}
-        </div>
+        <ColorPicker draft={draft} set={set} />
         <div class="row">
           {draft.photo && (
             <button
@@ -379,7 +442,30 @@ function Preferences({ account, close }: { account: AccountProfile; close: () =>
         {more && palette(moreColors)}
       </fieldset>
       <fieldset disabled={busy}>
-        <legend>Editor</legend>
+        <legend>Lesen und Schreiben</legend>
+        <label>
+          Schrift für Einträge und Notizen
+          <select
+            data-font={draft.font ?? 'sans'}
+            value={draft.font ?? 'sans'}
+            onChange={(e) => {
+              const font = e.currentTarget.value;
+              set({ ...draft, font: font === 'mono' || font === 'serif' ? font : 'sans' });
+            }}
+          >
+            <option value="sans">DM Sans</option>
+            <option value="serif">Source Serif 4</option>
+            <option value="mono">IBM Plex Mono</option>
+          </select>
+        </label>
+        <label class="row">
+          <input
+            type="checkbox"
+            checked={draft.serifHeadings}
+            onChange={(e) => set({ ...draft, serifHeadings: e.currentTarget.checked })}
+          />
+          App-Überschriften mit Serifen
+        </label>
         <label>
           Standardeditor
           <select

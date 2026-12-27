@@ -206,6 +206,11 @@ Er prüft die wichtigsten Textkontraste für alle zehn Paletten, blockierte
 Kalendertasten im Dialog, CSRF, veraltete Revisionen und ungültige Bilder.
 Die Desktop- und Mobilansicht werden in Chrome mit Testkonten geprüft.
 
+Der Test „gradient, typography“ prüft den Farbtausch, den Winkel und die
+Schriftwahl nach dem Neuladen. Für jede Schrift prüft er Fett, Kursiv,
+Durchstreichen, Zitate, Inline-Code und Codeblöcke im visuellen Editor
+und in der Leseansicht sowie den unveränderten Markdown-Quelltext.
+
 Der Test „visual defaults“ prüft den Start ohne Tastaturfokus, das Umschalten
 der Großansicht, die Größenänderung mit Pfeiltasten und die Maße nach dem
 Neuladen. Er speichert eine eigene Hintergrundfarbe und eine zusätzliche

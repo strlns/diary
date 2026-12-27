@@ -263,7 +263,7 @@ function App() {
       <div class="welcome">
         {user && (
           <div class="art">
-            <Artwork art={account.value.art} color={account.value.color} url={account.url} />
+            <Artwork art={account.value.art} palette={account.value} url={account.url} />
             <Brand />
             <ProfileButton account={account} edit />
           </div>

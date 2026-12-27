@@ -210,10 +210,18 @@ final class ApiController
         $art = $input['art'] ?? null;
         $scheme = $input['scheme'] ?? null;
         $color = $input['color'] ?? $current['color'] ?? '#464984';
+        $gradient = $input['gradient'] ?? $current['gradient'] ?? false;
+        $endColor = $input['endColor'] ?? $current['endColor'] ?? '#e59ba9';
+        $serifHeadings = $input['serifHeadings'] ?? $current['serifHeadings'] ?? false;
+        $font = $input['font'] ?? $current['font'] ?? 'sans';
+        $angle = $input['angle'] ?? $current['angle'] ?? 135;
         $tabMode = $input['tabMode'] ?? $current['tabMode'];
         $defaultEditor = $input['defaultEditor'] ?? $current['defaultEditor'];
         $readOlderEntries = $input['readOlderEntries'] ?? $current['readOlderEntries'];
         if (!is_string($color) || !preg_match('/^#[a-fA-F0-9]{6}$/D', $color) ||
+            !is_bool($gradient) || !is_string($endColor) || !preg_match('/^#[a-fA-F0-9]{6}$/D', $endColor) ||
+            !is_bool($serifHeadings) || !in_array($font, ['sans', 'serif', 'mono'], true) ||
+            !is_int($angle) || $angle < 0 || $angle > 360 ||
             !in_array($tabMode, ['cursor','line'], true) ||
             !in_array($defaultEditor, ['visual','source'], true) || !is_bool($readOlderEntries) ||
             !in_array($art, ['lake','dawn','aurora','coast','desert','forest','peaks','orbit','photo','color'], true) ||
@@ -235,7 +243,20 @@ final class ApiController
             }
             $photo = base64_encode($jpeg);
         }
-        $settings = json_encode(compact('art', 'scheme', 'photo', 'tabMode', 'color', 'defaultEditor', 'readOlderEntries'), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        $settings = json_encode(compact(
+            'art',
+            'scheme',
+            'photo',
+            'tabMode',
+            'color',
+            'gradient',
+            'endColor',
+            'angle',
+            'font',
+            'serifHeadings',
+            'defaultEditor',
+            'readOlderEntries'
+        ), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
         $saved = $revision === 0
             ? $this->storage->query('INSERT INTO profiles VALUES (?,1,?) ON CONFLICT(user_id) DO NOTHING', [$user,$settings])
             : $this->storage->query(

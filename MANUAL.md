@@ -2,19 +2,27 @@
 
 ## Profil und Farben
 
-Nach dem Login über den Stift am Willkommensbild oder in der App über die
-Avatar beim Benutzernamen öffnen. Auf Touchscreens ist der Stift immer
-sichtbar. Zur Wahl stehen acht Motive, ein eigenes Bild oder eine eigene
-Hintergrundfarbe mit leichtem Verlauf. Der Browser schlägt ein passendes
-Farbschema vor. Über „…“ erscheinen fünf weitere Paletten. Eine manuelle Auswahl bleibt
-bei einem Bildwechsel erhalten. Erst „Speichern“ übernimmt die Änderungen.
+Öffne das Profil am Willkommensbild über den Stift oder in der App über
+dein Profilbild. Auf Touchscreens ist der Stift immer sichtbar. Zur Wahl
+stehen acht Motive, ein eigenes Bild, eine Farbe mit automatischer Schattierung
+und ein eigener Verlauf. Unter „Verlauf“ kannst du zwei Farben auswählen,
+sie tauschen und die Richtung einstellen. Der Balken zeigt die Vorschau.
+Bei Verläufen schlägt der Browser anhand der Startfarbe ein Farbschema vor.
+Über „…“ erscheinen fünf weitere Paletten. Eine manuelle Auswahl bleibt
+bei einem Bildwechsel erhalten.
+
+Unter „Lesen und Schreiben“ wählst du DM Sans, Source Serif 4 oder IBM Plex Mono
+für Einträge und Notizen. Code bleibt in IBM Plex Mono. „App-Überschriften mit
+Serifen“ ändert unabhängig davon die Überschriften der Oberfläche. Deine
+Markdown-Texte bleiben unverändert. Alle Schriften werden lokal geladen.
+Erst „Speichern“ übernimmt die Änderungen.
 
 **Das Willkommensbild ist außerhalb des Tresors sichtbar.** Wähle dafür
 ein unempfindliches Bild. Der Browser verkleinert ein JPEG oder PNG (bis
 16 MiB, 32 Megapixel) auf höchstens 1200 Pixel Kantenlänge und kodiert es
 als JPEG neu. Der Server speichert diese Kopie unverschlüsselt im Konto.
-Ein Standardmotiv oder eine Farbe auswählen und speichern entfernt das eigene Bild aus
-dem aktiven Profil. Das .diary-Backup enthält ausschließlich den Tresor
+Speicherst du ein Motiv, eine Farbe oder einen Verlauf, wird das eigene Bild
+aus dem aktiven Profil entfernt. Das .diary-Backup enthält ausschließlich den Tresor
 und dessen Anhänge. Das Serverbackup umfasst auch die Profile.
 
 ## Bedienung

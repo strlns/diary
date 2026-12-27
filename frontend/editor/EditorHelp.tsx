@@ -77,6 +77,10 @@ export function EditorHelp({ visual = false }: { visual?: boolean }) {
           )}
           <QuickGuide />
           <EditorTopics />
+          <p>
+            Über dein Profilbild kannst du unter „Lesen und Schreiben“ die Schrift für Einträge und
+            Notizen ändern und Serifen für App-Überschriften einschalten.
+          </p>
         </div>
       </dialog>
     </>

@@ -30,6 +30,62 @@ async function unlock(page: Page) {
   await button(page, 'Entsperren').click();
   await synced(page);
 }
+test('gradient, typography and Markdown survive mode changes and reload', async ({ page }) => {
+  await create(page, 'typography');
+  await button(page, 'MD bearbeiten').click();
+  const raw = page.getByLabel('Tagesrückblick', { exact: true });
+  const body =
+    '## Titel\n\n**Fett** und ~~weg~~\n\n> *Zitat* mit `Code`\n\n```js\nconst x = 1;\n```';
+  await raw.fill(body);
+  for (const [font, family] of [
+    ['serif', 'Source Serif 4'],
+    ['sans', 'DM Sans'],
+    ['mono', 'IBM Plex Mono'],
+  ]) {
+    await button(page, 'Profil und Farben').click();
+    if (font === 'serif') {
+      await button(page, 'Verlauf').click();
+      await page.getByLabel('Hintergrundfarbe').fill('#112233');
+      await page.getByLabel('Endfarbe').fill('#abcdef');
+      await button(page, 'Farben tauschen').click();
+      await page.getByLabel('Richtung', { exact: true }).press('Home');
+      await page.getByLabel('Richtung', { exact: true }).press('ArrowRight');
+      await page.getByLabel('App-Überschriften mit Serifen').check();
+    }
+    await page.getByLabel('Schrift für Einträge und Notizen').selectOption(font);
+    await button(page, 'Speichern').click();
+    await expect(page.locator('.heading h1')).toHaveCSS('font-family', /Source Serif/);
+    for (const mode of ['Visuell', 'Lesen']) {
+      await button(page, mode).click();
+      const article = page.locator('.journal-markdown article').first();
+      await expect(article).toHaveCSS('font-family', new RegExp(family));
+      await expect(article.locator('h2')).toHaveCSS('font-family', /Space Grotesk/);
+      await expect(article.locator('strong,b')).toHaveCSS('font-weight', '700');
+      await expect(article.locator('s,del,strike')).toHaveCSS(
+        'text-decoration-line',
+        'line-through',
+      );
+      await expect(article.locator('blockquote em,blockquote i')).toHaveCSS('font-style', 'italic');
+      await expect(article.locator('blockquote code')).toHaveCSS('font-family', /IBM Plex Mono/);
+      await expect(article.locator('pre')).toContainText('const x = 1;');
+      await expect(article.locator('pre code')).toHaveCSS('font-family', /IBM Plex Mono/);
+    }
+    await button(page, 'MD bearbeiten').click();
+    await expect(raw).toHaveValue(body);
+  }
+  await synced(page);
+  await page.reload();
+  await expect(page.locator('.art .color')).toHaveCSS(
+    'background-image',
+    'linear-gradient(1deg, rgb(171, 205, 239), rgb(17, 34, 51))',
+  );
+  await unlock(page);
+  await expect(page.locator('html')).toHaveAttribute('data-font', 'mono');
+  await expect(page.locator('.heading h1')).toHaveCSS('font-family', /Source Serif/);
+  await button(page, 'MD bearbeiten').click();
+  await expect(raw).toHaveValue(body);
+});
+
 test('visual defaults, desktop layout, full editor and saved appearance', async ({
   page,
 }, info) => {
@@ -1693,6 +1749,17 @@ test('profile artwork, automatic palette, contrast and account isolation', async
   expect((await page.request.get('/api/profile')).status()).toBe(403);
   const put = (data: object) =>
     page.request.put('/api/profile', { headers: { 'X-CSRF-Token': csrf }, data });
+  for (const invalid of [
+    { font: 'other' },
+    { serifHeadings: 1 },
+    { angle: 361 },
+    { gradient: 1 },
+    { endColor: 'url(unsafe)' },
+  ]) {
+    expect((await put({ art: 'color', scheme: 'auto', revision: 2, ...invalid })).status()).toBe(
+      400,
+    );
+  }
   expect((await put({ art: 'lake', scheme: 'auto', revision: 0 })).status()).toBe(409);
   expect(
     (await put({ art: 'color', scheme: 'auto', color: 'url(unsafe)', revision: 2 })).status(),

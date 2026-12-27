@@ -41,6 +41,7 @@ for (const name of [
   'datephone',
   'extract',
   'profile',
+  'typography',
   'otherprofile',
   'datecopy',
   'sizes',
