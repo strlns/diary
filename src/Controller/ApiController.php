@@ -456,8 +456,8 @@ final class ApiController
 
     private function rejectSize(): Response
     {
-        \diary_log('[diary] Upload in PHP abgewiesen (HTTP 413, maximal 32 MiB).');
-        return $this->json(['error' => 'Tresor zu groß (maximal 32 MiB).'], 413, ['X-Diary-Upload-Error' => 'size']);
+        \diary_log('[diary] Upload in PHP abgewiesen (HTTP 413, maximal 33 MiB).');
+        return $this->json(['error' => 'Tresor zu groß (maximal 33 MiB).'], 413, ['X-Diary-Upload-Error' => 'size']);
     }
 
     private function upload(Request $request): Response

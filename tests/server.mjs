@@ -80,7 +80,7 @@ const child = spawn(
   'php',
   [
     '-d',
-    'post_max_size=32M',
+    'post_max_size=34M',
     '-d',
     'memory_limit=256M',
     '-S',

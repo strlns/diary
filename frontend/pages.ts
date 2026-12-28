@@ -1,7 +1,7 @@
 import type { Bytes, Secret } from './crypto.ts';
+import { pageSize as page, maxPages, containerLimit } from './vaultLimits.ts';
 
 const magic = new TextEncoder().encode('DIARY002');
-const page = 4096;
 const record = 12 + page + 16;
 const header = 52;
 const offset = (index: number) => header + index * record;
@@ -12,6 +12,7 @@ export type PageState = { plain: Bytes; bytes: Bytes };
 export function paged(bytes: Bytes) {
   return (
     bytes.length >= offset(1) &&
+    count(bytes) <= maxPages &&
     Number.isInteger(count(bytes)) &&
     magic.every((b, i) => bytes[i] === b)
   );
@@ -49,7 +50,7 @@ async function batches(length: number, work: (i: number) => Promise<void>) {
 
 export async function sealPages(secret: Secret, plain: Bytes, previous?: PageState) {
   const length = plain.length / page;
-  if (!Number.isInteger(length) || !length || offset(length) > 32 * 1024 * 1024)
+  if (!Number.isInteger(length) || !length || length > maxPages || offset(length) > containerLimit)
     throw Error('Ungültige Tresorgröße.');
   const bytes = new Uint8Array(offset(length));
   bytes.set(magic);

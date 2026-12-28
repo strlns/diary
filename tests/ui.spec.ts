@@ -664,7 +664,8 @@ test('restore only after password, SQLite checks and confirmation', async ({ pag
   };
   await submit('bad');
   await expect(page.getByRole('alert')).toContainText('Passwort falsch');
-  const { derive, seal, unseal } = await import('../frontend/crypto');
+  const { derive, unseal } = await import('../frontend/crypto');
+  const { seal } = await import('./legacy');
   await submit(pass, Buffer.from(await seal(await derive(pass), new Uint8Array(4096))));
   await expect(page.getByRole('alert')).toContainText('SQLite-Struktur');
   page.once('dialog', (d) => d.dismiss());
@@ -1169,9 +1170,13 @@ test('full vault rejects growth and exports a restorable encrypted backup', asyn
   page,
 }, info) => {
   test.setTimeout(90000);
-  const { unseal, seal } = await import('../frontend/crypto');
+  const { unseal } = await import('../frontend/crypto');
   const { writeFile } = await import('node:fs/promises');
+  const documentResponse = page.waitForResponse((r) => r.request().resourceType() === 'document');
   await create(page, 'fullvault');
+  expect((await documentResponse).headers()['content-security-policy']).toContain(
+    "'wasm-unsafe-eval'",
+  );
   await button(page, 'MD bearbeiten').click();
   const review = page.getByLabel('Tagesrückblick', { exact: true });
   await review.fill('Letzter gültiger Stand');
@@ -1183,7 +1188,7 @@ test('full vault rejects growth and exports a restorable encrypted backup', asyn
   const db = new SQL.Database(seed.plain);
   db.run('ALTER TABLE notes DROP COLUMN link_id; PRAGMA user_version=3;');
   const used = Number(db.exec('PRAGMA page_count')[0].values[0][0]);
-  // One overflow page carries 4092 bytes. Leave no spare pages for an expanding entry.
+  // Fill the legacy container to its limit. DIARY002 has room for one more page.
   db.run("INSERT INTO notes(title,body) VALUES ('Test',printf('%.*c',?, 'X'))", [
     (8191 - used) * 4092,
   ]);
@@ -1191,6 +1196,7 @@ test('full vault rejects growth and exports a restorable encrypted backup', asyn
   db.close();
   expect(plain.length).toBe(8191 * 4096);
   const path = info.outputPath('full.diary');
+  const { seal } = await import('./legacy');
   await writeFile(path, await seal(seed.secret, plain));
   async function restore(file: string) {
     await page.getByLabel('Backup-Datei').setInputFiles(file);
@@ -1208,13 +1214,17 @@ test('full vault rejects growth and exports a restorable encrypted backup', asyn
   const response = await report;
   expect(response.status()).toBe(204);
   expect(response.request().postData()).toBeNull();
+  await expect(page.getByText(/Tresor zu mindestens 90/)).toBeVisible();
   await review.fill('X'.repeat(16000));
+  await expect(page.getByLabel(/Abgewiesener Text zum Kopieren/)).toHaveValue('X'.repeat(16000));
   await expect(page.getByRole('alert')).toContainText('Tresor voll');
   await expect(review).toHaveValue('Letzter gültiger Stand');
   const rescue = page.waitForEvent('download');
   await button(page, 'Backup exportieren').click();
   const file = await (await rescue).path();
-  const saved = await unseal(new Uint8Array(await readFile(file)), pass);
+  const exported = await readFile(file);
+  expect(exported.subarray(0, 8).toString()).toBe('DIARY002');
+  const saved = await unseal(new Uint8Array(exported), pass);
   expect(saved.plain.length).toBe(8191 * 4096);
   const check = new SQL.Database(saved.plain);
   expect(check.exec('PRAGMA integrity_check')[0].values[0][0]).toBe('ok');
@@ -1230,6 +1240,29 @@ test('full vault rejects growth and exports a restorable encrypted backup', asyn
   await unlock(page);
   await button(page, 'MD bearbeiten').click();
   await expect(review).toHaveValue('Letzter gültiger Stand');
+  const delta = page.waitForRequest(
+    (r) => r.url().endsWith('/api/vault') && r.method() === 'PATCH',
+  );
+  await review.fill('Letzter gültiger Punkt');
+  expect((await delta).postDataBuffer()?.length).toBe(4184);
+  await synced(page);
+  const growth = page.waitForRequest(
+    (r) => r.url().endsWith('/api/vault') && r.method() === 'PATCH',
+  );
+  const last = 'x'.repeat(5000);
+  await review.fill(last);
+  expect((await growth).postDataBuffer()?.readUInt32BE(52)).toBe(8192);
+  await synced(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await review.fill(last.repeat(2));
+  await expect(page.getByRole('alert')).toContainText('Tresor voll');
+  await expect(review).toHaveValue(last);
+  await expect(page.getByLabel(/Abgewiesener Text zum Kopieren/)).toHaveValue(last.repeat(2));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.reload();
+  await unlock(page);
+  await button(page, 'MD bearbeiten').click();
+  await expect(review).toHaveValue(last);
 });
 
 test('note links retain their target, refresh their label and respect deletion', async ({

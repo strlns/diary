@@ -7,7 +7,8 @@ namespace Diary;
 /** The server handles opaque bytes only. Authentication takes place in the browser. */
 final class Vault
 {
-    public const MAX_BYTES = 33554432;
+    public const MAX_BYTES = 34603008;
+    private const MAX_PAGES = 8192;
     private const HEADER = 52;
     private const RECORD = 4124;
     private const PATCH_HEADER = 56;
@@ -16,24 +17,23 @@ final class Vault
     public static function valid(string $data): bool
     {
         $size = strlen($data) - self::HEADER;
-        return $size > 0 && strlen($data) <= self::MAX_BYTES && (
-            (str_starts_with($data, 'DIARY001') && $size % 4096 === 0)
-            || (str_starts_with($data, 'DIARY002') && $size % self::RECORD === 0)
-        );
+        return $size > 0 && strlen($data) <= self::MAX_BYTES
+            && str_starts_with($data, 'DIARY002')
+            && $size <= self::MAX_PAGES * self::RECORD && $size % self::RECORD === 0;
     }
 
     /** Apply a sorted set of complete records while holding the revision write lock. */
     public static function apply(string $base, string $patch): ?string
     {
-        if (strlen($patch) < self::PATCH_HEADER || (strlen($patch) - self::PATCH_HEADER) % self::PATCH_RECORD
-            || !self::valid($base) || !str_starts_with($base, 'DIARY002')
+        if (strlen($patch) > self::MAX_BYTES || strlen($patch) < self::PATCH_HEADER || (strlen($patch) - self::PATCH_HEADER) % self::PATCH_RECORD
+            || !self::valid($base)
             || substr($base, 0, 24) !== substr($patch, 0, 24)) {
             return null;
         }
 
         $count = unpack('N', $patch, self::HEADER)[1] ?? 0;
         $end = self::HEADER + $count * self::RECORD;
-        if (!$count || $end > self::MAX_BYTES) {
+        if (!$count || $count > self::MAX_PAGES || $end > self::MAX_BYTES) {
             return null;
         }
         $output = substr($patch, 0, self::HEADER);

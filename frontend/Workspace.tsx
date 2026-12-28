@@ -131,12 +131,14 @@ export function Workspace({
   const [status, update] = useState(sync.status);
   const [busy, block] = useState(false);
   const [error, fail] = useState('');
+  const [rejectedText, showRejected] = useState<string>();
   useLayoutEffect(() => {
     book.changed = () => {
       scan.abort();
       sync.change();
     };
-    book.rejected = (reason) => {
+    book.rejected = (reason, text) => {
+      if (text) showRejected(text);
       fail(reason);
       update(sync.status);
       window.scrollTo(0, 0);
@@ -207,6 +209,7 @@ export function Workspace({
     scan.abort();
     locking.current = true;
     fail('');
+    showRejected(undefined);
     cover(true);
   }
   useLayoutEffect(() => {
@@ -447,6 +450,26 @@ export function Workspace({
             </header>
           )}
           {updateAvailable && <UpdateNotice reload={reload} />}
+          {book.nearlyFull && (
+            <p class="muted">
+              Tresor zu mindestens 90 % belegt. Bitte bald ein Backup sichern und Platz schaffen.
+            </p>
+          )}
+          {rejectedText && (
+            <div class="stack panel">
+              <label>
+                Abgewiesener Text zum Kopieren (fehlt im Backup und verfällt beim Sperren)
+                <textarea
+                  readOnly
+                  autoComplete="off"
+                  spellcheck={false}
+                  rows={3}
+                  value={rejectedText}
+                />
+              </label>
+              <button onClick={() => showRejected(undefined)}>Abgewiesenen Text verwerfen</button>
+            </div>
+          )}
           {(error || status.error) && (
             <div role="alert" class="alert">
               {error || status.error}

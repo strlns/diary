@@ -154,7 +154,7 @@ ein blockiertes Verschlüsseln, überlappende Eingaben, einen verzögerten
 Upload, eine verlorene Bestätigung, zwei Tabs und das Sperren vor Ablauf
 des Timers. Die lokale Sicherung wird weiterhin nach 250 ms angestoßen.
 
-Mit PHP 8.6.1 auf diesem Mac ergaben sich bei 256M memory_limit zwei
+Bei der früheren Grenze von 32 MiB ergaben sich mit PHP 8.6.1 und 256M memory_limit zwei
 verschiedene Ergebnisse.
 
 - PHP-FPM las mit post_max_size=8M über einen privaten FastCGI-Socket
@@ -165,12 +165,42 @@ verschiedene Ergebnisse.
   8136 Seiten und einen PATCH mit 8127 geänderten Seiten. Der danach
   heruntergeladene Stand wird byteweise geprüft.
 
-Der UI-Test erzeugt aus einem echten Testexport einen Tresor mit 8191
+Mit der neuen Containergrenze von 33 MiB und `post_max_size=34M` bestand
+der API-Test am lokalen PHP-Server mit 8192 Seiten per PUT und 8183
+geänderten Seiten per PATCH. Der Download stimmt byteweise überein.
+Neue DIARY001-Uploads, 8193 Seiten und mehr als 33 MiB wurden abgewiesen.
+Der Apache- und Proxy-Pfad beim Hoster ist separat zu prüfen.
+
+Der UI-Test erzeugt aus einem echten Testexport einen DIARY001-Tresor mit 8191
 SQLite-Seiten, simuliert HTTP 413 und versucht eine zu große Eingabe.
 Er exportiert die letzte gültige Fassung über die Fehlermeldung, prüft
 Entschlüsselung, SQLite-Integrität und Inhalt, wiederholt den Upload und
-spielt die Rettungsdatei über die UI wieder ein. Zum Schluss lädt er
-die Seite neu und entsperrt den Tresor.
+spielt die DIARY002-Rettungsdatei über die UI wieder ein. Nach Reload
+und Entsperren benötigt eine gleich lange Änderung 4184 Bytes per PATCH.
+Ein weiterer PATCH erweitert die Datei auf 8192 Seiten. Bei 390 Pixel Breite
+bleibt eine abgewiesene Eingabe kopierbar. Nach erneutem Laden ist der
+letzte gültige Text vorhanden.
+
+## Größenvergleich für Tagesrückblicke
+
+`node --test tests/entry.test.mjs tests/crypto.test.mjs` prüft mit
+synthetischen SQLite-Daten unter Node 24 die Containergrenzen, UTF-8,
+leere und identische Eingaben, Überlaufseiten und PATCH-Größen.
+Bei 8136, 8137, 8191 und 8192 Seiten ergibt eine geänderte Seite jeweils
+4184 Bytes. Die Messung verwendet die echte Verschlüsselung ohne HTTP.
+
+Der Vergleich verwendet 30 Einträge und zwölf Änderungen am selben Tag.
+Abwechselnd werden zwei ASCII-Zeichen durch ein gleich langes UTF-8-Zeichen
+ersetzt und ein Zeichen angehängt. Jeder Stand gilt sofort als bestätigt.
+
+| Zeichen je Eintrag zu Beginn | Vorher in Bytes | Jetzt in Bytes |
+| ---------------------------: | --------------: | -------------: |
+|                          100 |          99.744 |         74.976 |
+|                       50.000 |         624.000 |        376.320 |
+
+Die Werte hängen von der Seitenbelegung und den Eingaben ab. Die zusätzliche
+SQL-Abfrage kostet Rechenzeit. Diese Messung belegt keine Beschleunigung
+auf Mobilgeräten und keine Verringerung des Energieverbrauchs.
 
 ## Frühere Messung der Synchronisation
 

@@ -1,3 +1,5 @@
+import { writeEntry } from './entry';
+import { databaseLimit, maxPages } from './vaultLimits';
 import { checkImages, type ImageMeta, type Pending } from './images';
 import emoji from './emoji.tsv?raw';
 import initSqlJs, { type Database, type SqlValue } from 'sql.js';
@@ -88,7 +90,7 @@ function migrate(db: Database, version: number, target = 4) {
 function settings(db: Database) {
   // sql.js reopens the connection on export().
   db.run(
-    'PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON; PRAGMA max_page_count=8191;',
+    `PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON; PRAGMA max_page_count=${maxPages};`,
   );
 }
 function scalar(db: Database, sql: string) {
@@ -99,6 +101,7 @@ function schema(db: Database) {
 }
 
 export async function openDatabase(data?: Bytes) {
+  if (data && data.length > databaseLimit) throw Error('SQLite-Datei größer als 32 MiB.');
   const SQL = await initSqlJs({ locateFile: () => wasm });
   const db = new SQL.Database(data);
   try {
@@ -172,9 +175,17 @@ export async function openDatabase(data?: Bytes) {
 export class Book {
   private db: Database;
   changed = () => {};
-  rejected: (reason: string) => void = () => {};
+  rejected: (reason: string, text?: string) => void = () => {};
   constructor(db: Database) {
     this.db = db;
+    this.checkCapacity();
+  }
+  nearlyFull = false;
+  private checkCapacity() {
+    const pages = Number(scalar(this.db, 'PRAGMA page_count'));
+    this.nearlyFull =
+      pages >= maxPages * 0.9 &&
+      pages - Number(scalar(this.db, 'PRAGMA freelist_count')) >= maxPages * 0.9;
   }
   close() {
     this.changed = () => {};
@@ -183,6 +194,7 @@ export class Book {
   snapshot() {
     const data = this.db.export();
     settings(this.db);
+    this.checkCapacity();
     return data as Bytes;
   }
   private read<T>(sql: string, params: SqlValue[] = []) {
@@ -200,22 +212,23 @@ export class Book {
       this.db.run(sql, params);
     });
   }
-  private update(work: () => void) {
+  private update(work: () => void | boolean, text?: string) {
     try {
-      work();
+      if (work() === false) return true;
     } catch (error) {
       const full = error instanceof Error && error.message.includes('database or disk is full');
       this.rejected(
         full
           ? 'Tresor voll (32 MiB). Die letzte Änderung wurde abgewiesen. Das Backup enthält alle zuvor gespeicherten Daten. Exportiere es, bevor du Platz schaffst.'
           : 'Änderung nicht übernommen. Eingabe und Speicherplatz prüfen (max. 32 MiB).',
+        text,
       );
       return false;
     }
     this.changed();
     return true;
   }
-  private transaction(work: () => void) {
+  private transaction(work: () => void, text?: string) {
     return this.update(() => {
       this.db.run('BEGIN');
       try {
@@ -229,7 +242,7 @@ export class Book {
         }
         throw error;
       }
-    });
+    }, text);
   }
   fields() {
     return this.read<Field>('SELECT * FROM fields ORDER BY position,id');
@@ -268,7 +281,7 @@ export class Book {
     );
   }
   setEntry(day: string, body: string) {
-    return this.write('INSERT OR REPLACE INTO entries(day,body) VALUES (?,?)', [day, body]);
+    return this.update(() => writeEntry(this.db, day, body), body);
   }
   answers(day: string) {
     return this.read<Answer>('SELECT * FROM answers WHERE day=?', [day]);
@@ -412,7 +425,7 @@ export class Book {
     return this.transaction(() => {
       this.db.run('UPDATE notes SET body=? WHERE id=?', [body, id]);
       this.rememberNote(id);
-    });
+    }, body);
   }
   saveNote(title: string, folder: string, body: string, id?: number) {
     let row = id;

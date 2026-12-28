@@ -272,10 +272,14 @@ kann gesperrt oder gelöscht werden.
 
 Bei einem Fehler zuerst den lokalen Stand über „Backup exportieren“ sichern.
 Auch wenn der Server den Upload mit HTTP 413 abweist, wird das verschlüsselte
-Backup direkt im Browser erzeugt. Wenn SQLite bei 8191 Seiten keinen Platz
+Backup direkt im Browser erzeugt. Ab 90 % belegten SQLite-Seiten erscheint
+ein Hinweis. Freie Seiten innerhalb der Datei zählen dabei als verfügbar.
+Wenn SQLite bei 8192 Seiten (32 MiB) keinen Platz
 mehr findet, enthält der Export den letzten gültigen Stand einschließlich
 lokaler, noch nicht hochgeladener Änderungen. Eine ausdrücklich abgewiesene
-Eingabe fehlt darin. Bei vollem Tresor vor dem Löschen von Notizen den Download prüfen.
+Eingabe fehlt darin. Abgewiesene Tages- und Notiztexte kannst du bis zum
+Sperren aus dem eingeblendeten Textfeld kopieren. Eine weitere abgewiesene
+Eingabe ersetzt den Text im Feld. Bei vollem Tresor vor dem Löschen von Notizen den Download prüfen.
 Gelöschte Daten geben Platz innerhalb von SQLite frei. Die Datei selbst kann groß bleiben.
 
 Nach Neuladen und Anmeldung ist eine lokale Sicherung am Zeitstempel wählbar.
@@ -367,10 +371,10 @@ alle Einträge, Felder und Notizen.
   Der Import prüft jedes Bild vor der Bestätigung. Anschließend werden alle
   Dateien vor dem Tresor bereitgestellt. Alte Clients können Schema 5 und
   Bildbackups nicht lesen.
-- `DIARY001` ist das vollständige Backup ohne Bilder. 8 ASCII-Bytes, Salz, IV, danach
+- `DIARY001` wird nur noch gelesen. 8 ASCII-Bytes, Salz, IV, danach
   die verschlüsselte SQLite-Datei samt Tag. Die ersten 36 Bytes sind
   authentifizierte Zusatzdaten. Maximal 32 MiB inklusive Hülle.
-- `DIARY002` ist das Synchronisationsformat. 8 ASCII-Bytes, Salz, IV und
+- `DIARY002` ist das Format für neue Tresore und Backups. 8 ASCII-Bytes, Salz, IV und
   ein Tag über eine leere Nachricht mit den ersten 36 Bytes und der geordneten
   Folge aller Seiten-IVs und -Tags als Zusatzdaten. Danach je Seite 12 Bytes
   IV, 4096 Bytes Geheimtext und 16 Bytes Tag. Jede Seite bindet Format, Salz
@@ -381,8 +385,10 @@ alle Einträge, Felder und Notizen.
 - PATCH überträgt den neuen 52-Byte-Kopf, die neue Seitenzahl und sortierte
   Paare aus Index und verschlüsseltem Seitensatz. Zahlen sind uint32 Big Endian.
   Die Basis ist der letzte bestätigte Serverstand. Erstübertragung, Restore und
-  ungünstige Deltas verwenden PUT. Über 8136 Seiten bleibt bis zur 32-MiB-Grenze
-  nur das vollständige Format möglich. PHP kann nur die äußere Struktur prüfen.
+  ungünstige Deltas verwenden PUT. Beim ersten Speichern eines alten Tresors
+  erfolgt einmalig ein PUT im neuen Format. Auch bei 8192 Seiten bleibt PATCH
+  möglich. Für den verschlüsselten Tresor und die Uploads gilt eine Grenze von
+  33 MiB. Bildanhänge haben eigene Limits. PHP kann nur die äußere Struktur prüfen.
   Die verwendete Kryptografie und das Protokoll wurden nicht unabhängig auditiert.
 - Der Server sieht Konto, Zeit, Dateigröße und welche Seiten sich ändern.
   Die App verhindert keine Rückgabe eines kompletten alten, gültigen Tresors

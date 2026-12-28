@@ -1,4 +1,5 @@
-import { limit, unseal, type Bytes } from './crypto';
+import { containerLimit as limit } from './vaultLimits';
+import { unseal, type Bytes } from './crypto';
 import { openDatabase } from './database';
 import { checkCipher, decodeImage, loadImage, quota, type ImageRef, type Pending } from './images';
 
@@ -39,7 +40,7 @@ export async function readBackup(file: File, pass: string) {
   const bundled = magic.every((v, i) => header[i] === v);
   if (bundled && (header.length !== 12 || file.size > 12 + limit + quota)) throw Error(incomplete);
   const size = bundled ? new DataView(header.buffer).getUint32(8) : file.size;
-  if (size > limit) throw Error('Datei größer als 32 MiB.');
+  if (size > limit) throw Error('Datei größer als 33 MiB.');
   let offset = bundled ? 12 : 0;
   const { plain } = await unseal(
     new Uint8Array(await file.slice(offset, offset + size).arrayBuffer()),

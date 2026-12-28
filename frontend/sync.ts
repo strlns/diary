@@ -3,7 +3,7 @@ import { imageChanges, publicRefs, publish, type ImageRef } from './images';
 import { download, upload, stageImages, HttpError } from './api';
 import { forget, keep, type Draft } from './cache';
 import { sealPages, type PageState } from './pages';
-import { derive, unseal, seal, type Secret, type Bytes } from './crypto';
+import { derive, unseal, type Secret, type Bytes } from './crypto';
 import type { Book } from './database';
 
 export type Status = {
@@ -83,7 +83,7 @@ export class Sync {
   async changePassword(old: string, next: string) {
     if (!(await this.flush(true)).clean) throw Error('Zuerst den aktuellen Stand synchronisieren.');
     // Check the active key locally, including after opening a recovery copy.
-    await unseal(await seal(this.secret, new Uint8Array(4096)), old);
+    await unseal(await sealPages(this.secret, new Uint8Array(4096)), old);
     const secret = await derive(next);
     if (this.closed || !this.status.clean) throw Error('Stand geändert. Bitte erneut versuchen.');
     this.secret = secret;
@@ -135,7 +135,7 @@ export class Sync {
     const pending = [...this.book.copies];
     return bundle(
       this.csrf,
-      await seal(this.secret, this.book.snapshot()),
+      await sealPages(this.secret, this.book.snapshot()),
       images,
       pending,
       progress,
@@ -173,11 +173,7 @@ export class Sync {
       const confirmed = new Set(this.baseImages.map((i) => i.id));
       const copies = this.book.copies.filter((i) => !confirmed.has(i.id));
       const plain = this.book.snapshot();
-      // Keep support for legacy backups within a few pages of the 32 MiB limit.
-      const bytes =
-        plain.length / 4096 > 8136
-          ? await seal(this.secret, plain)
-          : await sealPages(this.secret, plain, this.previous);
+      const bytes = await sealPages(this.secret, plain, this.previous);
       this.previous = { bytes, plain };
       const draft = {
         id: this.id,

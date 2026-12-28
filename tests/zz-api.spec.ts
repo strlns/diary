@@ -48,8 +48,8 @@ test('session, CSRF, size, revision, isolation, logout and rate limit', async ({
   expect((await request.post('/api/upload-limit')).status()).toBe(403);
   expect((await request.post('/api/upload-limit', { headers })).status()).toBe(204);
   expect((await request.get('/api/vault', { headers })).status()).toBe(204);
-  const data = Buffer.alloc(4148);
-  data.write('DIARY001');
+  const data = Buffer.alloc(52 + 4124);
+  data.write('DIARY002');
   const put = (body: Buffer, revision = '0') =>
     request.put('/api/vault', {
       data: body,
@@ -72,9 +72,12 @@ test('session, CSRF, size, revision, isolation, logout and rate limit', async ({
       await request.post('/api/image-changes', { headers, data: [['../other', '0'.repeat(64)]] })
     ).status(),
   ).toBe(400);
+  const legacy = Buffer.alloc(4148);
+  legacy.write('DIARY001');
+  expect((await put(legacy)).status()).toBe(400);
   expect((await put(data.subarray(0, 4147))).status()).toBe(400);
   expect((await put(Buffer.alloc(4148))).status()).toBe(400);
-  expect((await put(Buffer.alloc(32 * 1024 * 1024 + 1))).status()).toBe(413);
+  expect((await put(Buffer.alloc(33 * 1024 * 1024 + 1))).status()).toBe(413);
   expect((await put(data)).status()).toBe(200);
   const other = Buffer.from(data);
   other[40] = 4;
@@ -101,14 +104,19 @@ test('session, CSRF, size, revision, isolation, logout and rate limit', async ({
   expect(await (await request.get('/api/vault', { headers })).body()).toEqual(
     Buffer.concat([full, delta.subarray(60)]),
   );
-  // Exercise both upload methods just below the 32 MiB request limit.
-  const large = Buffer.alloc(52 + 8136 * 4124);
+  // Exercise both upload methods above the former 32 MiB request limit.
+  const large = Buffer.alloc(52 + 8192 * 4124);
   large.write('DIARY002');
+  expect((await put(Buffer.concat([large, Buffer.alloc(4124)]), '3')).status()).toBe(400);
+  const oversized = Buffer.alloc(56);
+  large.copy(oversized, 0, 0, 52);
+  oversized.writeUInt32BE(8193, 52);
+  expect((await patch(oversized, '3')).status()).toBe(400);
   expect((await put(large, '3')).status()).toBe(200);
-  const changes = Buffer.alloc(56 + 8127 * 4128);
+  const changes = Buffer.alloc(56 + 8183 * 4128);
   large.copy(changes, 0, 0, 52);
-  changes.writeUInt32BE(8136, 52);
-  for (let i = 0; i < 8127; i++) {
+  changes.writeUInt32BE(8192, 52);
+  for (let i = 0; i < 8183; i++) {
     changes.writeUInt32BE(i + 9, 56 + i * 4128);
     changes[56 + (i + 1) * 4128 - 1] = 123;
     large[52 + (i + 10) * 4124 - 1] = 123;

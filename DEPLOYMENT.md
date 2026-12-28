@@ -102,7 +102,8 @@ Die `.env` für das Deployment konfiguriert den lokalen Upload.
 
 - `php bin/console system:check` prüft den Datenpfad aus SSH-Sicht. Die App über HTTPS öffnen, um zusätzlich Web-PHP zu prüfen.
 - Bei D110 `open_basedir` und Leserechte prüfen. Bei D204 die Schreibrechte des PHP-FPM-Benutzers prüfen. Der Datenordner hat Modus `0700`, die SQLite-Datei `0600`. Fehlermeldungen stehen in `var/diary.log` oder im PHP-Fehlerlog der Domain.
-- Bei HTTP 413 zuerst den geöffneten Tresor exportieren und danach die Limits in Proxy und Webserver prüfen. Die App unterstützt verschlüsselte Tresore bis 32 MiB.
+- Bei HTTP 413 zuerst den geöffneten Tresor exportieren und danach die Limits in Proxy und Webserver prüfen. Für Tresore müssen PUT und PATCH bis 33 MiB (34.603.008 Bytes) durch Proxy, Apache und PHP gelangen. Die mitgelieferte Apache-Regel setzt diese Grenze. Für den lokalen PHP-Testserver verwenden wir `post_max_size=34M`. SQLite bleibt auf 32 MiB begrenzt.
+- Vor dem Update offene Tabs synchronisieren und anschließend neu laden. Vorhandene DIARY001-Tresore bleiben lesbar. Die API akzeptiert für neue Uploads nur DIARY002. Bei einer abgewiesenen Speicherung im alten Tab zuerst eine Rettungskopie exportieren.
 - Optionales HTTP Basic Auth deckt den ganzen Pfad `/diary/` einschließlich Assets und Manifest ab. Mit aktivem Schutz sollte ein Aufruf ohne Zugangsdaten HTTP 401 mit Basic-Challenge liefern.
 - Die Konsolenbefehle für Sicherung und Pflege stehen im [Handbuch](MANUAL.md#server-warten). Beispiele für die Serverkonfiguration liegen unter [Apache](examples/apache.conf) und [PHP-FPM](examples/fpm.conf).
 - Die [Sicherheitsprüfung](SECURITY-AUDIT.md#abnahme-vor-öffentlicher-freigabe) nennt die zusätzlichen Prüfungen am tatsächlichen Hostingziel.
