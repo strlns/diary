@@ -737,10 +737,9 @@ test('Markdown import, rename, export, delete, date shortcuts', async ({ page })
   await button(page, 'Speichern').click();
   await button(page, 'MD bearbeiten').click();
   await expect(page.getByLabel('Markdown', { exact: true })).toHaveText('## Überschrift');
-  await expect(button(page, 'Metadaten bearbeiten')).toHaveAttribute(
-    'title',
-    'Metadaten bearbeiten',
-  );
+  await button(page, 'Metadaten bearbeiten').hover();
+  await expect(page.locator('.action-tooltip')).toHaveText('Metadaten bearbeiten');
+  await expect(button(page, 'Metadaten bearbeiten')).not.toHaveAttribute('title');
   await button(page, 'Metadaten bearbeiten').click();
   await expect(page.getByRole('heading', { name: 'Metadaten bearbeiten' })).toBeVisible();
   await page.getByLabel('Titel').fill('Neu');
@@ -1626,6 +1625,31 @@ test('quiet date hints, mobile register and calendar tables', async ({ page }, i
   expect(issues).toEqual([]);
 });
 
+test('icon hints follow mouse and keyboard and close on Escape without moving focus', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const show = button(page, 'Passwort anzeigen');
+  const tip = page.locator('.action-tooltip');
+  await show.hover();
+  await expect(show).not.toHaveAttribute('title');
+  await expect(tip).toHaveText('Passwort anzeigen');
+  await tip.hover();
+  await expect(tip).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(tip).toHaveCount(0);
+  await page.locator('#login-password').focus();
+  await page.keyboard.press('Tab');
+  await expect(show).toBeFocused();
+  await expect(show).toHaveCSS('outline-style', 'solid');
+  await expect(tip).toHaveText('Passwort anzeigen');
+  await show.press('Escape');
+  await expect(tip).toHaveCount(0);
+  await expect(show).toBeFocused();
+  await show.press('Enter');
+  await expect(button(page, 'Passwort verbergen')).toBeFocused();
+});
+
 test.describe('mobile note editor', () => {
   test.use({ hasTouch: true, viewport: { width: 360, height: 800 } });
   test('tap a date in the second column and dismiss hints without inserting', async ({ page }) => {
@@ -1636,6 +1660,8 @@ test.describe('mobile note editor', () => {
     await button(page, 'Speichern').tap();
     await button(page, 'MD bearbeiten').tap();
     await button(page, 'Hilfe zum Editor').tap();
+    await expect(button(page, 'Hilfe schließen')).toBeVisible();
+    await expect(page.locator('.action-tooltip')).toHaveCount(0);
     await page.getByText('Datum und Wochentage').tap();
     await button(page, 'Hilfe schließen').tap();
     const editor = page.getByLabel('Markdown', { exact: true });
@@ -1659,7 +1685,7 @@ test.describe('mobile note editor', () => {
     await button(page, 'MD bearbeiten').tap();
     await editor.tap();
     await key.press('ControlOrMeta+a');
-    await button(page, 'Ausschneiden und in neue Notiz einfügen').tap();
+    await button(page, 'Auswahl verschieben').tap();
     await expect(page.locator('.selection-preview')).toContainText('Ort');
     await button(page, 'Abbrechen').tap();
     await expect(editor).toContainText('01.01.2032');
@@ -1678,14 +1704,14 @@ test('move three Markdown lines only on confirmation and preserve the source on 
     buffer: Buffer.from(lines.join('\r\n')),
   });
   const folder = page.getByRole('combobox', { name: 'Ordner', exact: true });
-  const leaveLink = page.getByRole('checkbox', { name: 'Link zur neuen Notiz hinterlassen' });
+  const leaveLink = page.getByRole('checkbox', { name: 'Link zur Zielnotiz hinterlassen' });
   await expect(leaveLink).toHaveCount(0);
   await folder.selectOption({ label: 'Neuer Ordner …' });
   await page.getByLabel('Ordnername').fill('Reise');
   await button(page, 'Speichern').click();
   await button(page, 'MD bearbeiten').click();
   const editor = page.getByLabel('Markdown', { exact: true });
-  const move = button(page, 'Ausschneiden und in neue Notiz einfügen');
+  const move = button(page, 'Auswahl verschieben');
   await editor.focus();
   const key = page.keyboard;
   await key.press('ControlOrMeta+a');
@@ -1713,6 +1739,9 @@ test('move three Markdown lines only on confirmation and preserve the source on 
   await page.getByLabel('Titel').fill('Quelle');
   await button(page, 'Speichern').click();
   await expect(page.getByRole('alert')).toContainText('schon');
+  await button(page, 'Abbrechen').click();
+  await expect(editor.locator('.cm-line')).toHaveText(lines);
+  await move.click();
   await page.getByLabel('Titel').fill('Einkauf');
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect
@@ -1757,6 +1786,34 @@ test('move three Markdown lines only on confirmation and preserve the source on 
   await page.locator('article').getByRole('button', { name: 'Packliste' }).click();
   await button(page, 'MD bearbeiten').click();
   await expect(editor.locator('.cm-line')).toHaveText([...lines.slice(1, 4), '']);
+  await editor.focus();
+  await key.press('ControlOrMeta+a');
+  await move.click();
+  const destination = page.getByRole('combobox', { name: 'Zielnotiz', exact: true });
+  await expect(destination.locator('option')).toHaveText([
+    'Neue Notiz …',
+    'Einkauf · Reise',
+    'Quelle · Reise',
+  ]);
+  await destination.selectOption({ label: 'Einkauf · Reise' });
+  await button(page, 'Abbrechen').click();
+  await expect(editor.locator('.cm-line')).toHaveText([...lines.slice(1, 4), '']);
+  await move.click();
+  await destination.selectOption({ label: 'Einkauf · Reise' });
+  await leaveLink.check();
+  await button(page, 'Speichern').click();
+  await button(page, 'MD bearbeiten').click();
+  const combined = [...lines.slice(1, 4), '', ...lines.slice(1, 4), ''];
+  await expect(editor.locator('.cm-line')).toHaveText(combined);
+  await synced(page);
+  await page.reload();
+  await unlock(page);
+  await button(page, 'Notizen').click();
+  await page.locator('.note-list button').filter({ hasText: 'Packliste' }).click();
+  await button(page, 'Lesen').click();
+  await page.locator('article').getByRole('button', { name: 'Einkauf' }).click();
+  await button(page, 'MD bearbeiten').click();
+  await expect(editor.locator('.cm-line')).toHaveText(combined);
 });
 
 test('profile artwork, automatic palette, contrast and account isolation', async ({
@@ -2705,12 +2762,12 @@ test('visual diary tools reuse link, date, image and note workflows', async ({ p
     selection.addRange(range);
   });
   await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe('Zum Verschieben');
-  const move = button(page, 'In neue Notiz verschieben');
+  const move = button(page, 'Auswahl verschieben');
   await expect(move).toBeVisible();
   await move.click();
   await expect(page.getByText('Inhalt zu Beginn: Zum Verschieben')).toBeVisible();
   await page.getByLabel('Titel', { exact: true }).fill('Auszug');
-  await page.getByLabel('Link zur neuen Notiz hinterlassen').check();
+  await page.getByLabel('Link zur Zielnotiz hinterlassen').check();
   await button(page, 'Speichern').click();
   expect(await exported()).toBe('Zum Verschieben');
   await page.locator('.note-list').getByRole('button', { name: 'Werkzeuge' }).click();
@@ -3289,6 +3346,12 @@ test.describe('mobile editor gestures', () => {
         true,
       );
     });
+    const touch = { pointerType: 'touch', isPrimary: true, pointerId: 7 };
+    await link.dispatchEvent('pointerdown', touch);
+    await page.waitForTimeout(450);
+    await link.dispatchEvent('pointerup', touch);
+    await expect(actions).toBeHidden();
+    await expect(page.locator('.action-tooltip')).toHaveCount(0);
     await link.tap();
     await expect(actions).toBeVisible();
     await actions.getByRole('button', { name: 'Link bearbeiten' }).tap();

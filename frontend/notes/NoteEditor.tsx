@@ -24,13 +24,7 @@ import {
   Redo2,
   Heading2,
 } from 'lucide-preact';
-import {
-  EditorView,
-  keymap,
-  highlightActiveLine,
-  placeholder,
-  type Command,
-} from '@codemirror/view';
+import { EditorView, keymap, highlightActiveLine, type Command } from '@codemirror/view';
 import { Annotation, EditorState, Prec } from '@codemirror/state';
 import {
   isolateHistory,
@@ -345,7 +339,6 @@ export function NoteEditor({
         EditorView.lineWrapping,
         highlightActiveLine(),
         history(),
-        placeholder('Schreib deine Gedanken auf …'),
         markdown({
           extensions: [GFM, legacyWiki],
           addKeymap: false,
@@ -446,7 +439,6 @@ export function NoteEditor({
       <button
         type="button"
         class="icon"
-        title={label}
         aria-label={label}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => run(command)}
@@ -532,8 +524,6 @@ export function NoteEditor({
               type="button"
               class="move-note"
               disabled={processing}
-              title="Ausschneiden und in neue Notiz einfügen"
-              aria-label="Ausschneiden und in neue Notiz einfügen"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
                 const state = editor.current!.state;
@@ -542,14 +532,13 @@ export function NoteEditor({
               }}
             >
               <Scissors />
-              In neue Notiz
+              Auswahl verschieben
             </button>
           )}
           <div class="tools" role="group" aria-label="Markdown-Werkzeuge">
             {tool('Wikilink', Link2, openPicker)}
             <button
               class="icon"
-              title="Datum einfügen"
               aria-label="Datum einfügen"
               aria-expanded={calendar}
               onClick={() => toggleCalendar(!calendar)}
@@ -558,7 +547,6 @@ export function NoteEditor({
             </button>
             <button
               class="icon"
-              title="Bild einfügen"
               aria-label="Bild einfügen"
               disabled={processing}
               onClick={() => input.current?.click()}
@@ -598,7 +586,6 @@ export function NoteEditor({
             aria-haspopup="dialog"
             disabled={!account.ready && !account.failed}
             aria-label={account.failed ? 'Profil erneut laden' : 'Editor-Einstellungen'}
-            title={account.failed ? 'Profil erneut laden' : 'Editor-Einstellungen'}
             onClick={() => (account.failed ? account.reload() : configure(true))}
           >
             <Settings2 />

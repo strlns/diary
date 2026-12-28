@@ -250,7 +250,6 @@ function ColorPicker({ draft, set }: { draft: Profile; set: (value: Profile) => 
             <button
               class="icon"
               aria-label="Farben tauschen"
-              title="Farben tauschen"
               onClick={() => choose({ color: end, endColor: start })}
             >
               <ArrowLeftRight />
@@ -297,7 +296,7 @@ export function ProfileButton({
         class={edit ? 'icon edit-art' : 'icon avatar'}
         disabled={!account.ready && !account.failed}
         aria-label={title}
-        title={account.ready ? title + ' · Farben, Schrift und Überschriften anpassen' : title}
+        data-hint={account.ready ? title + ' · Farben, Schrift und Überschriften anpassen' : title}
         aria-haspopup="dialog"
         onClick={() => (account.failed ? account.reload() : show(true))}
       >
@@ -435,7 +434,6 @@ function Preferences({ account, close }: { account: AccountProfile; close: () =>
           <button
             class="icon"
             aria-label="Weitere Farbschemata"
-            title="Weitere Farbschemata"
             aria-expanded={more}
             onClick={() => expand(!more)}
           >

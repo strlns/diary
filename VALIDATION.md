@@ -40,6 +40,51 @@ bestätigte die HTTPS-Abnahme den Release-Wert, die CSP-Nonce, die öffentliche
 Sitzungsroute und das Manifest. Web-PHP legte die leere SQLite-Datenbank im
 privaten Ordner an. Die Wiederherstellung des Nutzer-Backups erfolgt getrennt.
 
+## Tooltips und Zielnotizen
+
+Am 29.12.2026 mit isolierten Konten in Chrome geprüft. Der lokale Scan mit
+axe-core 4.7.0 aus dem npm-Cache lief bei 1400 × 820 und 375 × 820 Pixeln.
+Geprüft wurden Login, Tresoreinrichtung, visueller Tagesrückblick, Lesen,
+Markdown-Notiz, Verschiebedialog, visuelle Notiz und Profil. Die Regeln
+für WCAG 2.0 und 2.1 A/AA sowie Best Practices meldeten zunächst eine
+fehlende Hauptüberschrift beim Login, eine übersprungene Ebene in der
+Notizliste und einen scrollbaren Bereich ohne erkannten Tastaturzugang.
+Nach Korrektur der Überschriften und explizitem Tabulatorzugang zum Text
+meldete der erneute Scan in diesen Ansichten keine Verstöße. Das Prüfwerkzeug
+ist keine Projektabhängigkeit.
+
+Sichtprüfung anhand der Desktop- und Mobilansichten mit Standardfarben.
+Beschriftungen und Fokusrahmen bei Login und Verschieben sind sichtbar.
+Die mobilen Werkzeugbuttons haben laut CSS 42 × 42 Pixel. Die schmalen
+14-Pixel-Griffe zum Ändern der Größe erscheinen nur bei großem Fenster und
+feinem Zeiger. Sie sind auch per Pfeiltasten bedienbar. Der Scan ersetzt
+weder eine vollständige WCAG-Prüfung noch Tests mit Screenreader, echten
+Bildschirmtastaturen und den nativen Auswahlmenüs auf iOS und Android.
+
+Build, TypeScript, ESLint, Prettier und 19 Node-Tests bestanden. In mehreren
+Läufen bestanden 19 ausgewählte Playwright-Fälle einschließlich Desktop und
+Mobilansicht, CSP/WASM, Login, CSRF, Nutzertrennung, Synchronisation,
+Konflikten und Restore. Die alte Prüfung des nativen `title` bei den
+Notizmetadaten wurde nach dem ersten Lauf auf den sichtbaren Hinweis und
+das Fehlen eines doppelten Hinweises umgestellt und erneut ausgeführt.
+
+Nach dem Build lassen sich die gezielten Bedienprüfungen wiederholen.
+
+```sh
+npx --no-install playwright test tests/ui.spec.ts -g 'icon hints|move three|visual diary tools|touch links|mobile note editor|mobile editor gestures|mobile visual editor'
+```
+
+- Passwortsymbol mit der Maus und per Tab erreichen. Hinweis mit Escape
+  schließen, Fokus und Aktivierung per Enter prüfen. Im mobilen Editor muss
+  der erste Tap auf die Hilfe den Dialog ohne zusätzlichen Hinweis öffnen.
+- Im Markdown-Editor mindestens drei Zeilen markieren. Nach Abbruch oder
+  abgewiesenem Titel den unveränderten Text prüfen. Neue Notiz anlegen und
+  anschließend eine bestehende als Ziel wählen. Zielinhalt, Absatzabstand,
+  Link und Quelle nach erneutem Entsperren prüfen.
+- Beim visuellen Link den langen Kontakt mit synthetischen Pointer-Ereignissen
+  prüfen. Nur der kurze Tap soll das Aktionsmenü öffnen. Für die Abnahme auf
+  Geräten gilt weiterhin der Abschnitt [Visueller Reiter](#visueller-reiter).
+
 ## Sicherheitsaudit
 
 Nach dem Build aus dem Projektordner ausführen. Die folgenden Tests nutzen

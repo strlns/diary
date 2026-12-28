@@ -2,6 +2,22 @@
 
 Die bisherige HANDOVER liegt im [Konzeptarchiv](concepts-archive/HANDOVER-editor-und-redesign.md).
 
+## Übergabe vom 29.12.2026
+
+### Vorarbeiten
+
+- Seitentitel und Meta-Beschreibung in `templates/app.html` sowie weitere Textstellen im Frontend gesichtet. Die Fundstellen stehen unten.
+- Icon-Buttons stichprobenartig geprüft. Viele haben bereits ein `aria-label`, einige zusätzlich ein `title`. Die Tresorhilfe in `frontend/main.tsx` hat einen eigenen Tooltip mit Touch-Bedienung.
+- In einer separaten Arbeitskopie einen axe-core-Test vorbereitet und den lokalen Testserver mit isolierten Konten gestartet. Chrome konnte in der Sandbox nicht starten. Der erneute Versuch wurde vor der Freigabe abgebrochen. Zu diesem Zeitpunkt lagen noch keine Prüfergebnisse vor.
+
+### Umsetzung und Prüfung
+
+- [x] **Texte gekürzt.** Seitentitel und Beschreibung sind sachlich. Die leere Notizliste zeigt „Noch keine Notizen“. Die Schreibaufforderungen im Markdown-Editor und im Tagesrückblick entfallen.
+- [x] **Tooltips für Icon-Buttons.** Die Beschriftung erscheint bei Maus-Hover und Tastaturfokus. Escape schließt den Hinweis. Die Tresorhilfe bleibt separat per Touch aufrufbar.
+- [x] **Barrierefreiheit geprüft.** Überschriften und Tastaturzugang zum scrollbaren Text korrigiert. Der erneute axe-Scan lief in acht Ansichten auf Desktop und Mobilgröße ohne gemeldeten Verstoß. [Umfang und Grenzen](VALIDATION.md#tooltips-und-zielnotizen)
+- [x] **Touch-Verhalten im Browser geprüft.** Der Test für die Editorhilfe prüft den ersten Tap. Die Geräteabnahme bleibt unten offen.
+- [x] **Zielnotiz im selben Dialog wählen oder anlegen.** „Auswahl verschieben“ hängt den Text an eine bestehende Notiz an oder legt eine neue an. Speichern aktualisiert beide Notizen in einer Transaktion. Abbruch, ungültiger Titel, Rücklink und erneutes Entsperren sind getestet.
+
 ## Offene Punkte
 
 - [ ] **Vor öffentlicher Freigabe** den Linux-Webspace gemäß [Audit-Checkliste](SECURITY-AUDIT.md#abnahme-vor-öffentlicher-freigabe) abnehmen. Insbesondere SSH- und Web-PHP-Pfade in der Chroot, HTTPS und HSTS, das `__Host-`-Sitzungscookie, FPM-Einstellungen, Limits, Dateirechte, Release-Wert und Wiederherstellung aus einer Sicherung prüfen.

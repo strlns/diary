@@ -157,7 +157,6 @@ export function Journal({
           <button
             class="icon enlarge"
             aria-label={toggleLabel}
-            title={toggleLabel}
             aria-pressed={large}
             onClick={() => {
               enlarge(!large);

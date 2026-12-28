@@ -95,7 +95,6 @@ export function IconPicker({
               <button
                 key={icon}
                 type="button"
-                title={name}
                 aria-label={name}
                 aria-pressed={value === icon}
                 onClick={() => {

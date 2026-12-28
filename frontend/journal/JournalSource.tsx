@@ -108,7 +108,6 @@ export function JournalSource({
         autoComplete="off"
         rows={4}
         value={body}
-        placeholder="Was möchtest du festhalten?"
         onInput={(e) => {
           if (!save(e.currentTarget.value)) e.currentTarget.value = read();
           suggestions(e.currentTarget, e.isComposing);

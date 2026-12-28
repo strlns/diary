@@ -421,6 +421,13 @@ label select {
   padding: clamp(22px, 6vw, 36px);
   padding-top: 20px;
 }
+.login-heading {
+  position: relative;
+  justify-content: space-between;
+}
+.login-heading .info {
+  position: static;
+}
 .login .info button {
   color: #858bab;
 }
@@ -1134,16 +1141,16 @@ main:has(> .notes) header {
   flex-wrap: wrap;
   white-space: nowrap;
 }
-.index-heading h3 {
+.index-heading h2 {
   display: flex;
   align-items: center;
   gap: 7px;
   letter-spacing: -0.01em;
 }
-.index-heading h3 svg {
+.index-heading h2 svg {
   color: var(--accent);
 }
-.index-heading h3 {
+.index-heading h2 {
   font-size: 0.94rem;
   font-variant-numeric: tabular-nums;
 }
@@ -1272,7 +1279,7 @@ main:has(> .notes) header {
   .notes .note-index {
     padding: 7px 10px;
   }
-  .index-heading h3,
+  .index-heading h2,
   .note-index.folded #note-register {
     display: none;
   }
@@ -2022,4 +2029,22 @@ article .image-resize {
   min-height: 44px;
   padding: 6px 12px;
   text-align: left;
+}
+
+.action-tooltip {
+  position: fixed;
+  inset: auto;
+  z-index: 1000;
+  margin: 0;
+  max-width: min(22rem, 100vw - 24px);
+  padding: 5px 9px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  color: var(--ink);
+  background: #15182a;
+  box-shadow: 0 3px 12px #0006;
+  font:
+    500 0.875rem/1.4 system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
 }

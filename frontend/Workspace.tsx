@@ -422,7 +422,7 @@ export function Workspace({
             <span class="grow" title={user.username}>
               {user.username}
             </span>
-            <button class="icon" aria-label="Abmelden" title="Abmelden" onClick={() => exit(true)}>
+            <button class="icon" aria-label="Abmelden" onClick={() => exit(true)}>
               <LogOut />
             </button>
           </div>

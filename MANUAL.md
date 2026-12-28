@@ -105,9 +105,11 @@ Editor-Einstellungen neben der Hilfe kannst du für dein Konto stattdessen
 die ganze Zeile einrücken lassen. Die Wahl liegt im Profil und gilt auch
 auf anderen Geräten nach dem erneuten Laden.
 
-- Markiere mindestens drei Markdown-Zeilen und wähle „In neue Notiz“.
-  Der Dialog zeigt den Textanfang und übernimmt den bisherigen Ordner.
-  „Link zur neuen Notiz hinterlassen“ ist standardmäßig aus. Aktivierst du
+- Markiere mindestens drei Markdown-Zeilen und wähle „Auswahl verschieben“.
+  Wähle eine vorhandene Zielnotiz, um den Text am Ende als eigenen Absatz
+  anzufügen. Für eine neue Notiz gibst du direkt Titel und Ordner an.
+  Der bisherige Ordner ist vorausgewählt.
+  „Link zur Zielnotiz hinterlassen“ ist standardmäßig aus. Aktivierst du
   die Option, ersetzt ein stabiler Notizlink die Auswahl in der Ausgangsnotiz.
   Erst beim Speichern verschiebt die App die genaue Auswahl. Der Vorgang
   nutzt keine Zwischenablage. Abbrechen erhält die Markierung im Editor.

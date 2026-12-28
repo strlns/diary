@@ -346,7 +346,6 @@ export function VisualTable({
         ).map(([op, label, Icon]) => (
           <button
             class="icon"
-            title={label + ' ausrichten'}
             aria-label={label + ' ausrichten'}
             aria-pressed={!!state && alignment(state.grid.rules[state.col]) === op}
             onClick={() => act(op)}

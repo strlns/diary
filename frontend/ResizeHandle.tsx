@@ -46,7 +46,7 @@ export function ResizeHandle({ pane }: { pane: keyof typeof panes }) {
       ref={ref}
       class={'resize-handle resize-' + pane}
       aria-label={label + ' ändern'}
-      title={label + ' ändern · Ziehen oder Pfeiltasten · Doppelklick zum Zurücksetzen'}
+      data-hint={label + ' ändern · Ziehen oder Pfeiltasten · Doppelklick zum Zurücksetzen'}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         e.currentTarget.setPointerCapture(e.pointerId);

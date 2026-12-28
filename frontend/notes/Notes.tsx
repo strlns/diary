@@ -259,7 +259,6 @@ export function NoteArticle({
               <button
                 type="button"
                 class="image-resize"
-                title="Anzeigegröße ändern"
                 aria-label="Anzeigegröße ändern"
                 onClick={resize}
               >
@@ -296,6 +295,7 @@ export function NoteArticle({
   return (
     <article
       ref={host}
+      tabIndex={visualPreview ? undefined : 0}
       onClick={follow}
       {...(rendered.html ? { dangerouslySetInnerHTML: { __html: rendered.html } } : {})}
     >
@@ -518,7 +518,6 @@ function PinButton({
   return (
     <button
       class="icon"
-      title={title}
       aria-label={title}
       aria-pressed={pinned}
       onClick={() => book.pin(target, !pinned)}
@@ -628,6 +627,7 @@ export function Notes({
   useLayoutEffect(() => {
     if (edit) titleField.current?.focus();
   }, [edit]);
+  const [targetId, setTargetId] = useState('');
   const [folderChoice, setFolderChoice] = useState('');
   const [error, fail] = useState('');
   const current = notes.find((n) => n.id === (id ?? recent)) ?? notes[0];
@@ -671,6 +671,7 @@ export function Notes({
     );
   function beginEdit(note: NoteForm) {
     const index = folders.indexOf(note.folder ?? '');
+    setTargetId('');
     setFolderChoice(index < 0 ? '' : String(index));
     fail('');
     setEdit(note);
@@ -716,12 +717,12 @@ export function Notes({
     <div class="notes">
       <section class={'panel stack note-index' + (folded ? ' folded' : '')}>
         <div class="row index-heading">
-          <h3>
+          <h2>
             <BookMarked />
             {matches.length === notes.length
               ? notes.length + (notes.length === 1 ? ' Notiz' : ' Notizen')
               : matches.length + ' von ' + notes.length}
-          </h3>
+          </h2>
           <button
             class="plain"
             aria-expanded={!folded}
@@ -750,7 +751,7 @@ export function Notes({
                 onInput={(e) => search(e.currentTarget.value)}
               />
             </span>
-            <label class="file icon" title="Markdown importieren">
+            <label class="file icon">
               <Upload />
               <input
                 aria-label="Markdown importieren"
@@ -788,7 +789,6 @@ export function Notes({
                 <button
                   type="button"
                   class="icon"
-                  title="Ordner umbenennen"
                   aria-label="Ordner umbenennen"
                   onClick={() => renameFolder(folder)}
                 >
@@ -852,13 +852,18 @@ export function Notes({
           onSubmit={(e) => {
             e.preventDefault();
             const form = new FormData(e.currentTarget);
-            const title = String(form.get('title')).trim();
-            if (!title || /[[\]]/.test(title)) return fail('Titel ohne eckige Klammern eingeben.');
-            if (notes.some((n) => n.id !== edit.id && lower(n.title) === lower(title)))
+            const target =
+              moving && targetId ? notes.find((n) => String(n.id) === targetId) : undefined;
+            if (moving && targetId && !target) return fail('Bitte wähle das Ziel erneut aus.');
+            const title = target?.title ?? String(form.get('title')).trim();
+            if (!target && (!title || /[[\]]/.test(title)))
+              return fail('Titel ohne eckige Klammern eingeben.');
+            if (!target && notes.some((n) => n.id !== edit.id && lower(n.title) === lower(title)))
               return fail('Diesen Titel gibt es schon.');
             const chosenFolder = String(form.get('folder'));
-            const destination =
-              chosenFolder === 'new'
+            const destination = target
+              ? target.folder
+              : chosenFolder === 'new'
                 ? String(form.get('newFolder')).trim()
                 : chosenFolder === ''
                   ? ''
@@ -870,7 +875,7 @@ export function Notes({
             if (edit.selection) {
               const { source, from, to, action } = edit.selection;
               const mode = action === 'move' && form.has('leaveLink') ? 'moveLinked' : action;
-              saved = book.createFromSelection(title, destination, source, from, to, mode);
+              saved = book.saveSelection(title, destination, source, from, to, mode, target);
             } else if (original) {
               saved = book.renameNote(original, title, destination);
             } else if (!edit.id) {
@@ -879,7 +884,9 @@ export function Notes({
             if (saved) select(saved, destination, original ? mode : defaultEditor);
           }}
         >
-          <h2>{edit.id ? 'Metadaten bearbeiten' : 'Neue Notiz'}</h2>
+          <h2>
+            {moving ? 'Auswahl verschieben' : edit.id ? 'Metadaten bearbeiten' : 'Neue Notiz'}
+          </h2>
           {moving && (
             <div class="selection-preview">
               <small>Aus „{moving.source.title}“ · wird beim Speichern verschoben</small>
@@ -890,43 +897,66 @@ export function Notes({
               </p>
             </div>
           )}
-          <label>
-            Titel
-            <input
-              name="title"
-              ref={titleField}
-              required
-              maxLength={160}
-              defaultValue={edit.title}
-            />
-          </label>
-          {error && <p role="alert">{error}</p>}
-          <label>
-            Ordner
-            <select
-              name="folder"
-              value={folderChoice}
-              onChange={(e) => setFolderChoice(e.currentTarget.value)}
-            >
-              <option value="">Ohne Ordner</option>
-              {folders.map((f, i) => (
-                <option key={f} value={String(i)}>
-                  {f}
-                </option>
-              ))}
-              <option value="new">Neuer Ordner …</option>
-            </select>
-          </label>
-          {folderChoice === 'new' && (
+          {moving && (
             <label>
-              Ordnername
-              <input name="newFolder" required placeholder="Archiv/2026" maxLength={100} />
+              Zielnotiz
+              <select value={targetId} onChange={(e) => setTargetId(e.currentTarget.value)}>
+                <option value="">Neue Notiz …</option>
+                {notes
+                  .filter((n) => n.id !== moving.source.id)
+                  .sort((a, b) => titleOrder.compare(a.title, b.title))
+                  .map((n) => (
+                    <option key={n.id} value={String(n.id)}>
+                      {n.title}
+                      {n.folder && ' · ' + n.folder}
+                    </option>
+                  ))}
+              </select>
             </label>
+          )}
+          {error && <p role="alert">{error}</p>}
+          {moving && targetId ? (
+            <small>Der Text wird am Ende der Zielnotiz angefügt.</small>
+          ) : (
+            <>
+              <label>
+                Titel
+                <input
+                  name="title"
+                  ref={titleField}
+                  required
+                  maxLength={160}
+                  defaultValue={edit.title}
+                />
+              </label>
+              <label>
+                Ordner
+                <select
+                  name="folder"
+                  value={folderChoice}
+                  onChange={(e) => setFolderChoice(e.currentTarget.value)}
+                >
+                  <option value="">Ohne Ordner</option>
+                  {folders.map((f, i) => (
+                    <option key={f} value={String(i)}>
+                      {f}
+                    </option>
+                  ))}
+                  <option value="new">Neuer Ordner …</option>
+                </select>
+              </label>
+              {folderChoice === 'new' && (
+                <label>
+                  Ordnername
+                  <input name="newFolder" required placeholder="Archiv/2026" maxLength={100} />
+                </label>
+              )}
+            </>
           )}
           {moving && (
             <label class="row leave-link">
               <input type="checkbox" name="leaveLink" />
-              Link zur neuen Notiz hinterlassen
+              Link zur Zielnotiz hinterlassen
             </label>
           )}
           <div class="row">
@@ -951,7 +981,6 @@ export function Notes({
             <button
               class="icon"
               aria-label="Metadaten bearbeiten"
-              title="Metadaten bearbeiten"
               onClick={() => beginEdit(current)}
             >
               <FileSliders />
@@ -1030,7 +1059,6 @@ export function Notes({
       ) : (
         !edit && (
           <section class="panel stack">
-            <h2>Platz für deine Gedanken</h2>
             <p>
               Lege eine Notiz an oder importiere eine Markdown-Datei. Verknüpfe Notizen über die
               Linkauswahl und öffne sie in der Leseansicht.

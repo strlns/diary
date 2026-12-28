@@ -76,7 +76,6 @@ export function JournalTools({ input }: { input: RefObject<HTMLTextAreaElement> 
           <button
             type="button"
             class="icon"
-            title={label}
             aria-label={label}
             onClick={() => insert(before, after)}
           >
@@ -92,7 +91,6 @@ export function JournalTools({ input }: { input: RefObject<HTMLTextAreaElement> 
           <button
             type="button"
             class="icon"
-            title={label}
             aria-label={label}
             onClick={() => {
               input.current?.focus();

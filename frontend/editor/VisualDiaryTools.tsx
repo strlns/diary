@@ -115,7 +115,6 @@ export function VisualDiaryTools({
         <button
           type="button"
           class="icon"
-          title="Link einfügen"
           aria-label="Link einfügen"
           aria-expanded={!!link}
           onMouseDown={(e) => e.preventDefault()}
@@ -147,7 +146,6 @@ export function VisualDiaryTools({
         <button
           type="button"
           class="icon"
-          title="Datum einfügen"
           aria-label="Datum einfügen"
           aria-expanded={!!calendar}
           onMouseDown={(e) => e.preventDefault()}
@@ -163,7 +161,6 @@ export function VisualDiaryTools({
           <button
             type="button"
             class="icon"
-            title="Bild einfügen"
             aria-label="Bild einfügen"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => chooseImage(block)}
@@ -175,8 +172,7 @@ export function VisualDiaryTools({
           <button
             type="button"
             class="icon"
-            title="Auswahl in neue Notiz"
-            aria-label="In neue Notiz verschieben"
+            aria-label="Auswahl verschieben"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() =>
               run(() => {

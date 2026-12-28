@@ -210,12 +210,7 @@ export function Calendar({ book, month, day, overview, jump, shift, expand, writ
               onChange={(e) => jump(e.currentTarget.value)}
             />
             <button onClick={() => jump(today)}>Heute</button>
-            <button
-              class="icon"
-              aria-label="Kalender öffnen"
-              title="Kalender öffnen"
-              onClick={expand}
-            >
+            <button class="icon" aria-label="Kalender öffnen" onClick={expand}>
               <Expand />
             </button>
           </div>

@@ -459,20 +459,33 @@ export class Book {
     const id = crypto.randomUUID();
     if (this.write('UPDATE notes SET link_id=? WHERE id=?', [id, note.id])) return id;
   }
-  createFromSelection(
+  saveSelection(
     title: string,
     folder: string,
     source: Note,
     from: number,
     to: number,
     action: 'link' | 'move' | 'moveLinked',
+    target?: Note,
   ) {
     const stored = this.read<{ body: string }>('SELECT body FROM notes WHERE id=?', [source.id])[0];
     if (stored?.body !== source.body || from < 0 || from > to || to > source.body.length) {
       this.rejected('Die Ausgangsnotiz wurde geändert. Bitte wähle den Text erneut aus.');
       return;
     }
-    const id = crypto.randomUUID();
+    if (target) {
+      const current = this.read<Note>('SELECT * FROM notes WHERE id=?', [target.id])[0];
+      if (
+        action === 'link' ||
+        target.id === source.id ||
+        current?.body !== target.body ||
+        current.link_id !== target.link_id
+      ) {
+        this.rejected('Zielnotiz geändert. Bitte wähle das Ziel erneut aus.');
+        return;
+      }
+    }
+    const id = target?.link_id || crypto.randomUUID();
     const selected = action === 'link' ? '' : source.body.slice(from, to);
     let replacement = action === 'move' ? '' : noteLink(id);
     if (action === 'moveLinked') {
@@ -484,14 +497,29 @@ export class Book {
     const remaining = source.body.slice(0, from) + replacement + source.body.slice(to);
     let row = 0;
     const ok = this.transaction(() => {
+      if (target) {
+        const separator =
+          !target.body || target.body.endsWith('\n\n')
+            ? ''
+            : target.body.endsWith('\n')
+              ? '\n'
+              : '\n\n';
+        this.db.run('UPDATE notes SET body=?,link_id=? WHERE id=?', [
+          target.body + separator + selected,
+          id,
+          target.id,
+        ]);
+        row = target.id;
+      } else {
+        this.db.run('INSERT INTO notes(title,folder,body,link_id) VALUES (?,?,?,?)', [
+          title,
+          folder,
+          selected,
+          id,
+        ]);
+        row = Number(scalar(this.db, 'SELECT last_insert_rowid()'));
+      }
       this.db.run('UPDATE notes SET body=? WHERE id=?', [remaining, source.id]);
-      this.db.run('INSERT INTO notes(title,folder,body,link_id) VALUES (?,?,?,?)', [
-        title,
-        folder,
-        selected,
-        id,
-      ]);
-      row = Number(scalar(this.db, 'SELECT last_insert_rowid()'));
       this.rememberNote(row);
     });
     if (ok) return row;

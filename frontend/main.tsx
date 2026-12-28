@@ -21,6 +21,7 @@ import {
 } from './common';
 import { Artwork, ProfileButton, useProfile } from './Profile';
 import { HelpPage } from './editor/EditorHelp';
+import { installTooltips } from './tooltips';
 import './styles.css';
 import './workspace.css';
 import './appearance.css';
@@ -341,7 +342,10 @@ function App() {
               }}
             >
               {!user ? (
-                <LockInfo />
+                <div class="row login-heading">
+                  <h1>diary</h1>
+                  <LockInfo />
+                </div>
               ) : (
                 <div>
                   <h1>
@@ -489,6 +493,7 @@ function App() {
   );
 }
 
+installTooltips();
 const help = location.hash === '#schreibhilfe';
 if (help) document.title = 'Schreibhilfe · diary';
 render(help ? <HelpPage /> : <App />, document.getElementById('app')!);

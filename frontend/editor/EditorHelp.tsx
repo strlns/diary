@@ -34,7 +34,6 @@ export function EditorHelp({ visual = false }: { visual?: boolean }) {
         class="icon help-trigger"
         type="button"
         aria-label="Hilfe zum Editor"
-        title="Hilfe zum Editor"
         aria-haspopup="dialog"
         onClick={() => dialog.current?.showModal()}
       >
@@ -263,9 +262,10 @@ function EditorTopics({ expanded = false }: { expanded?: boolean }) {
       </Topic>
       <Topic expanded={expanded} icon={Link2} title="Notizlinks und Markdown">
         <p>
-          Markiere mindestens drei Zeilen und wähle „In neue Notiz“. Mit „Link zur neuen Notiz
-          hinterlassen“ ersetzt du die Auswahl durch einen Link. Erst beim Speichern wird der Text
-          verschoben. Abbrechen erhält Text und Markierung.
+          Markiere mindestens drei Zeilen und wähle „Auswahl verschieben“. Wähle eine vorhandene
+          Notiz zum Anhängen oder gib einen neuen Titel ein. Mit „Link zur Zielnotiz hinterlassen“
+          ersetzt du die Auswahl durch einen Link. Erst beim Speichern wird der Text verschoben.
+          Abbrechen erhält Text und Markierung.
         </p>
         <p>
           Tippe <code>[[gestern</code> oder <code>[[21.12.</code> (laufendes Jahr) und wähle den

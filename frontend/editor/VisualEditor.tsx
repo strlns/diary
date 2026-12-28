@@ -348,7 +348,12 @@ function controller(
       ctx.set(editorViewOptionsCtx, {
         handleScrollToSelection: focus.handleScrollToSelection,
         editable: () => false,
-        attributes: { 'aria-label': 'Visueller Text', role: 'textbox', 'aria-multiline': 'true' },
+        attributes: {
+          tabindex: '0',
+          'aria-label': 'Visueller Text',
+          role: 'textbox',
+          'aria-multiline': 'true',
+        },
         dispatchTransaction: dispatch,
         nodeViews: {
           diary_note_link(node, _view, getPos) {
@@ -1276,7 +1281,6 @@ function VisualDocument({
             <button
               type="button"
               class="icon"
-              title={label}
               aria-label={label}
               disabled={!ready}
               key={action}
@@ -1293,7 +1297,6 @@ function VisualDocument({
           <button
             type="button"
             class="icon"
-            title="Codeblock"
             aria-label="Codeblock"
             disabled={!ready}
             onMouseDown={(e) => e.preventDefault()}
@@ -1307,7 +1310,6 @@ function VisualDocument({
           <button
             type="button"
             class="icon"
-            title="Tabelle einfügen"
             aria-label="Tabelle einfügen"
             disabled={!ready}
             onMouseDown={(e) => e.preventDefault()}
