@@ -47,6 +47,7 @@ for (const name of [
   'extract',
   'profile',
   'typography',
+  'boldaccent',
   'otherprofile',
   'datecopy',
   'sizes',

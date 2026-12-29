@@ -157,6 +157,7 @@ export type Profile = {
   angle?: number;
   serifHeadings?: boolean;
   serifMarkdownHeadings?: boolean;
+  accentBold?: boolean;
   font?: 'sans' | 'serif' | 'mono';
   defaultEditor: 'visual' | 'source';
   readOlderEntries: boolean;

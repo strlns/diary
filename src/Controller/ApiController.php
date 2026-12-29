@@ -206,7 +206,7 @@ final class ApiController
             'art' => 'lake', 'scheme' => 'auto', 'photo' => null
         ];
         $current += ['tabMode' => 'cursor', 'defaultEditor' => 'visual', 'readOlderEntries' => true];
-        $current += ['serifHeadings' => true, 'serifMarkdownHeadings' => false];
+        $current += ['serifHeadings' => true, 'serifMarkdownHeadings' => false, 'accentBold' => false];
         if ($request->isMethod('GET')) {
             return $this->json(['revision' => $revision] + $current);
         }
@@ -223,6 +223,7 @@ final class ApiController
         $endColor = $input['endColor'] ?? $current['endColor'] ?? '#e59ba9';
         $serifHeadings = $input['serifHeadings'] ?? $current['serifHeadings'];
         $serifMarkdownHeadings = $input['serifMarkdownHeadings'] ?? $current['serifMarkdownHeadings'];
+        $accentBold = $input['accentBold'] ?? $current['accentBold'];
         $font = $input['font'] ?? $current['font'] ?? 'sans';
         $angle = $input['angle'] ?? $current['angle'] ?? 135;
         $tabMode = $input['tabMode'] ?? $current['tabMode'];
@@ -230,7 +231,7 @@ final class ApiController
         $readOlderEntries = $input['readOlderEntries'] ?? $current['readOlderEntries'];
         if (!is_string($color) || !preg_match('/^#[a-fA-F0-9]{6}$/D', $color) ||
             !is_bool($gradient) || !is_string($endColor) || !preg_match('/^#[a-fA-F0-9]{6}$/D', $endColor) ||
-            !is_bool($serifHeadings) || !is_bool($serifMarkdownHeadings) ||
+            !is_bool($serifHeadings) || !is_bool($serifMarkdownHeadings) || !is_bool($accentBold) ||
             !in_array($font, ['sans', 'serif', 'mono'], true) ||
             !is_int($angle) || $angle < 0 || $angle > 360 ||
             !in_array($tabMode, ['cursor','line'], true) ||
@@ -266,6 +267,7 @@ final class ApiController
             'font',
             'serifHeadings',
             'serifMarkdownHeadings',
+            'accentBold',
             'defaultEditor',
             'readOlderEntries'
         ), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);

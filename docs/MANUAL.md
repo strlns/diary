@@ -15,8 +15,11 @@ Unter „Lesen und Schreiben“ wählst du DM Sans, Source Serif 4 oder IBM Plex
 für Einträge und Notizen. Code bleibt in IBM Plex Mono. App-Überschriften haben standardmäßig
 Serifen. „Markdown-Überschriften mit Serifen“ lässt sich separat einschalten
 und gilt für alle sechs Überschriftenebenen in Notizen und Tagebucheinträgen,
-sowohl beim visuellen Schreiben als auch beim Lesen. Der Markdown-Quelltext
-bleibt unverändert. Alle Schriften werden lokal geladen.
+sowohl beim visuellen Schreiben als auch beim Lesen. Fettschrift hat zunächst
+die Farbe des umgebenden Texts. Mit „Fettschrift in Akzentfarbe“ verwendet
+sie die Akzentfarbe des aktuellen Farbschemas. Linkfarben und Markdown-Quelltext
+bleiben unverändert. Diese Einstellungen findest du auch am Zahnrad im
+visuellen Editor. Alle Schriften werden lokal geladen.
 Erst „Speichern“ übernimmt die Änderungen.
 
 **Das Willkommensbild ist außerhalb des Tresors sichtbar.** Wähle dafür

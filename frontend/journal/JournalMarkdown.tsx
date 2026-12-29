@@ -1,3 +1,4 @@
+import type { AccountProfile } from '../Profile';
 import { ResizeHandle } from '../ResizeHandle';
 import { render } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -25,7 +26,7 @@ export function JournalMarkdown({
   day,
   openNote,
   openDay,
-  tabMode,
+  account,
   defaultEditor,
   readOnly,
 }: {
@@ -34,7 +35,7 @@ export function JournalMarkdown({
   day: string;
   openNote: (target: NoteTarget) => void;
   openDay: (day: string) => void;
-  tabMode: 'cursor' | 'line';
+  account: AccountProfile;
   defaultEditor: DefaultEditor;
   readOnly: boolean;
 }) {
@@ -122,7 +123,7 @@ export function JournalMarkdown({
               openDay={openDay}
               source={() => source.current}
               write={() => show('source')}
-              tabMode={tabMode}
+              tabMode={account.value.tabMode}
               tools={(block, selection, focus, selectedLink) => {
                 const view = source.current;
                 return (
@@ -131,6 +132,7 @@ export function JournalMarkdown({
                       view={view}
                       block={block}
                       selection={selection}
+                      account={account}
                       focus={focus}
                       selectedLink={selectedLink}
                       book={book}

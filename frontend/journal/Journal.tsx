@@ -1,3 +1,4 @@
+import type { AccountProfile } from '../Profile';
 import type { DefaultEditor } from '../editor/MarkdownTabs';
 import { ResizeHandle } from '../ResizeHandle';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -31,7 +32,7 @@ type Props = {
   fields: () => void;
   openNote: (target: NoteTarget) => void;
   openDay: (day: string) => void;
-  tabMode: 'cursor' | 'line';
+  account: AccountProfile;
   defaultEditor: DefaultEditor;
   readOlderEntries: boolean;
 };
@@ -49,7 +50,7 @@ export function Journal({
   fields,
   openNote,
   openDay,
-  tabMode,
+  account,
   defaultEditor,
   readOlderEntries,
 }: Props) {
@@ -178,7 +179,7 @@ export function Journal({
           day={day}
           openNote={openNote}
           openDay={openDay}
-          tabMode={tabMode}
+          account={account}
           defaultEditor={defaultEditor}
           readOnly={readOnly}
         />

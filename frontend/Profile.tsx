@@ -1,3 +1,4 @@
+import { EditorPreferenceFields } from './editor/EditorSettings';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Check, ImagePlus, Ellipsis, Pencil, ArrowLeftRight } from 'lucide-preact';
 import { profile, saveProfile, type Profile, type Scheme } from './api';
@@ -172,7 +173,8 @@ export function useProfile(csrf?: string) {
       'data-serif-markdown-headings',
       !!value.serifMarkdownHeadings,
     );
-  }, [theme, value.font, value.serifHeadings, value.serifMarkdownHeadings]);
+    document.documentElement.toggleAttribute('data-accent-bold', !!value.accentBold);
+  }, [theme, value.font, value.serifHeadings, value.serifMarkdownHeadings, value.accentBold]);
   async function save(next: Profile) {
     if (!csrf || !current) return;
     const saved = await saveProfile(csrf, next, current);
@@ -443,61 +445,7 @@ function Preferences({ account, close }: { account: AccountProfile; close: () =>
         {palette(colors)}
         {more && palette(moreColors)}
       </fieldset>
-      <fieldset disabled={busy}>
-        <legend>Lesen und Schreiben</legend>
-        <label>
-          Schrift für Einträge und Notizen
-          <select
-            data-font={draft.font ?? 'sans'}
-            value={draft.font ?? 'sans'}
-            onChange={(e) => {
-              const font = e.currentTarget.value;
-              set({ ...draft, font: font === 'mono' || font === 'serif' ? font : 'sans' });
-            }}
-          >
-            <option value="sans">DM Sans</option>
-            <option value="serif">Source Serif 4</option>
-            <option value="mono">IBM Plex Mono</option>
-          </select>
-        </label>
-        <label class="row">
-          <input
-            type="checkbox"
-            checked={draft.serifHeadings ?? true}
-            onChange={(e) => set({ ...draft, serifHeadings: e.currentTarget.checked })}
-          />
-          App-Überschriften mit Serifen
-        </label>
-        <label class="row">
-          <input
-            type="checkbox"
-            checked={draft.serifMarkdownHeadings ?? false}
-            onChange={(e) => set({ ...draft, serifMarkdownHeadings: e.currentTarget.checked })}
-          />
-          Markdown-Überschriften mit Serifen
-        </label>
-        <label>
-          Standardeditor
-          <select
-            value={draft.defaultEditor}
-            onChange={(e) => {
-              const defaultEditor = e.currentTarget.value === 'source' ? 'source' : 'visual';
-              set({ ...draft, defaultEditor });
-            }}
-          >
-            <option value="visual">Visuell</option>
-            <option value="source">Markdown</option>
-          </select>
-        </label>
-        <label class="row">
-          <input
-            type="checkbox"
-            checked={draft.readOlderEntries}
-            onChange={(e) => set({ ...draft, readOlderEntries: e.currentTarget.checked })}
-          />
-          Tagebucheinträge, die älter als zwei Tage sind, nur lesen
-        </label>
-      </fieldset>
+      <EditorPreferenceFields draft={draft} set={set} busy={busy} />
       {error && <p role="alert">{error}</p>}
       <div class="row">
         <button disabled={busy} onClick={() => dialog.current?.close()}>

@@ -1,8 +1,10 @@
+import type { AccountProfile } from '../Profile';
+import { EditorSettings } from './EditorSettings';
 import { selectedDay } from '../noteDates';
 import { LinkDialog } from './LinkDialog';
 import type { VisualLink } from './VisualEditor';
 import { useState } from 'preact/hooks';
-import { CalendarDays, ImagePlus, Link2, Scissors } from 'lucide-preact';
+import { CalendarDays, ImagePlus, Link2, Scissors, Settings2 } from 'lucide-preact';
 import { syntaxTree } from '@codemirror/language';
 import type { EditorView } from '@codemirror/view';
 import type { Book } from '../database';
@@ -23,6 +25,7 @@ export function VisualDiaryTools({
   block,
   selection,
   book,
+  account,
   focus,
   selectedLink,
   close,
@@ -32,6 +35,7 @@ export function VisualDiaryTools({
   view: EditorView;
   block: VisualBlock;
   selection?: Range;
+  account: AccountProfile;
   book: Book;
   focus: () => void;
   selectedLink: () => VisualLink | undefined;
@@ -41,6 +45,7 @@ export function VisualDiaryTools({
 }) {
   const [editing, edit] = useState<{ link: VisualLink; doc: EditorView['state']['doc'] }>();
   const [calendar, setCalendar] = useState<Picker>();
+  const [settings, configure] = useState(false);
   const [error, fail] = useState('');
   const doc = view.state.doc;
   const closeCalendar = () => {
@@ -157,8 +162,27 @@ export function VisualDiaryTools({
             <Scissors />
           </button>
         )}
-        {chooseImage && <EditorHelp visual />}
+        <button
+          type="button"
+          class="icon"
+          aria-haspopup="dialog"
+          aria-label={account.failed ? 'Profil erneut laden' : 'Editor-Einstellungen'}
+          disabled={!account.ready && !account.failed}
+          onClick={() => (account.failed ? account.reload() : configure(true))}
+        >
+          <Settings2 />
+        </button>
+        <EditorHelp visual />
       </div>
+      {settings && (
+        <EditorSettings
+          account={account}
+          close={() => {
+            configure(false);
+            focus();
+          }}
+        />
+      )}
       {editing && (
         <LinkDialog
           link={editing.link}

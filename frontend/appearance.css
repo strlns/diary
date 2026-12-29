@@ -291,6 +291,12 @@ article h6 {
   font-weight: 700;
   letter-spacing: -0.015em;
 }
+article :is(strong, b) {
+  color: inherit;
+}
+[data-accent-bold] article :is(strong, b):not(a *, button *, .visual-day-link *) {
+  color: var(--accent);
+}
 [data-font='sans'] {
   --writing-font: 'DM Sans', sans-serif;
 }

@@ -330,13 +330,13 @@ export function InlineVisualImage({
 
 function VisualNote(
   props: PreviewProps & {
-    tabMode: 'cursor' | 'line';
+    account: AccountProfile;
     visualReady: (focus: () => void) => void;
     images: EditorImages;
     move: (from: number, to: number) => void;
   },
 ) {
-  const { source, write, tabMode, images, move } = props;
+  const { source, write, account, images, move } = props;
   const [revision, refresh] = useState(0);
   const [error, fail] = useState('');
   const [resizing, resize] = useState<{ block: VisualBlock; doc: EditorView['state']['doc'] }>();
@@ -430,7 +430,7 @@ function VisualNote(
         openDay={props.openDay}
         source={source}
         write={write}
-        tabMode={tabMode}
+        tabMode={account.value.tabMode}
         imageClipboard={{
           accepts: (id) => props.book.images().some((image) => image.id === id),
           insert: (files) => void addImage(files, imageTarget()),
@@ -468,6 +468,7 @@ function VisualNote(
           return (
             view && (
               <VisualDiaryTools
+                account={account}
                 view={view}
                 block={block}
                 selection={selection}
@@ -990,7 +991,7 @@ export function Notes({
                   {...props}
                   images={images}
                   move={(from, to) => beginEdit(selectionForm(current, from, to))}
-                  tabMode={account.value.tabMode ?? 'cursor'}
+                  account={account}
                 />
               ) : (
                 <Preview {...props} />

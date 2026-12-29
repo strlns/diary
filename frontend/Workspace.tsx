@@ -506,7 +506,7 @@ export function Workspace({
               day={day}
               select={(day) => nav.navigate({ ...nav.current(), day }, true)}
               openDay={openDay}
-              tabMode={account.value.tabMode}
+              account={account}
               defaultEditor={account.value.defaultEditor}
               readOlderEntries={account.value.readOlderEntries}
               openNote={(target) => {

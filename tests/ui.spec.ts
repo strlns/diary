@@ -149,6 +149,50 @@ test('gradient, typography and Markdown survive mode changes and reload', async 
   await expect(markdown.locator('.cm-line')).toHaveText(headings.split('\n'));
 });
 
+test('bold accent follows the profile in both Markdown views and preserves links', async ({
+  page,
+}) => {
+  await create(page, 'boldaccent');
+  await button(page, 'MD bearbeiten').click();
+  const raw = page.getByLabel('Tagesrückblick', { exact: true });
+  const body = 'Text **Fett**\n\n[**Verweis**](https://example.org/)';
+  await raw.fill(body);
+  const setting = page.getByLabel('Fettschrift in Akzentfarbe');
+  const checkColors = async (enabled: boolean) => {
+    for (const mode of ['Lesen', 'Visuell']) {
+      await button(page, mode).click();
+      const article = page.locator('.journal-markdown article').first();
+      const text = article.locator('p').first();
+      const link = article.getByRole('link', { name: 'Verweis' });
+      const ink = await text.evaluate((el) => getComputedStyle(el).color);
+      const accent = await link.evaluate((el) => getComputedStyle(el).color);
+      expect(accent).not.toBe(ink);
+      await expect(text.locator('strong,b')).toHaveCSS('color', enabled ? accent : ink);
+      await expect(link.locator('strong')).toHaveCSS('color', accent);
+    }
+  };
+  await checkColors(false);
+  await button(page, 'Editor-Einstellungen').click();
+  await expect(setting).not.toBeChecked();
+  await setting.check();
+  await button(page, 'Speichern').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await checkColors(true);
+  await synced(page);
+  await page.reload();
+  await unlock(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await checkColors(true);
+  await button(page, 'Profil und Farben').click();
+  await expect(setting).toBeChecked();
+  await setting.uncheck();
+  await button(page, 'Speichern').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await checkColors(false);
+  await button(page, 'MD bearbeiten').click();
+  await expect(raw).toHaveValue(body);
+});
+
 test('visual defaults, desktop layout, full editor and saved appearance', async ({
   page,
 }, info) => {
@@ -2066,6 +2110,7 @@ test('profile artwork, automatic palette, contrast and account isolation', async
     { font: 'other' },
     { serifHeadings: 1 },
     { serifMarkdownHeadings: 1 },
+    { accentBold: 1 },
     { angle: 361 },
     { gradient: 1 },
     { endColor: 'url(unsafe)' },
