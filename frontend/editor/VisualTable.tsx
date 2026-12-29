@@ -10,8 +10,6 @@ import {
   Redo2,
   CalendarPlus,
   Trash2,
-  Check,
-  X,
 } from 'lucide-preact';
 import type { EditorState, Transaction } from '@milkdown/prose/state';
 import type { EditorView } from '@milkdown/prose/view';
@@ -346,10 +344,8 @@ export function VisualTable({
     function outside(e: Event) {
       if (root.isConnected && e.target instanceof Node && !root.contains(e.target)) close(false);
     }
-    if (start) {
-      document.addEventListener('pointerdown', outside, true);
-      document.addEventListener('focusin', outside, true);
-    }
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('focusin', outside, true);
     return () => {
       document.removeEventListener('pointerdown', outside, true);
       document.removeEventListener('focusin', outside, true);
@@ -388,7 +384,6 @@ export function VisualTable({
       aria-label="Tabelle bearbeiten"
       onKeyDown={(e) => {
         if (
-          start &&
           e.key === 'Escape' &&
           !e.isComposing &&
           !section.current?.querySelector('dialog[open]')
@@ -492,27 +487,6 @@ export function VisualTable({
           Gestrichelte Zellen enthalten Formatierung oder Links. Bearbeite sie in Markdown.
         </small>
       )}
-      <div class="row wrap table-end">
-        <small class="grow">Wird automatisch gespeichert.</small>
-        <button
-          title="Änderungen seit dem Öffnen dieser Tabelle zurücksetzen"
-          onClick={() => {
-            try {
-              session.cancel();
-              close();
-            } catch {
-              fail('Zurücksetzen fehlgeschlagen.');
-            }
-          }}
-        >
-          <X />
-          Abbrechen
-        </button>
-        <button class="primary" onClick={() => close()}>
-          <Check />
-          Fertig
-        </button>
-      </div>
     </section>
   );
 }

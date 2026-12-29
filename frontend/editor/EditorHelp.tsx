@@ -224,14 +224,15 @@ function EditorTopics({ expanded = false }: { expanded?: boolean }) {
       </Topic>
       <Topic expanded={expanded} icon={Table2} title="Tabellen und Zeiträume">
         <p>
-          Unter „Lesen“ öffnet „Tabelle bearbeiten“ die Tabelle direkt in der Notiz. Tab und
-          Umschalt + Tab wechseln die Zelle. Neue Zeilen erscheinen darunter, Spalten rechts. Die
-          Ausrichtung gilt für die ganze Spalte. Unter einem Datum kannst du den Folgetag
-          übernehmen.
+          In „Visuell“ wählst du eine Zelle direkt aus. Unter „Lesen“ öffnet „Tabelle bearbeiten“
+          die Tabelle in der Notiz. Tab und Umschalt + Tab wechseln die Zelle. Neue Zeilen
+          erscheinen darunter, Spalten rechts. Die Ausrichtung gilt für die ganze Spalte. Unter
+          einem Datum kannst du den Folgetag übernehmen.
         </p>
         <p>
-          Die App speichert laufend. „Abbrechen“ stellt die Tabelle vom Beginn der Bearbeitung
-          wieder her. Gestrichelte Zellen mit Formatierung oder Links bleiben in Markdown
+          Die App speichert laufend. Mit Esc oder einem Klick außerhalb verlässt du die Tabelle. Der
+          Papierkorb löscht die ganze Tabelle nach Bestätigung. Im Editor kannst du auch das Löschen
+          rückgängig machen. Gestrichelte Zellen mit Formatierung oder Links bleiben in Markdown
           bearbeitbar.
         </p>
         <p>

@@ -142,7 +142,7 @@ test('visual table with 366 dates and local autosave', async ({ page }) => {
     );
   }
   await expect(cell).toHaveText('x'.repeat(100));
-  await click('Fertig');
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('status')).toHaveText('Synchronisiert');
   console.log('Visual table p95 (ms)', times.sort((a, b) => a - b)[94]);
 });

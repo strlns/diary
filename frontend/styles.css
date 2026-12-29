@@ -1910,12 +1910,6 @@ article table[hidden] {
   .visual-table button {
     min-height: 44px;
   }
-  .visual-table .table-end small {
-    flex-basis: 100%;
-  }
-  .visual-table .table-end {
-    justify-content: flex-end;
-  }
 }
 
 .visual-note,

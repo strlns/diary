@@ -2542,7 +2542,7 @@ test('visual table edits preserve Markdown, follow dates, undo and survive reloa
   await button(page, 'Mi, 23.12.2026').click();
   await expect(cell(3, 0)).toHaveText('Mi, 23.12.2026');
   await page.screenshot({ path: info.outputPath('table.png') });
-  await button(page, 'Fertig').click();
+  await page.keyboard.press('Escape');
   await expect(page.locator('article')).toContainText('Pasta');
   await button(page, 'MD bearbeiten').click();
   const exported = async () => {
@@ -2585,13 +2585,18 @@ test('visual table edits preserve Markdown, follow dates, undo and survive reloa
   await expect(cell(1, 1)).toHaveText('Suppe');
   await button(page, 'Wiederholen').click();
   await expect(cell(1, 1)).toHaveText('Pasta');
-  await button(page, 'Abbrechen').click();
-  expect(await exported()).toBe(dated);
+  await expect(pane.getByText('Abbrechen')).toHaveCount(0);
+  await expect(pane.getByText('Fertig')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(pane).toHaveCount(0);
+  const saved = await exported();
+  expect(saved).toContain('Pasta');
+  expect(saved).not.toContain('Suppe');
   await synced(page);
   await page.reload();
   await unlock(page);
   await button(page, 'Notizen').click();
-  expect(await exported()).toBe(dated);
+  expect(await exported()).toBe(saved);
   expect(errors).toEqual([]);
 });
 
@@ -2643,7 +2648,7 @@ test('visual table protects rich cells, rejects unsafe input and handles a missi
     );
   });
   await expect(cells.last()).toContainText('Obst');
-  await button(page, 'Fertig').click();
+  await page.keyboard.press('Escape');
   await expect(page.locator('article table').first()).toContainText('Brot');
   await expect(page.locator('article table').nth(1)).toContainText('Obst');
   await expect(page.locator('article button[data-day]')).toHaveCount(2);
@@ -3193,7 +3198,7 @@ test('calendar Markdown modes save the same daily entry', async ({ page }) => {
   await expect(tableEditor.getByRole('columnheader')).toHaveText(['', '']);
   await tableEditor.getByRole('button', { name: '+ Spalte', exact: true }).click();
   await expect(tableEditor.getByRole('columnheader')).toHaveCount(3);
-  await button(page, 'Fertig').click();
+  await page.keyboard.press('Escape');
   await expect(visual.getByRole('table')).toHaveCount(2);
   await visual.getByRole('table').last().getByRole('cell').first().click();
   const trash = button(page, 'Tabelle löschen');

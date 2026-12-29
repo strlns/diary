@@ -206,17 +206,16 @@ auf anderen Geräten nach dem erneuten Laden.
 
 ### Tabellen direkt bearbeiten
 
-Wähle in „Visuell“ oder „Lesen“ über einer Tabelle **Tabelle bearbeiten**. In „Visuell“ öffnet **Tabelle einfügen** zusätzlich eine neue Tabelle unter dem aktuellen Absatz. Klicke oder tippe
-in eine Zelle. Mit Tab und Umschalt+Tab wechselst du zwischen Zellen. Esc und
-danach Tab verlässt das Raster. „+ Zeile“ fügt unterhalb der aktuellen Zeile
+Wähle in „Visuell“ eine Zelle direkt aus. In „Lesen“ wählst du **Tabelle bearbeiten**. In „Visuell“ öffnet **Tabelle einfügen** zusätzlich eine neue Tabelle unter dem aktuellen Absatz. Klicke oder tippe
+in eine Zelle. Mit Tab und Umschalt+Tab wechselst du zwischen Zellen. Mit Esc oder einem Klick außerhalb verlässt du die Tabelle. „+ Zeile“ fügt unterhalb der aktuellen Zeile
 eine neue ein, „+ Spalte“ rechts daneben. Zum Löschen ist eine Bestätigung
 nötig. Die Ausrichtung gilt für die gesamte Spalte. Unter einem erkannten
 Datum erscheint der Folgetag als Vorschlag in der Werkzeugleiste.
 
-Die App speichert laufend. **Fertig** schließt den Editor. **Abbrechen** stellt
-den Inhalt vom Öffnen der Tabelle wieder her. Zwischenstände können bereits
-synchronisiert sein. Über „MD bearbeiten“ kannst du einzelne Schritte mit
-Strg/⌘ + Z zurücknehmen, solange dieselbe Notiz geöffnet bleibt.
+Die App speichert laufend. Der Papierkorb löscht die ganze Tabelle nach
+Bestätigung. Die Pfeile in der Tabelle nehmen einzelne Schritte zurück oder
+wiederholen sie. Nach dem Verlassen kannst du auch das Löschen mit Strg/⌘ + Z
+in „Visuell“ oder „MD bearbeiten“ rückgängig machen.
 
 Der Editor unterstützt rechteckige Tabellen mit führenden `|`, Kopfzeile und
 mindestens einer Datenzeile. Gestrichelte Zellen enthalten zum Beispiel Links

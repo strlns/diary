@@ -82,9 +82,6 @@ export function tableSession(
     remove() {
       write('');
     },
-    cancel() {
-      write(original);
-    },
     save(grid: Grid, cell?: string) {
       const next = serialize(grid);
       if (next.length > 256000) throw Error(unsupported);

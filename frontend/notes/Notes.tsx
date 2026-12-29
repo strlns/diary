@@ -142,11 +142,11 @@ function useTableEditors(
             <VisualTable
               kit={kit}
               session={session}
-              close={() => {
+              close={(focus = true) => {
                 frozen.current = undefined;
                 reset();
                 refresh((n) => n + 1);
-                button.focus({ preventScroll: true });
+                if (focus) button.focus({ preventScroll: true });
               }}
             />,
             slot,
