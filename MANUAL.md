@@ -127,6 +127,13 @@ auf anderen Geräten nach dem erneuten Laden.
   Neue Notizlinks speichern die Ziel-ID als `[[…]]`. Die Vorschau zeigt den aktuellen Titel.
   Setze den Cursor in einen Link und öffne die Auswahl erneut, um den Titel zu
   aktualisieren oder das Ziel zu wechseln. Alte `[[Titel]]` bleiben lesbar.
+- In „Visuell“ beginnt Enter im Fließtext einen neuen Absatz. Umschalt+Enter
+  fügt einen Zeilenumbruch im Absatz ein.
+  Das Menü „Absatzformat“ zeigt den aktuellen Absatztyp an. Für eine Überschrift
+  über bestehendem Text kannst du ganz am Absatzanfang einen Zeilenumbruch
+  einfügen, mit dem Cursor in die leere erste Zeile zurückgehen und eine
+  Überschrift wählen. Der folgende Text bleibt ein eigener Absatz. Das gilt
+  nur für normalen Fließtext außerhalb von Listen und Zitaten.
 - Klicke oder tippe in „Visuell“ auf einen Link, um **Link öffnen** oder **Link bearbeiten** auszuwählen.
 - Bei einem markierten Datum bietet „Visuell“ direkt „Mit Tagebuch verlinken“ an. Bei Touch- oder Stiftauswahl erscheint eine Leiste oben oder unten im sichtbaren Bereich. Sie weicht der Markierung aus. Mit dem Kreuz lässt sie sich schließen. Scrollst du die Markierung aus dem Bild, verschwindet auch die Leiste. Beim Schreiben folgen die Vorschläge dem Cursor. Bestätigte Datumsvorschläge verlinken auf den passenden Tag im Tagebuch.
   Das Ziel enthält immer das Jahr, auch wenn der sichtbare Text es auslässt.

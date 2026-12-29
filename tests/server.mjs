@@ -59,6 +59,8 @@ for (const name of [
   'visualtools',
   'visualrestore',
   'visualjournal',
+  'paragraphformat',
+  'paragraphup',
   'newfeatures',
   'accountchange',
   'touchlinks',

@@ -521,6 +521,24 @@ function controller(
           }
           if (e.metaKey || e.ctrlKey || e.altKey) return false;
           const { $head, empty } = v.state.selection;
+          // At the start of prose, move directly into the empty paragraph
+          // created above it by Enter, independent of browser line navigation.
+          if (
+            key === 'arrowup' &&
+            !e.shiftKey &&
+            empty &&
+            $head.depth === 1 &&
+            !$head.parentOffset &&
+            $head.parent.type.name === 'paragraph' &&
+            $head.parent.content.size > 0
+          ) {
+            const previous = v.state.doc.resolve($head.before()).nodeBefore;
+            if (previous && emptyParagraph(previous)) {
+              const selection = TextSelection.create(v.state.doc, $head.before() - 1);
+              v.dispatch(v.state.tr.setSelection(selection).scrollIntoView());
+              return true;
+            }
+          }
           if (empty && $head.depth === 1 && (key === 'backspace' || key === 'delete')) {
             const backward = key === 'backspace';
             const atEdge = backward
@@ -824,8 +842,29 @@ function controller(
           return history(action === 'undo');
         case 'paragraph':
           return setBlockType(nodes.paragraph)(state, dispatch);
-        case 'heading':
+        case 'heading': {
+          const { empty, $from } = state.selection;
+          const block = $from.parent;
+          // An empty first line before prose becomes a separate heading.
+          // Keep the entire operation in one Markdown history entry.
+          if (
+            empty &&
+            $from.depth === 1 &&
+            !$from.parentOffset &&
+            block.type === nodes.paragraph &&
+            block.firstChild?.type === nodes.hardbreak &&
+            block.maybeChild(1)?.isText &&
+            block.textContent.trim()
+          ) {
+            const tr = state.tr
+              .delete($from.pos, $from.pos + 1)
+              .split($from.pos)
+              .setNodeMarkup($from.before(), nodes.heading, { level });
+            dispatch(tr.setSelection(TextSelection.create(tr.doc, $from.pos)));
+            return true;
+          }
           return setBlockType(nodes.heading, { level })(state, dispatch);
+        }
         case 'codeBlock':
           return setBlockType(nodes.code_block, {
             language: state.selection.$from.parent.attrs.language ?? '',
@@ -1240,6 +1279,15 @@ function VisualDocument({
   }
   const state = active.current?.prose()?.state;
   const editingTable = active.current?.editingTable() ?? false;
+  const block = state?.selection.$from.sameParent(state.selection.$to)
+    ? state.selection.$from.parent
+    : undefined;
+  const format =
+    block?.type.name === 'heading'
+      ? String(block.attrs.level)
+      : block?.type.name === 'paragraph'
+        ? '0'
+        : '';
   function pressed(action: Action) {
     if (!state) return;
     const mark = {
@@ -1261,12 +1309,13 @@ function VisualDocument({
         <div class="row visual-tools" role="group" aria-label="Formatierung">
           <select
             aria-label="Absatzformat"
+            title="Absatzformat ändern"
             disabled={!ready}
-            value=""
+            value={format}
             onChange={(e) => {
               const level = Number(e.currentTarget.value);
               active.current?.act(level ? 'heading' : 'paragraph', level);
-              e.currentTarget.value = '';
+              e.currentTarget.value = format;
               active.current?.focus();
             }}
           >

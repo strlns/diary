@@ -2928,6 +2928,77 @@ test('visual diary tools reuse link, date, image and note workflows', async ({ p
   expect(errors).toEqual([]);
 });
 
+async function paragraphEditor(page: Page, user: string) {
+  await create(page, user);
+  const raw = page.getByLabel('Tagesrückblick', { exact: true });
+  const editor = page.getByRole('textbox', { name: 'Visueller Text' });
+  const format = page.getByLabel('Absatzformat');
+  await button(page, 'MD bearbeiten').click();
+  await raw.fill('Ein **langer** Absatz.');
+  await button(page, 'Visuell').click();
+  const paragraph = editor.locator('p').first();
+  async function start() {
+    await editor.focus();
+    await paragraph.evaluate(async (p) => {
+      getSelection()!.collapse(p, 0);
+      await new Promise(requestAnimationFrame);
+    });
+    await expect(format).toHaveValue('0');
+  }
+  await start();
+  return { editor, paragraph, format, raw, start };
+}
+
+test('Enter at the start of prose creates an empty paragraph reachable with ArrowUp', async ({
+  page,
+}) => {
+  const { editor, paragraph, format, raw } = await paragraphEditor(page, 'paragraphup');
+  const blocks = editor.locator(':scope > p');
+  const caretBlock = () =>
+    blocks.evaluateAll((ps) => {
+      const selection = getSelection()!;
+      if (!selection.isCollapsed || selection.focusOffset !== 0) return -1;
+      return ps.findIndex((p) => p.contains(selection.focusNode));
+    });
+  await page.keyboard.press('Enter');
+  await expect(blocks).toHaveText(['', 'Ein langer Absatz.']);
+  await expect(blocks.first().locator('strong,em,a,code')).toHaveCount(0);
+  await expect(blocks.last().locator('strong')).toHaveText('langer');
+  await expect.poll(caretBlock).toBe(1);
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(caretBlock).toBe(0);
+  await expect(format).toHaveValue('0');
+  await expect(blocks).toHaveText(['', 'Ein langer Absatz.']);
+  await format.selectOption('2');
+  await expect(format).toHaveValue('2');
+  await page.keyboard.type('Titel');
+  await expect(editor.locator('h2')).toHaveText('Titel');
+  await expect(paragraph).toHaveText('Ein langer Absatz.');
+  await button(page, 'MD bearbeiten').click();
+  await expect(raw).toHaveValue('## Titel\n\nEin **langer** Absatz.');
+});
+
+test('heading on an empty first line separates only the leading hard break', async ({ page }) => {
+  const { editor, paragraph, format, raw, start } = await paragraphEditor(page, 'paragraphformat');
+  await page.keyboard.press('Shift+Enter');
+  await expect(paragraph.locator('br')).toHaveCount(1);
+  await page.keyboard.press('ArrowLeft');
+  await format.selectOption('2');
+  await expect(editor.locator('h2')).toHaveText('');
+  await expect(format).toHaveValue('2');
+  await expect(paragraph).toHaveText('Ein langer Absatz.');
+  await button(page, 'Rückgängig').click();
+  await expect(editor.locator('h2')).toHaveCount(0);
+  await expect(paragraph.locator('br')).toHaveCount(1);
+  await start();
+  await format.selectOption('2');
+  await page.keyboard.type('Titel');
+  await expect(editor.locator('h2')).toHaveText('Titel');
+  await start();
+  await button(page, 'MD bearbeiten').click();
+  await expect(raw).toHaveValue('## Titel\n\nEin **langer** Absatz.');
+});
+
 test('calendar Markdown modes save the same daily entry', async ({ page }) => {
   await create(page, 'visualjournal');
   const body =
