@@ -18,12 +18,32 @@ Die bisherige HANDOVER liegt im [Konzeptarchiv](concepts-archive/HANDOVER-editor
 - [x] **Touch-Verhalten im Browser geprüft.** Der Test für die Editorhilfe prüft den ersten Tap. Die Geräteabnahme bleibt unten offen.
 - [x] **Zielnotiz im selben Dialog wählen oder anlegen.** „Auswahl verschieben“ hängt den Text an eine bestehende Notiz an oder legt eine neue an. Speichern aktualisiert beide Notizen in einer Transaktion. Abbruch, ungültiger Titel, Rücklink und erneutes Entsperren sind getestet.
 
+## Visuelle Tabellen – umgesetzt
+
+- [x] **Direkt bearbeiten.** Klick und Tastaturfokus aktivieren die gewählte Zelle im visuellen Editor. Escape oder ein Wechsel aus der Tabelle und ihren Werkzeugen beendet die Bearbeitung.
+- [x] **Werkzeugleiste.** Auf dem Desktop dockt sie bei genügend Platz unter den Editorwerkzeugen an. Sonst schwebt sie in der Nähe der Tabelle. Zeilen, Spalten, Ausrichtung, Rückgängig und Wiederholen sind horizontal erreichbar. Der Papierkorb bleibt rechts sichtbar.
+- [x] **Optionaler Tabellenkopf.** Leere Köpfe bleiben in der Vorschau verborgen. Die Tabellenleiste bietet Bearbeiten und Leeren an.
+- [x] **Autosave.** Änderungen bleiben beim Verlassen erhalten. Das Löschen der ganzen Tabelle lässt sich rückgängig machen. Editorhilfe angepasst.
+- [x] **Links und Formatierung.** Der Linkdialog bearbeitet Notiz-, Tages- und Weblinks. Einfache Zellen unterstützen Fett, Kursiv, Durchstreichen und Inline-Code. Für einen einzelnen Listenpunkt oder ein Zitat pro Zelle gibt es eine [diary-Erweiterung](docs/MANUAL.md). Komplexe Mischungen bleiben in „MD bearbeiten“ zugänglich.
+- [x] **Bilder.** Leere Zellen nehmen ein Bild mit Alternativtext auf. Während der Umrechnung erscheint ein Platzhalter. Darstellung und Größenwahl sind auf 144 × 144 Pixel begrenzt.
+- [x] **Leere Kopfzellen.** Gewöhnliche Tabellen starten in beiden Editoren mit leeren Köpfen. Zeitraumtabellen behalten „Datum“ und „Notiz“.
+- [x] **Mobilansicht.** Die kompakte Werkzeugleiste lässt sich horizontal scrollen. Fokus, verkleinerter Bildschirmausschnitt, Löschen und Rückgängig sind [in Chrome geprüft](VALIDATION.md#visuelle-tabellen). Die Geräteabnahme bleibt offen.
+
+## Weitere Änderungen – umgesetzt
+
+- [x] **Markdown-Überschriften.** Alle sechs Ebenen sind in „Visuell“ und „Lesen“ abgestuft. In Chrome bei 375 und 1400 Pixeln mit und ohne Serifen geprüft.
+- [x] **Bildplatzhalter.** Bei bekannten Maßen bleibt die Bildfläche mit einem Bildsymbol bis zur Anzeige reserviert.
+- [x] **Notizlinks.** Markierter Text bleibt erhalten. Die Checkbox im Linkdialog übernimmt auf Wunsch den aktuellen Notiztitel. Wikilinks folgen weiterhin Umbenennungen.
+- [x] **Akzentfarbe für Fettschrift.** Im Profil und am Zahnrad wählbar, standardmäßig aus. Linkfarben und Markdown bleiben erhalten.
+- [x] **Tastenkürzel.** Strg oder ⌘ mit B für Fett und I für Kursiv im visuellen Editor und in Tabellenzellen.
+- [x] **Entsperren.** Derselbe Tab stellt bei derselben Anmeldung die vorherige Ansicht einschließlich Editor-Modus wieder her. Fehlende Ziele, Logout und Kontowechsel sind geprüft. URL-Routing bleibt separat zu klären.
+- [x] **Tagfilter geprüft.** Ordner mit Unterordnern, Suche und angeheftete Notizen decken die Navigation innerhalb der Notizen ab. Tags könnten etwa alle Tage und Notizen einer Reise verbinden, auch wenn der Reiseort im Text fehlt. Empfehlung: Die zusätzliche Pflege erst einführen, wenn solche gemeinsamen Suchen regelmäßig vorkommen. Tags dann separat vergeben und weder aus Text noch aus Überschriften ableiten.
+
 ## Offene Punkte
 
 - [ ] **Hohe Priorität – Geräteabnahme der mobilen Datumsvorschläge.** Auf dem iPhone war „Mit Tagebuch verlinken“ weit oberhalb des sichtbaren Ausschnitts über anderen Bedienelementen praktisch unauffindbar. Die neue gemeinsame Positionierung mit eigener Randleiste für Touch-Markierungen in Safari und auf Android während des Scrollens und der Tastaturbewegung prüfen. Insbesondere das Zusammenspiel mit dem nativen Kopiermenü testen. [Konzept, Fehlernachweis und Geräteabnahme](MOBILE-VORSCHLAEGE.md)
 - [ ] **Vor öffentlicher Freigabe** den Linux-Webspace gemäß [Audit-Checkliste](SECURITY-AUDIT.md#abnahme-vor-öffentlicher-freigabe) abnehmen. Insbesondere SSH- und Web-PHP-Pfade in der Chroot, HTTPS und HSTS, das `__Host-`-Sitzungscookie, FPM-Einstellungen, Limits, Dateirechte, Release-Wert und Wiederherstellung aus einer Sicherung prüfen.
 - [ ] **Mobiler Editor** auf echten iOS- und Android-Geräten mit Bildschirmtastatur, Textauswahl, Datumsvorschlägen, Links, Tabellen, verschachtelten Aufgaben, Fotos und Undo prüfen. In Safari nach längerem Wechsel zwischen Tagebuch und Notizen besonders auf selbstständiges Weiterscrollen nach Fokuswechsel und die leere iOS-Leiste mit Haken achten. [Prüfablauf](VALIDATION.md#visueller-reiter)
-- [x] **Tagfilter geprüft.** Ordner mit Unterordnern, Suche und angeheftete Notizen decken die Navigation innerhalb der Notizen ab. Tags könnten etwa alle Tage und Notizen einer Reise verbinden, auch wenn der Reiseort im Text fehlt. Empfehlung: Die zusätzliche Pflege erst einführen, wenn solche gemeinsamen Suchen regelmäßig vorkommen. Tags dann separat vergeben und weder aus Text noch aus Überschriften ableiten.
 
 ## Erledigt – Projekt und Betrieb
 

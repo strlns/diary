@@ -300,8 +300,11 @@ Der Test „visual defaults“ prüft den Start ohne Tastaturfokus, das Umschalt
 der Großansicht, die Größenänderung mit Pfeiltasten und die Maße nach dem
 Neuladen. Er speichert eine eigene Hintergrundfarbe und eine zusätzliche
 Palette und öffnet anschließend die zuletzt geschriebene Notiz im visuellen
-Editor. Der Test „idle timeout“ wechselt vor dem Sperren zu einem anderen
-Tag und in die Notizen und prüft nach dem Entsperren die Rückkehr zu heute.
+Editor. „idle timeout“ prüft nach dem Entsperren Tag, sichtbaren Monat,
+Großansicht und Editor-Modus sowie die unabhängige Ansicht im zweiten Tab.
+„missing note“ prüft ein inzwischen gelöschtes Ziel mit wiederverwendeter
+Datenbank-ID, Abmeldung und Kontowechsel. Die letzte Ansicht bleibt nur für
+dieselbe Anmeldung im offenen Tab im Arbeitsspeicher.
 
 ## Bildbereinigung
 
@@ -327,15 +330,23 @@ des lokal gesicherten Entwurfs nach erneuter Anmeldung.
 Die Playwright-Tests „visual table“ verwenden den Wochenplan aus concepts-archive/WYSIWYG.md
 und zwei identische Tabellen. Sie vergleichen den Markdown-Export nach
 Textänderung, Zeileneinfügung, Folgetag, drei Undo- und Redo-Schritten,
-Abbruch und Reload. Geprüft werden Tab-Navigation, Ausrichtung, Entfernen
-mit Bestätigung, geschützte Links, Pipe-Eingabe, Paste mit HTML, unterbrochener
+Verlassen der Tabelle und Reload. Geprüft werden Tab-Navigation, Ausrichtung,
+Löschen mit Bestätigung und Undo, Pipe-Eingabe, Paste mit HTML, unterbrochener
 Modulabruf und Wechsel zum passenden Quelltext. Die Deployment-Tests prüfen
 das Apache-Layout auf die nachgeladenen Dateien und Rückimporte von app.js.
 
+Die Tests für Tabellenlinks ändern einzelne gleichlautende Ziele und prüfen
+Web-, Tages- und Notizlinks. Weitere Fälle prüfen optionale Köpfe, Fett und
+Kursiv per Tastenkürzel, Listenpunkte und Zitate sowie unveränderte Codebeispiele.
+Der Bildtest fügt einen Anhang in eine leere Zelle ein und prüft die begrenzte
+Anzeigegröße und den Alternativtext in Notizen und Tagesrückblick. Der Touch-Test
+scrollt bis zur vierten Spalte und verkleinert die Ansicht von 390 × 844 auf
+390 × 430 Pixel. Er prüft Fokus, Hinzufügen, Löschen und Rückgängig.
+
 Die visuelle Bearbeitung ist auf eigenständige Tabellen mit höchstens 1.000
 Zeilen einschließlich Kopfzeile, 64 Spalten, 8.192 Zellen und 256.000
-UTF-16-Codeeinheiten begrenzt. Bei CRLF-Importen, Bildanhängen in der Tabelle
-oder abweichender Interpretation der Parser bleibt der Markdown-Modus verfügbar.
+UTF-16-Codeeinheiten begrenzt. Bei CRLF-Importen, komplexen Mischungen in
+einer Zelle oder abweichender Interpretation der Parser bleibt der Markdown-Modus verfügbar.
 Auf echten iOS- und Android-Geräten insbesondere die Bildschirmtastatur,
 Auswahl und Komposition noch prüfen.
 
