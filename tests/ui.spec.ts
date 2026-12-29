@@ -4157,6 +4157,15 @@ test.describe('mobile inline table', () => {
     const pane = page.locator('.visual-table');
     const current = pane.locator('[data-current]');
     await expect(current).toHaveText('vier');
+    await expect
+      .poll(() =>
+        pane.evaluate((el) => {
+          const bar = el.querySelector('.table-toolbar')!.getBoundingClientRect();
+          const grid = el.querySelector('table')!.getBoundingClientRect();
+          return bar.bottom <= grid.top || bar.top >= grid.bottom;
+        }),
+      )
+      .toBe(true);
     await expect(current).toBeInViewport();
     await page.setViewportSize({ width: 390, height: 430 });
     await expect(current).toBeInViewport();

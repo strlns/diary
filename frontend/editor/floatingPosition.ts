@@ -49,7 +49,7 @@ function clippingParents(host: HTMLElement) {
 export function followAnchor(
   popup: HTMLElement,
   host: HTMLElement,
-  coords: (clip: Box) => AnchorBox | undefined,
+  coords: (clip: Box, viewport: Box) => AnchorBox | undefined,
   mode: Mode,
   toolbar?: Element | null,
 ) {
@@ -83,7 +83,7 @@ export function followAnchor(
       right: visible.right + zero.left,
       bottom: visible.bottom + zero.top,
     };
-    const anchor = coords(clip(area));
+    const anchor = coords(clip(area), area);
     if (!anchor || doc.querySelector('dialog[open]')) return hide();
     // Mobile browsers can move the selection and viewport between events.
     if (mobile.matches || mode === 'touch-selection') schedule();

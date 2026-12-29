@@ -551,17 +551,22 @@ export function VisualTable({
     return followAnchor(
       bar,
       area,
-      (clip) => {
+      (clip, viewport) => {
         const table = clipped(area.getBoundingClientRect(), clip);
         if (!table) return;
         const active = area.querySelector('[data-current]')?.getBoundingClientRect();
         const bounds = active && clipped(active, clip);
-        const top =
-          table.top > clip.top + bar.offsetHeight + 8 ? table.top : (bounds?.top ?? table.top);
+        // The scroll container clips the table, but the floating bar can
+        // use the space outside it. Prefer keeping all visible rows clear.
+        const space = bar.offsetHeight + 16;
+        const protect =
+          table.top - viewport.top >= space || viewport.bottom - table.bottom >= space
+            ? table
+            : (bounds ?? table);
         return {
           left: table.right - bar.offsetWidth / 2,
-          top,
-          bottom: bounds?.bottom ?? table.bottom,
+          top: protect.top,
+          bottom: protect.bottom,
         };
       },
       'selection',
