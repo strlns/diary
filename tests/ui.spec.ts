@@ -3239,6 +3239,10 @@ test('calendar Markdown modes save the same daily entry', async ({ page }) => {
   const cell = tableEditor.getByRole('cell', { name: 'Lesen' });
   await expect(cell).toHaveAttribute('data-current', 'true');
   expect(await cell.boundingBox()).toEqual(before);
+  const docked = tableEditor.getByRole('group', { name: 'Tabellenwerkzeuge' });
+  await expect(docked).toBeInViewport();
+  const bar = (await page.locator('.visual-bar').boundingBox())!;
+  expect((await docked.boundingBox())!.y).toBeCloseTo(bar.y + bar.height, 0);
   await cell.dblclick();
   await page.keyboard.insertText('Schreiben');
   await expect(tableEditor.getByRole('cell', { name: 'Schreiben' })).toBeVisible();

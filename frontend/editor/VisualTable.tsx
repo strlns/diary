@@ -447,6 +447,7 @@ export function VisualTable({
         };
       },
       'selection',
+      area.closest('.visual-block-editor')?.querySelector('.visual-bar'),
     );
   }, [start, state?.row, state?.col]);
   useLayoutEffect(() => {

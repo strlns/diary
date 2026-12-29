@@ -51,6 +51,7 @@ export function followAnchor(
   host: HTMLElement,
   coords: (clip: Box) => AnchorBox | undefined,
   mode: Mode,
+  toolbar?: Element | null,
 ) {
   const doc = host.ownerDocument,
     win = doc.defaultView!;
@@ -93,12 +94,24 @@ export function followAnchor(
       top: area.top + 8 + parseFloat(safe.paddingTop),
       bottom: area.bottom - 8 - parseFloat(safe.paddingBottom),
     };
-    const width = Math.floor(bounds.right - bounds.left);
+    const dockAt =
+      toolbar && !mobile.matches && win.innerWidth > 600
+        ? toolbar.getBoundingClientRect()
+        : undefined;
+    const width = Math.floor(Math.min(bounds.right - bounds.left, dockAt?.width ?? Infinity));
     if (width <= 0) return hide();
     if (popup.style.maxWidth !== width + 'px') popup.style.maxWidth = width + 'px';
     const size = popup.getBoundingClientRect();
     let position;
-    if (mode === 'touch-selection') {
+    const yDock = Math.max(bounds.top, dockAt?.bottom ?? 0);
+    if (dockAt && yDock + size.height + 4 <= anchor.top) {
+      position = {
+        x: Math.max(bounds.left, Math.min(dockAt.right - size.width, bounds.right - size.width)),
+        y: yDock,
+        height: size.height,
+        side: 'above' as const,
+      };
+    } else if (mode === 'touch-selection') {
       position = dock(bounds, anchor, size.width, size.height, side);
     } else {
       const height = Math.max(size.height, popup.scrollHeight);
@@ -124,6 +137,7 @@ export function followAnchor(
   const observer = new ResizeObserver(schedule);
   observer.observe(host);
   observer.observe(popup);
+  if (toolbar) observer.observe(toolbar);
   win.addEventListener('scroll', schedule, true);
   win.addEventListener('resize', resize);
   viewport?.addEventListener('scroll', schedule);
