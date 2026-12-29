@@ -2046,6 +2046,16 @@ article .image-resize {
     500 0.875rem/1.4 system-ui,
     sans-serif;
   overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.overflow-text {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .link-dialog {
@@ -2137,7 +2147,7 @@ article .image-resize {
   height: 16px;
   flex: none;
 }
-.directory .note-list span {
+.directory .note-label {
   display: flex;
   flex: 1;
   align-items: baseline;
@@ -2146,10 +2156,12 @@ article .image-resize {
   flex-wrap: wrap;
   min-width: 0;
 }
-.directory .note-list small {
+.directory .note-label small {
   color: var(--soft);
   font-size: 0.77rem;
   margin: 0;
+  min-width: 0;
+  max-width: 100%;
 }
 .link-dialog .directory {
   border: 1px solid var(--line);

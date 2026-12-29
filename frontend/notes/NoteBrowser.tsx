@@ -1,5 +1,6 @@
 import { BookMarked, FileText, Folder, FolderOpen, Folders, Pin } from 'lucide-preact';
 import type { Book, Note } from '../database';
+import { OverflowText } from '../OverflowText';
 
 export const titleOrder = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
 type Pins = ReturnType<Book['pins']>;
@@ -76,7 +77,7 @@ export function FolderList({
             onClick={() => filter(path)}
           >
             <Icon />
-            {path === undefined ? 'Alle Ordner' : path || 'Ohne Ordner'}
+            <OverflowText text={path === undefined ? 'Alle Ordner' : path || 'Ohne Ordner'} />
           </button>
         );
       })}
@@ -108,9 +109,13 @@ export function NoteList({
           ) : (
             <FileText />
           )}
-          <span>
-            {n.title}
-            {n.folder && <small>{n.folder}</small>}
+          <span class="note-label">
+            <OverflowText text={n.title} />
+            {n.folder && (
+              <small>
+                <OverflowText text={n.folder} />
+              </small>
+            )}
           </span>
         </button>
       ))}

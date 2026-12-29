@@ -277,17 +277,43 @@ test('nested folders and pins survive rename and reload, visual dates stay in pl
   await button(page, 'Neue Notiz').click();
   await page.getByLabel('Titel').fill('Zugfahrt');
   await page.getByRole('combobox', { name: 'Ordner', exact: true }).selectOption('new');
-  await page.getByLabel('Ordnername').fill('Archiv/2026');
+  const suffix = '/Wintererinnerungen 2026/Spaziergänge';
+  const path = 'Archiv' + suffix;
+  await page.getByLabel('Ordnername').fill(path);
   await button(page, 'Speichern').click();
   await button(page, 'Notiz anheften').click();
   const filter = page.getByLabel('Ordner filtern');
   await expect(filter).toBeHidden();
+  const folder = button(page, path);
+  const text = folder.locator('.overflow-text');
+  const tip = page.locator('.action-tooltip');
+  await expect(text).toHaveCSS('white-space', 'nowrap');
+  await expect(text).toHaveCSS('text-overflow', 'ellipsis');
+  expect(await text.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  expect(
+    await text.evaluate((el) => {
+      el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+      return document.querySelector('.action-tooltip')?.textContent;
+    }),
+  ).toBe(path);
+  await page.keyboard.press('Escape');
+  await expect(tip).toHaveCount(0);
+  await button(page, 'Archiv').hover();
+  await expect(tip).toHaveCount(0);
   await button(page, 'Archiv').click();
+  await page.keyboard.press('Tab');
+  await expect(button(page, 'Archiv/Wintererinnerungen 2026')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(folder).toBeFocused();
+  await expect(tip).toHaveText(path);
+  await folder.press('Escape');
+  await expect(tip).toHaveCount(0);
+  await expect(folder).toBeFocused();
   await page.setViewportSize({ width: 390, height: 844 });
   if (!(await filter.isVisible())) await page.getByRole('button', { name: /Liste \(/ }).click();
   await expect(filter).toBeVisible();
   await expect(page.locator('.note-index .folder-list')).toBeHidden();
-  await filter.selectOption('fArchiv/2026');
+  await filter.selectOption('f' + path);
   await filter.selectOption('fArchiv');
   await page.setViewportSize({ width: 1400, height: 980 });
   await button(page, 'Ordner anheften').click();
@@ -296,7 +322,7 @@ test('nested folders and pins survive rename and reload, visual dates stay in pl
   await page.getByLabel('Ordnername').fill('Unterwegs');
   await button(page, 'Umbenennen').click();
   await page.getByLabel('Markdown', { exact: true }).fill('Anreise');
-  await expect(page.locator('.note-list')).toContainText('Unterwegs/2026');
+  await expect(page.locator('.note-list')).toContainText('Unterwegs' + suffix);
   await synced(page);
   await page.reload();
   await unlock(page);
