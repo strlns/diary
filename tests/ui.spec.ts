@@ -4014,3 +4014,39 @@ test('visual table links preserve labels, duplicate targets, surrounding Markdow
   await expect(raw).toHaveValue(actual);
   expect(issues).toEqual([]);
 });
+
+test.describe('mobile inline table', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  test('keeps the tapped column visible and restores a deleted table', async ({ page }) => {
+    await create(page, 'mobiletable');
+    await button(page, 'MD bearbeiten').tap();
+    const raw = page.getByLabel('Tagesrückblick', { exact: true });
+    const body = '| A | B | C | D |\n| --- | --- | --- | --- |\n| eins | zwei | drei | vier |';
+    await raw.fill(body);
+    await button(page, 'Visuell').tap();
+    const table = page.getByRole('table');
+    await table.evaluate((el) => (el.scrollLeft = el.scrollWidth));
+    await page.getByRole('cell', { name: 'vier' }).tap();
+    const pane = page.locator('.visual-table');
+    const current = pane.locator('[data-current]');
+    await expect(current).toHaveText('vier');
+    await expect(current).toBeInViewport();
+    await page.setViewportSize({ width: 390, height: 430 });
+    await expect(current).toBeInViewport();
+    await pane.getByRole('button', { name: '+ Zeile', exact: true }).tap();
+    await expect(pane.getByRole('row')).toHaveCount(3);
+    await pane.getByRole('button', { name: 'Rückgängig' }).tap();
+    await expect(pane.getByRole('row')).toHaveCount(2);
+    await expect(pane.getByLabel('Tabelleninhalt')).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    page.once('dialog', (d) => d.accept());
+    await button(page, 'Tabelle löschen').tap();
+    await expect(table).toHaveCount(0);
+    await button(page, 'Rückgängig').tap();
+    await expect(table).toHaveCount(1);
+    await button(page, 'MD bearbeiten').tap();
+    await expect(raw).toHaveValue(body);
+  });
+});

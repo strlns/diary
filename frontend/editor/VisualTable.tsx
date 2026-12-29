@@ -439,6 +439,26 @@ export function VisualTable({
       'selection',
     );
   }, [start, state?.row, state?.col]);
+  useLayoutEffect(() => {
+    if (!matchMedia('(pointer: coarse), (max-width: 600px)').matches) return;
+    const viewport = window.visualViewport;
+    const hostElement = host.current!;
+    const reveal = () => {
+      const current = hostElement.querySelector('[data-current]');
+      if (!current || !hostElement.contains(document.activeElement)) return;
+      const rect = current.getBoundingClientRect();
+      const top = viewport?.offsetTop ?? 0;
+      const bottom = top + (viewport?.height ?? innerHeight);
+      if (rect.top < top || rect.bottom > bottom || rect.left < 0 || rect.right > innerWidth)
+        current.scrollIntoView({ block: 'center', inline: 'nearest' });
+    };
+    const frame = requestAnimationFrame(reveal);
+    viewport?.addEventListener('resize', reveal);
+    return () => {
+      cancelAnimationFrame(frame);
+      viewport?.removeEventListener('resize', reveal);
+    };
+  }, [state?.row, state?.col]);
   const act = (action: Action) => instance.current?.act(action);
   const locked = state?.grid.rows.some((r) => r.some((c) => c.locked));
   return (

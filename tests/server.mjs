@@ -57,6 +57,7 @@ for (const name of [
   'visual',
   'visualfail',
   'tablelinks',
+  'mobiletable',
   'visualnote',
   'visualtools',
   'visualrestore',

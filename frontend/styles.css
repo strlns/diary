@@ -1911,6 +1911,21 @@ article table[hidden] {
     margin-inline: -8px;
     padding: 7px;
   }
+  .visual-table .table-toolbar {
+    gap: 2px;
+    padding: 2px;
+    font-size: 0.88rem;
+  }
+  .visual-table .table-actions {
+    gap: 2px;
+    overscroll-behavior-x: contain;
+  }
+  .visual-table .table-toolbar .icon {
+    width: 44px;
+  }
+  .visual-document .visual-table :is(td, th) {
+    padding: 8px;
+  }
   .visual-table button {
     min-height: 44px;
   }
