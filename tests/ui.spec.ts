@@ -3160,9 +3160,14 @@ test('calendar Markdown modes save the same daily entry', async ({ page }) => {
   await button(page, 'MD bearbeiten').click();
   await expect(review).toHaveValue(body + ' und gute Nacht.');
   await button(page, 'Visuell').click();
-  await button(page, 'Tabelle bearbeiten').click();
+  await expect(button(page, 'Tabelle bearbeiten')).toHaveCount(0);
+  const targetCell = visual.getByRole('cell', { name: 'Lesen' });
+  const before = await targetCell.boundingBox();
+  await targetCell.click();
   const tableEditor = page.locator('.visual-table');
   const cell = tableEditor.getByRole('cell', { name: 'Lesen' });
+  await expect(cell).toHaveAttribute('data-current', 'true');
+  expect(await cell.boundingBox()).toEqual(before);
   await cell.dblclick();
   await page.keyboard.insertText('Schreiben');
   await expect(tableEditor.getByRole('cell', { name: 'Schreiben' })).toBeVisible();
@@ -3170,7 +3175,15 @@ test('calendar Markdown modes save the same daily entry', async ({ page }) => {
   await expect(tableEditor.getByRole('row')).toHaveCount(3);
   await tableEditor.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(tableEditor.getByRole('row')).toHaveCount(2);
-  await button(page, 'Fertig').click();
+  await visual.getByText('Bis morgen und gute Nacht.', { exact: true }).click();
+  await expect(tableEditor).toHaveCount(0);
+  await expect(visual).toBeFocused();
+  await visual.getByRole('columnheader', { name: 'Plan' }).focus();
+  await expect(tableEditor.getByRole('columnheader', { name: 'Plan' })).toHaveAttribute(
+    'data-current',
+    'true',
+  );
+  await page.keyboard.press('Escape');
   await expect(tableEditor).toHaveCount(0);
   await expect(visual.getByRole('table')).toContainText('Schreiben');
   const end = visual.getByText('Bis morgen und gute Nacht.', { exact: true });

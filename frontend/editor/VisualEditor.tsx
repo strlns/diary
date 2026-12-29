@@ -1066,7 +1066,7 @@ function controller(
     selectionChanged();
     return {
       session,
-      close() {
+      close(focus = true) {
         if (!live) return;
         editingTable = false;
         try {
@@ -1087,7 +1087,7 @@ function controller(
           fail(unsupported);
         } finally {
           outer.setProps({ editable: () => true });
-          outer.focus();
+          if (focus) outer.focus();
           selectionChanged();
         }
       },
@@ -1112,7 +1112,7 @@ function controller(
       );
       for (const widget of host.querySelectorAll<HTMLElement>('.preserved-markdown')) {
         if (locations.get(widget)?.()?.from !== at + prefix.length) continue;
-        widget.querySelector<HTMLButtonElement>('.visual-table-open')?.click();
+        widget.querySelector<HTMLTableCellElement>('table th')?.focus();
         break;
       }
     } catch (e) {

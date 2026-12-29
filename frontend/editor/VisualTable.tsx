@@ -23,6 +23,13 @@ import {
 } from './tableSource';
 import type { TableSession } from './tableSession';
 
+export type TableStart = {
+  row: number;
+  col: number;
+  scroll: number;
+  point?: { left: number; top: number };
+};
+
 type Action = Operation | 'next' | 'undo' | 'redo';
 type Status = { row: number; col: number; grid: Grid; next?: string };
 
@@ -65,6 +72,7 @@ function controller(
   session: TableSession,
   update: (s: Status) => void,
   fail: (s: string) => void,
+  start?: TableStart,
 ) {
   const {
     Editor,
@@ -282,7 +290,15 @@ function controller(
   const ready = editor.create().then(() => {
     if (!active) return;
     view = editor.ctx.get(editorViewCtx);
-    select(1, 0);
+    if (start) {
+      const table = host.querySelector('table')!;
+      table.scrollLeft = start.scroll;
+      const from = position(view.state, start.row, start.col);
+      const end = from + grid.rows[start.row][start.col].text.length;
+      const hit = start.point && view.posAtCoords(start.point);
+      const pos = hit ? Math.max(from, Math.min(end, hit.pos)) : from;
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos)));
+    } else select(1, 0);
     view.focus();
   });
   return {
@@ -305,26 +321,57 @@ function controller(
 export function VisualTable({
   kit,
   session,
+  start,
   close,
 }: {
   kit: Kit;
   session: TableSession;
-  close: () => void;
+  start?: TableStart;
+  close: (focus?: boolean) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
+  const section = useRef<HTMLElement>(null);
   const instance = useRef<ReturnType<typeof controller>>();
   const [state, update] = useState<Status>();
   const [error, fail] = useState('');
   useLayoutEffect(() => {
-    const editor = controller(kit, host.current!, session, update, fail);
+    const editor = controller(kit, host.current!, session, update, fail, start);
     instance.current = editor;
     void editor.ready.catch(() => fail(unsupported));
-    return () => editor.destroy();
+    const root = section.current!;
+    function outside(e: Event) {
+      if (root.isConnected && e.target instanceof Node && !root.contains(e.target)) close(false);
+    }
+    if (start) {
+      document.addEventListener('pointerdown', outside, true);
+      document.addEventListener('focusin', outside, true);
+    }
+    return () => {
+      document.removeEventListener('pointerdown', outside, true);
+      document.removeEventListener('focusin', outside, true);
+      editor.destroy();
+    };
   }, []);
   const act = (action: Action) => instance.current?.act(action);
   const locked = state?.grid.rows.some((r) => r.some((c) => c.locked));
   return (
-    <section class="visual-table" aria-label="Tabelle bearbeiten">
+    <section
+      ref={section}
+      class="visual-table"
+      aria-label="Tabelle bearbeiten"
+      onKeyDown={(e) => {
+        if (
+          start &&
+          e.key === 'Escape' &&
+          !e.isComposing &&
+          !section.current?.querySelector('dialog[open]')
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          close();
+        }
+      }}
+    >
       <div class="row wrap table-actions" onMouseDown={(e) => e.preventDefault()}>
         <button onClick={() => act('addRow')}>+ Zeile</button>
         <button onClick={() => act('addCol')}>+ Spalte</button>
@@ -412,7 +459,7 @@ export function VisualTable({
           <X />
           Abbrechen
         </button>
-        <button class="primary" onClick={close}>
+        <button class="primary" onClick={() => close()}>
           <Check />
           Fertig
         </button>
