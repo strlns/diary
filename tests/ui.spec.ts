@@ -742,6 +742,87 @@ test('restore only after password, SQLite checks and confirmation', async ({ pag
   await expect(page.locator('article')).toHaveText('Bestehende Notiz');
 });
 
+test('batch Markdown import reports skipped files and reuses the selected folder', async ({
+  page,
+}) => {
+  await create(page, 'batchimport');
+  await button(page, 'Notizen').click();
+  await button(page, 'Neue Notiz').click();
+  await page.getByLabel('Titel').fill('Risotto');
+  await button(page, 'Speichern').click();
+
+  const input = page.getByLabel('Markdown importieren');
+  const dialog = page.getByRole('dialog', { name: 'Markdown-Import' });
+  const folder = dialog.getByRole('combobox', { name: 'Ordner', exact: true });
+  const importButton = dialog.getByRole('button', { name: 'Importieren' });
+  const list = page.locator('.note-list');
+  function file(name: string, buffer: Buffer | string) {
+    return {
+      name,
+      mimeType: 'text/markdown',
+      buffer: typeof buffer === 'string' ? Buffer.from(buffer) : buffer,
+    };
+  }
+  const recipe = '# Linsensuppe\r\n\r\n**Linsen** und Öl.  \r\nMit Brot servieren.\r\n';
+  await input.setInputFiles([
+    file('Linsensuppe.md', recipe),
+    file('linsensuppe.md', 'Darf das erste Rezept nicht ersetzen.'),
+    file('Brot.markdown', '## Sauerteig'),
+    file('RISOTTO.md', 'Darf die vorhandene Notiz nicht ersetzen.'),
+    file('Kaputt.md', Buffer.from([0xff])),
+    file('Zu groß.md', Buffer.alloc(4 * 1024 * 1024 + 1)),
+  ]);
+  await expect(folder).toHaveValue('');
+  await folder.selectOption('new');
+  await dialog.getByLabel('Ordnername').fill('Küche//Rezepte');
+  await importButton.click();
+  await expect(dialog.getByRole('alert')).toHaveText('Ordnerpfad ohne leere Abschnitte eingeben.');
+  await dialog.getByLabel('Ordnername').fill('Küche/Rezepte');
+  await importButton.click();
+  await expect(dialog.getByRole('heading', { name: 'Import abgeschlossen' })).toBeFocused();
+  await expect(dialog.getByText('2 importiert · 4 nicht importiert')).toBeVisible();
+  await expect(dialog.getByRole('listitem')).toHaveText([
+    'Linsensuppe.mdImportiert',
+    'linsensuppe.mdNicht importiert · Diesen Titel gibt es schon.',
+    'Brot.markdownImportiert',
+    'RISOTTO.mdNicht importiert · Diesen Titel gibt es schon.',
+    'Kaputt.mdNicht importiert · Keine lesbare UTF-8-Datei.',
+    'Zu groß.mdNicht importiert · Markdown-Datei größer als 4 MiB.',
+  ]);
+  await dialog.getByRole('button', { name: 'Schließen' }).click();
+  await expect(button(page, 'Küche/Rezepte')).toHaveAttribute('aria-pressed', 'true');
+  await expect(list.getByRole('button')).toHaveCount(2);
+  await list.getByRole('button', { name: /Linsensuppe/ }).click();
+  const download = page.waitForEvent('download');
+  await button(page, 'Markdown exportieren').click();
+  expect(await readFile(await (await download).path(), 'utf8')).toBe(recipe);
+  await synced(page);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: /^Liste \(/ }).click();
+  const more = [file('Brot.md', 'Darf das Brot nicht ersetzen.'), file('Kuchen.md', '## Kuchen')];
+  await input.setInputFiles(more);
+  await expect(folder).toHaveValue('fKüche/Rezepte');
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(list.getByRole('button')).toHaveCount(2);
+  await input.setInputFiles(more);
+  await expect(folder).toHaveValue('fKüche/Rezepte');
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await importButton.click();
+  await expect(dialog.getByText('1 importiert · 1 nicht importiert')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Schließen' }).click();
+  await synced(page);
+  await page.reload();
+  await unlock(page);
+  await button(page, 'Notizen').click();
+  const folderFilter = page.getByLabel('Ordner filtern');
+  if (!(await folderFilter.isVisible()))
+    await page.getByRole('button', { name: /^Liste \(/ }).click();
+  await folderFilter.selectOption('fKüche/Rezepte');
+  await expect(list.getByRole('button')).toHaveCount(3);
+  await expect(list.getByRole('button', { name: /Kuchen/ })).toBeVisible();
+});
+
 test('Markdown import, rename, export, delete, date shortcuts', async ({ page }) => {
   await create(page, 'notes');
   await button(page, 'Profil und Farben').click();

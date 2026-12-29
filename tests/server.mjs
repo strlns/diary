@@ -22,6 +22,7 @@ for (const name of [
   'alice',
   'bob',
   'notes',
+  'batchimport',
   'private',
   'bench',
   'restore',

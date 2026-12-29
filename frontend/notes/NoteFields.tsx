@@ -6,16 +6,25 @@ export function validPath(path: string) {
   return path.split('/').every((part) => part.trim() !== '' && part.trim() === part);
 }
 
-export function noteDetails(form: FormData, notes: Note[], id?: number) {
-  const title = String(form.get('title') ?? '').trim();
+export function noteTitle(value: string) {
+  const title = value.trim();
   if (!title || /[[\]]/.test(title)) throw Error('Titel ohne eckige Klammern eingeben.');
-  if (notes.some((n) => n.id !== id && n.title.toLowerCase() === title.toLowerCase()))
-    throw Error('Diesen Titel gibt es schon.');
+  return title;
+}
+
+export function noteFolder(form: FormData) {
   const choice = String(form.get('folder') ?? '');
   const folder = choice === 'new' ? String(form.get('newFolder') ?? '').trim() : choice.slice(1);
   if (choice === 'new' && !validPath(folder))
     throw Error('Ordnerpfad ohne leere Abschnitte eingeben.');
-  return { title, folder };
+  return folder;
+}
+
+export function noteDetails(form: FormData, notes: Note[], id?: number) {
+  const title = noteTitle(String(form.get('title') ?? ''));
+  if (notes.some((n) => n.id !== id && n.title.toLowerCase() === title.toLowerCase()))
+    throw Error('Diesen Titel gibt es schon.');
+  return { title, folder: noteFolder(form) };
 }
 
 export function NoteFields({
@@ -29,13 +38,21 @@ export function NoteFields({
   folder?: string;
   titleField?: RefObject<HTMLInputElement>;
 }) {
-  const [choice, choose] = useState(folder ? 'f' + folder : '');
   return (
     <>
       <label>
         Titel
         <input name="title" ref={titleField} required maxLength={160} defaultValue={title} />
       </label>
+      <NoteFolderFields folders={folders} folder={folder} />
+    </>
+  );
+}
+
+export function NoteFolderFields({ folders, folder }: { folders: string[]; folder?: string }) {
+  const [choice, choose] = useState(folder ? 'f' + folder : '');
+  return (
+    <>
       <label>
         Ordner
         <select name="folder" value={choice} onChange={(e) => choose(e.currentTarget.value)}>

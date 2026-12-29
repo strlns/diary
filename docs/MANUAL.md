@@ -60,8 +60,15 @@ speichert nur die Maße lokal für alle Konten auf diesem Gerät.
   Die Auswahl eines Treffers behält die Filter bei. Rohes HTML erscheint als
   Text, externe Bilder als Beschreibung.
   Externe HTTP(S)-Links werden erst beim Anklicken geöffnet.
-- Import je UTF-8-Markdown-Datei bis 4 MiB. Der Markdown-Download der aktuellen
-  Notiz enthält **Klartext**. Für den kompletten Tresor „Sicherung“ verwenden.
+- Unter „Markdown importieren“ kannst du mehrere UTF-8-Dateien bis je 4 MiB
+  auswählen. Der aktuelle Ordner ist vorausgewählt. Du kannst einen anderen
+  Ordner wählen oder einen neuen anlegen. Die Dateinamen ohne Endung werden
+  zu Notiztiteln. Titel, die unabhängig von Groß- und Kleinschreibung schon
+  vorhanden sind, werden übersprungen. Die Ergebnisliste zeigt jede Datei
+  und bei übersprungenen Dateien den Grund. Bei einer einzelnen Datei kannst
+  du den Titel vor dem Speichern bearbeiten.
+- Der Markdown-Download der aktuellen Notiz enthält **Klartext**. Für den
+  kompletten Tresor „Sicherung“ verwenden.
 - Außerhalb von Eingabefeldern wechseln ← und → den Tag, mit Umschalt den
   Monat. ↑ und ↓ springen um eine Woche. H springt zu heute. Strg+K bzw. ⌘K öffnet die Notizsuche.
 - „Sperren“ benachrichtigt andere aktive Tabs derselben Origin. Nach zehn Minuten Inaktivität sperrt sich der jeweilige Tab automatisch. „Abmelden“ beendet zusätzlich

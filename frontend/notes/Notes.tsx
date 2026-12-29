@@ -29,9 +29,10 @@ import {
 import type { Book, Note } from '../database';
 import { NoteEditor, type EditorImages } from './NoteEditor';
 import { markdown } from '../markdown';
-import { saveFile } from '../common';
+import { message, saveFile } from '../common';
 import { directory, NoteList, FolderList, titleOrder } from './NoteBrowser';
 import { noteDetails, NoteFields, validPath } from './NoteFields';
+import { markdownTitle, NoteImport, readMarkdownFile } from './NoteImport';
 import type { NoteTarget } from '../noteLinks';
 
 type NoteForm = Partial<Note> & {
@@ -624,6 +625,8 @@ export function Notes({
   const [targetId, setTargetId] = useState('');
   const [error, fail] = useState('');
   const current = notes.find((n) => n.id === (id ?? recent)) ?? notes[0];
+  const [importFiles, setImportFiles] = useState<File[]>();
+  const importRequest = useRef(0);
   const pins = book.pins();
   const { matches, paths, folders } = directory(notes, pins, folder, query, true);
   useEffect(() => {
@@ -667,15 +670,21 @@ export function Notes({
     if (target) select(target.id);
     else fail('Die verknüpfte Notiz ist in diesem Tresor nicht vorhanden.');
   }
-  async function load(file?: File) {
-    if (!file) return;
-    if (file.size > 4 * 1024 * 1024) return fail('Markdown-Datei größer als 4 MiB.');
+  async function load(files: File[]) {
+    if (!files.length) return;
+    const request = ++importRequest.current;
+    if (files.length > 1) {
+      fail('');
+      setImportFiles(files);
+      return;
+    }
+    const [file] = files;
     try {
-      const body = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
-      if (body.includes('\0')) throw Error();
-      beginEdit({ folder, title: file.name.replace(/\.md$/i, '').slice(0, 160), body });
-    } catch {
-      fail('Keine lesbare UTF-8-Datei.');
+      const body = await readMarkdownFile(file);
+      if (request === importRequest.current)
+        beginEdit({ folder, title: markdownTitle(file), body });
+    } catch (error) {
+      if (request === importRequest.current) fail(message(error));
     }
   }
 
@@ -722,9 +731,10 @@ export function Notes({
               <input
                 aria-label="Markdown importieren"
                 type="file"
-                accept=".md,text/markdown"
+                accept=".md,.markdown,text/markdown"
+                multiple
                 onChange={(e) => {
-                  void load(e.currentTarget.files?.[0]);
+                  void load(Array.from(e.currentTarget.files ?? []));
                   e.currentTarget.value = '';
                 }}
               />
@@ -796,6 +806,20 @@ export function Notes({
         </div>
         {!edit && error && <p role="alert">{error}</p>}
       </section>
+      {importFiles && (
+        <NoteImport
+          book={book}
+          files={importFiles}
+          folders={folders}
+          folder={folder}
+          imported={(destination) => {
+            search('');
+            filter(destination);
+            fold(false);
+          }}
+          close={() => setImportFiles(undefined)}
+        />
+      )}
       <ResizeHandle pane="register" />
       {edit && (
         <form
