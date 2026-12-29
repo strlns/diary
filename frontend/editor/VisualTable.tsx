@@ -1,3 +1,5 @@
+import { followAnchor } from './floatingPosition';
+import { clipped } from './popupPlacement';
 import { visualFocus } from './visualFocus';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
@@ -7,6 +9,7 @@ import {
   Undo2,
   Redo2,
   CalendarPlus,
+  Trash2,
   Check,
   X,
 } from 'lucide-preact';
@@ -330,6 +333,7 @@ export function VisualTable({
   close: (focus?: boolean) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
+  const toolbar = useRef<HTMLDivElement>(null);
   const section = useRef<HTMLElement>(null);
   const instance = useRef<ReturnType<typeof controller>>();
   const [state, update] = useState<Status>();
@@ -352,6 +356,29 @@ export function VisualTable({
       editor.destroy();
     };
   }, []);
+  useLayoutEffect(() => {
+    if (!start) return;
+    const bar = toolbar.current!;
+    const area = host.current!;
+    return followAnchor(
+      bar,
+      area,
+      (clip) => {
+        const table = clipped(area.getBoundingClientRect(), clip);
+        if (!table) return;
+        const active = area.querySelector('[data-current]')?.getBoundingClientRect();
+        const bounds = active && clipped(active, clip);
+        const top =
+          table.top > clip.top + bar.offsetHeight + 8 ? table.top : (bounds?.top ?? table.top);
+        return {
+          left: table.right - bar.offsetWidth / 2,
+          top,
+          bottom: bounds?.bottom ?? table.bottom,
+        };
+      },
+      'selection',
+    );
+  }, [start, state?.row, state?.col]);
   const act = (action: Action) => instance.current?.act(action);
   const locked = state?.grid.rows.some((r) => r.some((c) => c.locked));
   return (
@@ -372,56 +399,78 @@ export function VisualTable({
         }
       }}
     >
-      <div class="row wrap table-actions" onMouseDown={(e) => e.preventDefault()}>
-        <button onClick={() => act('addRow')}>+ Zeile</button>
-        <button onClick={() => act('addCol')}>+ Spalte</button>
-        <button
-          disabled={!state?.row || state.grid.rows.length <= 2}
-          onClick={() => act('removeRow')}
-        >
-          − Zeile
-        </button>
-        <button disabled={!state || state.grid.rules.length <= 1} onClick={() => act('removeCol')}>
-          − Spalte
-        </button>
-        {(
-          [
-            ['left', 'Links', AlignLeft],
-            ['center', 'Mittig', AlignCenter],
-            ['right', 'Rechts', AlignRight],
-          ] as const
-        ).map(([op, label, Icon]) => (
+      <div ref={toolbar} class="row table-toolbar" role="group" aria-label="Tabellenwerkzeuge">
+        <div class="row table-actions" onMouseDown={(e) => e.preventDefault()}>
+          <button onClick={() => act('addRow')}>+ Zeile</button>
+          <button onClick={() => act('addCol')}>+ Spalte</button>
+          <button
+            disabled={!state?.row || state.grid.rows.length <= 2}
+            onClick={() => act('removeRow')}
+          >
+            − Zeile
+          </button>
+          <button
+            disabled={!state || state.grid.rules.length <= 1}
+            onClick={() => act('removeCol')}
+          >
+            − Spalte
+          </button>
+          {(
+            [
+              ['left', 'Links', AlignLeft],
+              ['center', 'Mittig', AlignCenter],
+              ['right', 'Rechts', AlignRight],
+            ] as const
+          ).map(([op, label, Icon]) => (
+            <button
+              class="icon"
+              aria-label={label + ' ausrichten'}
+              aria-pressed={!!state && alignment(state.grid.rules[state.col]) === op}
+              onClick={() => act(op)}
+            >
+              <Icon />
+            </button>
+          ))}
           <button
             class="icon"
-            aria-label={label + ' ausrichten'}
-            aria-pressed={!!state && alignment(state.grid.rules[state.col]) === op}
-            onClick={() => act(op)}
+            aria-label="Rückgängig"
+            disabled={!session.canUndo}
+            onClick={() => act('undo')}
           >
-            <Icon />
+            <Undo2 />
           </button>
-        ))}
-        <button
-          class="icon"
-          aria-label="Rückgängig"
-          disabled={!session.canUndo}
-          onClick={() => act('undo')}
-        >
-          <Undo2 />
-        </button>
-        <button
-          class="icon"
-          aria-label="Wiederholen"
-          disabled={!session.canRedo}
-          onClick={() => act('redo')}
-        >
-          <Redo2 />
-        </button>
-        {state?.next && (
-          <button onClick={() => act('next')}>
-            <CalendarPlus />
-            {state.next}
+          <button
+            class="icon"
+            aria-label="Wiederholen"
+            disabled={!session.canRedo}
+            onClick={() => act('redo')}
+          >
+            <Redo2 />
           </button>
-        )}
+          {state?.next && (
+            <button onClick={() => act('next')}>
+              <CalendarPlus />
+              {state.next}
+            </button>
+          )}
+        </div>
+        <button
+          type="button"
+          class="icon"
+          aria-label="Tabelle löschen"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            if (!confirm('Die ganze Tabelle mit allen Inhalten löschen?')) return;
+            try {
+              session.remove();
+              close();
+            } catch (e) {
+              fail(e instanceof Error ? e.message : unsupported);
+            }
+          }}
+        >
+          <Trash2 />
+        </button>
       </div>
       <div
         class="table-scroll"

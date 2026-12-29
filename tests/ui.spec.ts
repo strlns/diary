@@ -3195,6 +3195,17 @@ test('calendar Markdown modes save the same daily entry', async ({ page }) => {
   await expect(tableEditor.getByRole('columnheader')).toHaveCount(3);
   await button(page, 'Fertig').click();
   await expect(visual.getByRole('table')).toHaveCount(2);
+  await visual.getByRole('table').last().getByRole('cell').first().click();
+  const trash = button(page, 'Tabelle löschen');
+  await expect(trash).toBeInViewport();
+  page.once('dialog', (d) => d.dismiss());
+  await trash.click();
+  await expect(tableEditor).toBeVisible();
+  page.once('dialog', (d) => d.accept());
+  await trash.click();
+  await expect(visual.getByRole('table')).toHaveCount(1);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(visual.getByRole('table')).toHaveCount(2);
   await page
     .getByRole('group', { name: 'Formatierung' })
     .getByRole('button', { name: 'Rückgängig', exact: true })

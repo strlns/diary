@@ -1800,11 +1800,33 @@ article table[hidden] {
   color: inherit;
   min-height: 0;
 }
-.visual-document .visual-table .table-actions {
-  position: absolute;
-  transform: translateY(-100%);
+.visual-document .table-toolbar {
+  position: fixed;
+  visibility: hidden;
+  z-index: 48;
+  top: 0;
+  left: 0;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
   background: var(--surface);
-  z-index: 3;
+  box-shadow: 0 4px 16px #0006;
+}
+.table-toolbar {
+  min-width: 0;
+  max-width: 100%;
+  gap: 5px;
+  font: 0.94rem system-ui;
+}
+.table-toolbar button {
+  flex: none;
+  white-space: nowrap;
+}
+.table-toolbar > .icon {
+  color: var(--contrast);
+}
+.table-toolbar button:focus-visible {
+  outline-offset: -3px;
 }
 .visual-table {
   display: grid;
@@ -1826,6 +1848,8 @@ article table[hidden] {
   color: var(--on-primary);
 }
 .table-actions {
+  overflow-x: auto;
+  scrollbar-width: thin;
   gap: 5px;
 }
 .table-actions .icon {

@@ -79,6 +79,9 @@ export function tableSession(
     get canRedo() {
       return redos > 0 && redoDepth(view.state) > 0;
     },
+    remove() {
+      write('');
+    },
     cancel() {
       write(original);
     },
