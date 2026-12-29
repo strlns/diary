@@ -1,4 +1,4 @@
-import { format, iso } from './calendarDates';
+import { format } from './calendarDates';
 import { PasswordChange } from './PasswordChange';
 import { changeLoginPassword } from './api';
 import { Notifications, useNotifications } from './Notifications';
@@ -38,7 +38,7 @@ import {
   password,
   UpdateNotice,
 } from './common';
-import { useWorkspaceHistory } from './workspaceHistory';
+import { useWorkspaceHistory, type Route } from './workspaceHistory';
 import type { MarkdownMode } from './editor/MarkdownTabs';
 
 export type Vault = {
@@ -50,6 +50,7 @@ export type Vault = {
   scan?: boolean;
   previousImages?: ImageRef[];
   initial?: PageState;
+  resume?: Route;
 };
 type Props = {
   expired: boolean;
@@ -58,7 +59,7 @@ type Props = {
   user: User;
   csrf: string;
   updateAvailable: boolean;
-  leave: (logout: boolean, broadcast?: boolean) => void;
+  leave: (logout: boolean, broadcast: boolean, resume?: Route) => void;
   replace: (v: Vault) => void;
 };
 const pages = {
@@ -76,7 +77,7 @@ export function Workspace({
   vault,
   user,
   csrf,
-  leave,
+  leave: closeWorkspace,
   replace,
   updateAvailable,
 }: Props) {
@@ -99,10 +100,17 @@ export function Workspace({
         vault.previousImages,
       ),
   );
-  const nav = useWorkspaceHistory({ page: 'Tagebuch', day: iso() });
+  const nav = useWorkspaceHistory(book, vault.resume);
   const { page, day, noteId } = nav.route;
-  const [large, enlarge] = useState(false);
-  useLayoutEffect(() => enlarge(false), [nav.restored]);
+  const [large, enlarge] = useState(vault.resume?.large ?? false);
+  useLayoutEffect(() => {
+    if (nav.restored) enlarge(false);
+  }, [nav.restored]);
+  function leave(logout: boolean, broadcast = true) {
+    const { page, day, month, dayMode } = nav.current();
+    const view = page === 'Notizen' ? { ...nav.current() } : { page, day, month, dayMode, large };
+    closeWorkspace(logout, broadcast, logout ? undefined : view);
+  }
   function navigate(next: Page) {
     enlarge(false);
     const current = nav.current();
@@ -120,11 +128,10 @@ export function Workspace({
   function chooseNote(id: number, mode: MarkdownMode) {
     enlarge(false);
     nav.navigate({ ...nav.current(), page: 'Notizen', noteId: id, noteMode: mode });
-    nav.noteMode(mode);
   }
   function openDay(day: string) {
     enlarge(false);
-    nav.navigate({ ...nav.current(), page: 'Tagebuch', day });
+    nav.navigate({ ...nav.current(), page: 'Tagebuch', day, month: undefined });
     window.scrollTo(0, 0);
   }
   const [focus, search] = useState(0);
@@ -504,11 +511,15 @@ export function Workspace({
               book={book}
               csrf={csrf}
               day={day}
-              select={(day) => nav.navigate({ ...nav.current(), day }, true)}
+              month={nav.route.month ?? day.slice(0, 7)}
+              browse={(month) => nav.navigate({ ...nav.current(), month }, true)}
+              select={(day) => nav.navigate({ ...nav.current(), day, month: undefined }, true)}
               openDay={openDay}
               account={account}
               defaultEditor={account.value.defaultEditor}
               readOlderEntries={account.value.readOlderEntries}
+              initialMode={nav.route.dayMode}
+              rememberMode={nav.rememberDayMode}
               openNote={(target) => {
                 const note = linkedNote(book.notes(), target);
                 if (note) chooseNote(note.id, account.value.defaultEditor);
@@ -528,7 +539,8 @@ export function Workspace({
               choose={chooseNote}
               openDay={openDay}
               initialMode={nav.route.noteMode}
-              rememberMode={nav.noteMode}
+              initialFolded={nav.route.noteFolded}
+              rememberNote={nav.rememberNote}
             />
           )}
           {page === 'Felder' && <Fields book={book} />}

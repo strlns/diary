@@ -29,6 +29,8 @@ export function JournalMarkdown({
   account,
   defaultEditor,
   readOnly,
+  initialMode,
+  rememberMode,
 }: {
   book: Book;
   csrf: string;
@@ -38,11 +40,19 @@ export function JournalMarkdown({
   account: AccountProfile;
   defaultEditor: DefaultEditor;
   readOnly: boolean;
+  initialMode?: MarkdownMode;
+  rememberMode: (mode: MarkdownMode) => void;
 }) {
   const [revision, refresh] = useState(0);
-  const [selected, show] = useState<MarkdownMode>();
+  const [selected, show] = useState<MarkdownMode | undefined>(initialMode);
   const mode = readOnly ? 'read' : (selected ?? defaultEditor);
-  useLayoutEffect(() => show(undefined), [defaultEditor]);
+  const previousDefault = useRef(defaultEditor);
+  useLayoutEffect(() => {
+    if (previousDefault.current === defaultEditor) return;
+    previousDefault.current = defaultEditor;
+    show(undefined);
+  }, [defaultEditor]);
+  useLayoutEffect(() => rememberMode(mode), [mode]);
   const raw = useRef<HTMLTextAreaElement>(null);
   const focusSource = useRef(false);
   const tabs = useModeSwitch((next) => {

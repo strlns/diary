@@ -448,6 +448,13 @@ export class Book {
   notes() {
     return this.read<Note>('SELECT * FROM notes ORDER BY title COLLATE NOCASE');
   }
+  resolveNoteId(id: number, link: string) {
+    // Older notes without a UUID can only be matched to the same unlinked row.
+    const rows = link
+      ? this.read<{ id: number }>('SELECT id FROM notes WHERE link_id=?', [link])
+      : this.read<{ id: number }>("SELECT id FROM notes WHERE id=? AND link_id=''", [id]);
+    return rows[0]?.id;
+  }
   recentNote() {
     if (Number(scalar(this.db, 'PRAGMA user_version')) < 7) return;
     return this.read<{ note: number }>('SELECT note FROM recent_note WHERE slot=1')[0]?.note;

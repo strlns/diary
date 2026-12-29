@@ -30,6 +30,8 @@ for (const name of [
   'race',
   'session',
   'idle',
+  'lockednote',
+  'lockedother',
   'lockedtimer',
   'lockedresume',
   'exporter',

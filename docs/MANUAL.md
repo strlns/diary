@@ -32,8 +32,16 @@ und dessen Anhänge. Das Serverbackup umfasst auch die Profile.
 
 ## Bedienung
 
-Nach dem Entsperren öffnet sich der heutige Tagesrückblick im visuellen
-Editor. Das Symbol neben den Tagespfeilen vergrößert die Schreibfläche.
+Nach der Anmeldung und dem ersten Entsperren öffnet sich der heutige
+Tagesrückblick. Sperrst du den Tresor oder sperrt er sich automatisch,
+kehrst du nach dem Entsperren im selben Tab zur letzten Ansicht zurück.
+Das gilt auch für den gewählten Tag, die geöffnete Notiz und den
+Editor-Modus. Der Leseschutz älterer Einträge hat Vorrang. Fehlt die
+Notiz inzwischen, öffnet sich die normale Notizansicht. Die Auswahl
+bleibt nur im Arbeitsspeicher des Tabs und verfällt beim Neuladen,
+bei der Abmeldung oder wenn die Anmeldung abläuft.
+
+Das Symbol neben den Tagespfeilen vergrößert die Schreibfläche.
 Auf dem Desktop lässt sich die Breite des Kalenders und der Notizliste
 sowie die Höhe des Tagesrückblicks am Griff ändern. Ziehen oder Pfeiltasten
 ändern die Größe, Doppelklick oder Enter setzen sie zurück. Der Browser

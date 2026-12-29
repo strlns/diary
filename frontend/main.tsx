@@ -9,6 +9,7 @@ import { derive, unseal } from './crypto';
 import { readBackup, bundle } from './backup';
 import { openDatabase } from './database';
 import { Workspace, type Vault } from './Workspace';
+import type { Route } from './workspaceHistory';
 import { useUpdateAvailable } from './release';
 import {
   backupFile,
@@ -104,6 +105,8 @@ function App() {
   const updateAvailable = useUpdateAvailable();
   const [session, setSession] = useState<api.Session>();
   const [vault, open] = useState<Vault>();
+  // One view per tab and login, without retaining the workspace, its history or its book.
+  const locked = useRef<{ userId: number; csrf: string; route: Route }>();
   const [key, remount] = useState(0);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [draft, choose] = useState<Draft>();
@@ -133,6 +136,8 @@ function App() {
     if (!window.isSecureContext || !crypto.subtle)
       throw Error('Für die Verschlüsselung ist HTTPS oder localhost erforderlich.');
     const state = next ?? (await api.session());
+    if (locked.current?.userId !== state.user?.id || locked.current?.csrf !== state.csrf)
+      locked.current = undefined;
     setImportMode(false);
     setSession(state);
     choose(undefined);
@@ -184,7 +189,11 @@ function App() {
     };
     return () => channel.close();
   }, [vault]);
-  function leave(logout: boolean, broadcast = true) {
+  function leave(logout: boolean, broadcast = true, route?: Route) {
+    locked.current =
+      !logout && route && user && session
+        ? { userId: user.id, csrf: session.csrf, route }
+        : undefined;
     open(undefined);
     setExists(undefined);
     void run(async () => {
@@ -262,7 +271,9 @@ function App() {
           draft: recover,
           initial: recover ? undefined : { bytes: server.bytes, plain },
           scan: !draft,
+          resume: locked.current?.route,
         });
+        locked.current = undefined;
       } catch (error) {
         book.close();
         throw error;

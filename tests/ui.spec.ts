@@ -8,6 +8,9 @@ function button(page: Page, name: string) {
 }
 async function login(page: Page, user: string) {
   await page.goto('/');
+  await signIn(page, user);
+}
+async function signIn(page: Page, user: string) {
   await page.getByLabel('Benutzername').fill(user);
   await page.getByLabel('Login-Passwort', { exact: true }).fill('local-test-password');
   await button(page, 'Anmelden').click();
@@ -634,6 +637,10 @@ for (const user of ['desktop', 'mobile'])
     await expect(page.getByText('Zweiter Inhalt')).toHaveCount(0);
     await expect(page.locator('#password')).toBeFocused();
     await unlock(page);
+    await expect(page.getByRole('heading', { name: 'Zweite' })).toBeVisible();
+    await expect(markdown).toHaveText('Zweiter Inhalt');
+    if (user === 'mobile') await expect(page.locator('#note-register')).toBeHidden();
+    await button(page, 'Tagebuch').click();
     await expect(day.locator('small')).toHaveText('★');
     await page.reload();
     await expect(page.locator('#password')).toBeFocused();
@@ -973,17 +980,28 @@ test('idle timeout and explicit lock across tabs', async ({ page, context }) => 
   await page.clock.install();
   await create(page, 'idle');
   await button(page, 'Voriger Tag').click();
-  await button(page, 'Notizen').click();
+  const day = await page.getByLabel('Datum auswählen').inputValue();
+  await button(page, 'Nächster Monat').click();
+  const month = await page.locator('.calendar-controls h2').innerText();
+  await button(page, 'MD bearbeiten').click();
+  await button(page, 'Tagesrückblick vergrößern').click();
   await page.clock.fastForward(482000);
   await expect(button(page, 'Entsperren')).toBeVisible();
   await unlock(page);
-  await expect(page.locator('.day[aria-current=date]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(button(page, 'Visuell')).toHaveAttribute('aria-pressed', 'true');
+  await button(page, 'Großansicht schließen').click();
+  await expect(page.locator('.calendar-controls h2')).toHaveText(month);
+  await expect(page.getByLabel('Datum auswählen')).toHaveValue(day);
+  await expect(button(page, 'MD bearbeiten')).toHaveAttribute('aria-pressed', 'true');
   const second = await context.newPage();
   await second.goto('/');
   await unlock(second);
+  await button(second, 'Felder').click();
   await button(page, 'Sperren').click();
   await expect(button(second, 'Entsperren')).toBeVisible();
+  await unlock(second);
+  await expect(button(second, 'Felder')).toHaveAttribute('aria-current', 'page');
+  await unlock(page);
+  await expect(page.getByLabel('Datum auswählen')).toHaveValue(day);
 });
 
 for (const name of ['lockedtimer', 'lockedresume']) {
@@ -993,6 +1011,7 @@ for (const name of ['lockedtimer', 'lockedresume']) {
       if (name === 'lockedresume') await page.setViewportSize({ width: 390, height: 844 });
       await page.clock.install();
       await create(page, name);
+      await button(page, 'Felder').click();
       await page.clock.fastForward(482000);
       await expect(button(page, 'Entsperren')).toBeVisible();
       await expect(page.locator('#password')).toBeFocused();
@@ -1001,10 +1020,9 @@ for (const name of ['lockedtimer', 'lockedresume']) {
       else await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
       await expect(page.getByLabel('Benutzername')).toBeFocused();
       await expect(button(page, 'Entsperren')).toHaveCount(0);
-      await page.getByLabel('Benutzername').fill(name);
-      await page.getByLabel('Login-Passwort', { exact: true }).fill('local-test-password');
-      await button(page, 'Anmelden').click();
+      await signIn(page, name);
       await unlock(page);
+      await expect(button(page, 'Tagebuch')).toHaveAttribute('aria-current', 'page');
     },
   );
 }
@@ -3108,8 +3126,7 @@ test('visual diary tools reuse link, date, image and note workflows', async ({ p
   await expect(button(page, 'Entsperren')).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event('resume-image')));
   await unlock(page);
-  await button(page, 'Zu den Notizen').click();
-  await page.locator('.note-list').getByRole('button', { name: 'Werkzeuge' }).click();
+  await expect(page.getByRole('heading', { name: 'Werkzeuge' })).toBeVisible();
   expect(await exported()).toBe(withImages);
   expect(errors).toEqual([]);
 });
@@ -3450,12 +3467,68 @@ test('workspace history returns from a linked day to the same note', async ({ pa
   await expect(day).toBeVisible();
   await page.goBack();
   await expect(link).toBeVisible();
+  await button(page, 'Neue Notiz').click();
+  await page.getByLabel('Titel', { exact: true }).fill('Zuletzt bearbeitet');
+  await button(page, 'Speichern').click();
+  await page.locator('.note-list button').filter({ hasText: 'Ausgangsnotiz' }).click();
+  await button(page, 'Lesen').click();
   await button(page, 'Sperren').click();
+  const title = page.getByRole('heading', { name: 'Ausgangsnotiz' });
+  await page.locator('#password').fill('falsches Passwort');
+  await button(page, 'Entsperren').click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(title).toBeHidden();
+  await unlock(page);
+  await expect(title).toBeVisible();
+  await expect(button(page, 'Lesen')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page).toHaveURL(url);
+  await expect(button(page, 'Zurück')).toHaveCount(0);
+  await page.goBack();
+  await expect(title).toBeVisible();
+  await expect(button(page, 'Zurück')).toHaveCount(0);
+});
+
+test('missing note, logout and account change discard the former view', async ({
+  page,
+  context,
+}) => {
+  await create(page, 'lockednote');
+  await button(page, 'Notizen').click();
+  await button(page, 'Neue Notiz').click();
+  await page.getByLabel('Titel', { exact: true }).fill('Vor der Sperre');
+  await button(page, 'Speichern').click();
+  await button(page, 'Lesen').click();
+  await button(page, 'Sperren').click();
+  await expect(button(page, 'Entsperren')).toBeVisible();
+
+  // A new note can receive the same numeric SQLite id as the deleted note.
+  const second = await context.newPage();
+  await second.goto('/');
+  await unlock(second);
+  await button(second, 'Notizen').click();
+  second.once('dialog', (d) => d.accept());
+  await button(second, 'Notiz löschen').click();
+  await button(second, 'Neue Notiz').click();
+  await second.getByLabel('Titel', { exact: true }).fill('Ersatz');
+  await button(second, 'Speichern').click();
+  await synced(second);
+  await second.close();
+  await unlock(page);
+  await expect(page.getByRole('heading', { name: 'Ersatz' })).toBeVisible();
+  await expect(button(page, 'Visuell')).toHaveAttribute('aria-pressed', 'true');
+
+  await button(page, 'Abmelden').click();
+  await signIn(page, 'lockednote');
   await unlock(page);
   await expect(button(page, 'Tagebuch')).toHaveAttribute('aria-current', 'page');
-  await page.goBack();
+  await button(page, 'Felder').click();
+  await button(page, 'Sperren').click();
+  await expect(button(page, 'Entsperren')).toBeVisible();
+  await button(page, 'Abmelden').click();
+  await signIn(page, 'lockedother');
+  await setupVault(page);
   await expect(button(page, 'Tagebuch')).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('heading', { name: 'Ausgangsnotiz' })).toBeHidden();
+  await expect(page.getByText('Ersatz')).toHaveCount(0);
 });
 
 test('editor preferences persist and old journal days are read-only by default', async ({

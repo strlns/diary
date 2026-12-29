@@ -1,5 +1,5 @@
 import type { AccountProfile } from '../Profile';
-import type { DefaultEditor } from '../editor/MarkdownTabs';
+import type { DefaultEditor, MarkdownMode } from '../editor/MarkdownTabs';
 import { ResizeHandle } from '../ResizeHandle';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
@@ -27,6 +27,8 @@ type Props = {
   book: Book;
   csrf: string;
   day: string;
+  month: string;
+  browse: (month: string) => void;
   select: (day: string) => void;
   notes: () => void;
   fields: () => void;
@@ -35,6 +37,8 @@ type Props = {
   account: AccountProfile;
   defaultEditor: DefaultEditor;
   readOlderEntries: boolean;
+  initialMode?: MarkdownMode;
+  rememberMode: (mode: MarkdownMode) => void;
 };
 export function Journal({
   large,
@@ -45,6 +49,8 @@ export function Journal({
   book,
   csrf,
   day,
+  month,
+  browse,
   select,
   notes,
   fields,
@@ -53,9 +59,9 @@ export function Journal({
   account,
   defaultEditor,
   readOlderEntries,
+  initialMode,
+  rememberMode,
 }: Props) {
-  const [month, setMonth] = useState(day.slice(0, 7));
-  useLayoutEffect(() => setMonth(day.slice(0, 7)), [day]);
   const heading = useRef<HTMLHeadingElement>(null);
   const focusDay = useRef(false);
   useLayoutEffect(() => {
@@ -88,12 +94,11 @@ export function Journal({
   const jump = (value: string) => {
     if (!/^\d{4}-\d\d-\d\d$/.test(value) || value < '1000-01-01' || value > '9999-12-31') return;
     select(value);
-    setMonth(value.slice(0, 7));
   };
   function shift(n: number) {
     const d = date(first);
     d.setMonth(d.getMonth() + n);
-    if (d.getFullYear() >= 1000 && d.getFullYear() <= 9999) setMonth(iso(d).slice(0, 7));
+    if (d.getFullYear() >= 1000 && d.getFullYear() <= 9999) browse(iso(d).slice(0, 7));
   }
   // Keep the keyboard handler in sync with the displayed date before the next keydown.
   useLayoutEffect(() => {
@@ -182,6 +187,8 @@ export function Journal({
           account={account}
           defaultEditor={defaultEditor}
           readOnly={readOnly}
+          initialMode={initialMode}
+          rememberMode={rememberMode}
         />
         {config
           .filter((f) => !f.archived)

@@ -586,7 +586,8 @@ export function Notes({
   id,
   choose,
   initialMode,
-  rememberMode,
+  initialFolded,
+  rememberNote,
 }: {
   account: AccountProfile;
   book: Book;
@@ -596,16 +597,17 @@ export function Notes({
   id?: number;
   choose: (id: number, mode: MarkdownMode) => void;
   initialMode?: MarkdownMode;
-  rememberMode: (mode: MarkdownMode) => void;
+  initialFolded?: boolean;
+  rememberNote: (note: Note | undefined, mode: MarkdownMode, folded: boolean) => void;
 }) {
   const notes = book.notes();
   const [query, search] = useState('');
   const [folder, filter] = useState<string>();
   const [renaming, renameFolder] = useState<string>();
-  const [folded, fold] = useState(false);
+  const [folded, fold] = useState(initialFolded ?? false);
   const [recent] = useState(() => book.recentNote());
   const defaultEditor = account.value.defaultEditor;
-  const [mode, setMode] = useState<MarkdownMode>(() => initialMode ?? defaultEditor);
+  const [mode, showMode] = useState<MarkdownMode>(() => initialMode ?? defaultEditor);
   const previousDefault = useRef(defaultEditor);
   useLayoutEffect(() => {
     if (previousDefault.current === defaultEditor) return;
@@ -615,10 +617,6 @@ export function Notes({
   const preview = mode !== 'source',
     visual = mode === 'visual';
   const tabs = useModeSwitch(showMode);
-  function showMode(next: MarkdownMode) {
-    setMode(next);
-    rememberMode(next);
-  }
   const [edit, setEdit] = useState<NoteForm>();
   const moving = edit?.selection;
   const titleField = useRef<HTMLInputElement>(null);
@@ -628,6 +626,9 @@ export function Notes({
   const [targetId, setTargetId] = useState('');
   const [error, fail] = useState('');
   const current = notes.find((n) => n.id === (id ?? recent)) ?? notes[0];
+  useLayoutEffect(() => {
+    rememberNote(current, mode, folded);
+  }, [current?.id, current?.link_id, mode, folded]);
   const [importFiles, setImportFiles] = useState<File[]>();
   const importRequest = useRef(0);
   const pins = book.pins();
