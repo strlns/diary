@@ -625,7 +625,7 @@ for (const user of ['desktop', 'mobile'])
     await page.keyboard.press('Enter');
     await page.keyboard.type('[[Zweite');
     await page.getByRole('option', { name: '„Zweite“ anlegen …' }).click();
-    await expect(page.getByLabel('Titel')).toHaveValue('Zweite');
+    await expect(page.getByLabel('Titel', { exact: true })).toHaveValue('Zweite');
     await button(page, 'Anlegen und verlinken').click();
     await expect(markdown).toContainText(/\[\[[a-f0-9-]{36}\]\]/);
     if (user === 'mobile') await page.getByRole('button', { name: /Liste \(/ }).click();
@@ -3968,7 +3968,8 @@ test('inline note creation and calendar previews share current titles and line b
   await button(page, 'Link einfügen').click();
   const dialog = page.locator('.link-dialog');
   await dialog.getByRole('button', { name: 'Neue Notiz' }).click();
-  await expect(dialog.getByLabel('Titel')).toHaveValue('Plan');
+  await expect(dialog.getByLabel('Titel', { exact: true })).toHaveValue('Plan');
+  await dialog.getByLabel('Notiztitel als Linktext verwenden').check();
   await dialog.getByRole('combobox', { name: 'Ordner', exact: true }).selectOption('new');
   await dialog.getByLabel('Ordnername').fill('Reisen/Europa');
   await dialog.getByLabel('Inhalt').fill('Am Bahnhof');
@@ -4027,7 +4028,7 @@ test('inline note creation and calendar previews share current titles and line b
     await kind.selectOption('note');
   }
   await dialog.getByRole('button', { name: 'Neue Notiz' }).click();
-  await dialog.getByLabel('Titel').fill('fahrplan');
+  await dialog.getByLabel('Titel', { exact: true }).fill('fahrplan');
   await dialog.getByText('Anlegen und verlinken').click();
   await expect(dialog.getByRole('alert')).toContainText('schon');
   await page.keyboard.press('Escape');
@@ -4042,7 +4043,7 @@ test('inline note creation in visual diary and both note editors', async ({ page
     await button(page, tool).click();
     await dialog.getByLabel('Notiz oder Kalendertag').fill(title);
     await dialog.getByRole('button', { name: 'Neue Notiz' }).click();
-    await expect(dialog.getByLabel('Titel')).toHaveValue(title);
+    await expect(dialog.getByLabel('Titel', { exact: true })).toHaveValue(title);
     await dialog.getByLabel('Inhalt').fill('Text');
     await page.screenshot({ path: info.outputPath(title + '.png') });
     await dialog.getByText('Anlegen und verlinken').click();

@@ -46,7 +46,7 @@ export function LinkDialog({
   );
   const [url, setUrl] = useState(/^https?:\/\//i.test(link.target) ? link.target : '');
   const [useTitle, setUseTitle] = useState(
-    !link.label.trim() || link.label === oldId || link.label === oldNote?.title,
+    create || !link.label.trim() || link.label === oldId || link.label === oldNote?.title,
   );
   const [label, setLabel] = useState(link.label);
   const [error, fail] = useState('');
