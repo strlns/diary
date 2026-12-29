@@ -1200,6 +1200,7 @@ test('Markdown editor retains history across preview and completes local links, 
   await button(page, '+ Spalte').click();
   await button(page, 'Lesen').click();
   await expect(page.locator('article th')).toHaveCount(3);
+  await expect(page.locator('article th')).toHaveText(['', '', '']);
   await expect(page.locator('article tbody tr')).toHaveCount(2);
   await expect(page.locator('article td')).toContainText(['Do, 29.02.2024', 'Suppe']);
   await button(page, 'MD bearbeiten').click();
@@ -2453,6 +2454,7 @@ test('calendar links from notes open absolute journal days and return to the sou
   await button(page, 'Lesen').click();
   const article = page.locator('article');
   await expect(article.locator('button[data-day]')).toHaveCount(3);
+  await expect(article.locator('th')).toHaveText(['Datum', 'Notiz']);
   await expect(article.locator('a')).toHaveCount(0);
   const url = page.url();
   for (const [label, day] of [
@@ -3148,6 +3150,7 @@ test('calendar Markdown modes save the same daily entry', async ({ page }) => {
   await end.click();
   await button(page, 'Tabelle einfügen').click();
   await expect(tableEditor).toBeVisible();
+  await expect(tableEditor.getByRole('columnheader')).toHaveText(['', '']);
   await tableEditor.getByRole('button', { name: '+ Spalte', exact: true }).click();
   await expect(tableEditor.getByRole('columnheader')).toHaveCount(3);
   await button(page, 'Fertig').click();

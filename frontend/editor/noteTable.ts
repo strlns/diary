@@ -135,18 +135,22 @@ export function fillDates(view: EditorView, dates: string[]) {
   return true;
 }
 
+const emptyHeader = '|  |  |\n| --- | --- |\n';
 const dateTableHeader = '| Datum | Notiz |\n| --- | --- |\n';
+export const emptyTable = emptyHeader + '|  |  |';
 export function dateTable(dates: string[]) {
   return dateTableHeader + dates.map((date) => '| ' + date + ' |  |\n').join('');
 }
 
-export function insertTable(view: EditorView, dates = ['']) {
+export function insertTable(view: EditorView, dates?: string[]) {
   const { doc, selection } = view.state;
   const line = doc.lineAt(selection.main.head);
   const start = line.text ? '\n\n' : '';
-  const insert = start + dateTable(dates);
+  const insert = start + (dates ? dateTable(dates) : emptyTable + '\n');
   const anchor =
-    line.to + start.length + dateTableHeader.length + (dates[0] ? dates[0].length + 5 : 2);
+    line.to +
+    start.length +
+    (dates ? dateTableHeader.length + dates[0].length + 5 : emptyHeader.length + 2);
   view.dispatch({
     changes: { from: line.to, insert },
     selection: { anchor },

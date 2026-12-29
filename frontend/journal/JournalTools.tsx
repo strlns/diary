@@ -34,7 +34,7 @@ const tools = [
   ['Nummerierte Liste', ListOrdered, '1. '],
   ['Aufgabenliste', ListChecks, '- [ ] '],
   ['Link einfügen', Link2, '['],
-  ['Tabelle einfügen', Table2, '| ', ' | Spalte |\n| --- | --- |\n|  |  |\n'],
+  ['Tabelle einfügen', Table2, '| ', ' |  |\n| --- | --- |\n|  |  |\n'],
 ] as const;
 
 export function JournalTools({

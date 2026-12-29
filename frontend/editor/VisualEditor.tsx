@@ -3,7 +3,7 @@ import { openExternalLink } from '../linkPrivacy';
 import { VisualTableBlock } from './VisualTableBlock';
 import { tableSession } from './tableSession';
 import { tablesIn, unsupported } from './tableSource';
-import { dateTable } from './noteTable';
+import { emptyTable } from './noteTable';
 import { clipped, selectionAnchor, type Box } from './popupPlacement';
 import { DatePopup } from './DatePopup';
 import type { Book } from '../database';
@@ -1103,7 +1103,7 @@ function controller(
         throw Error('Hier lässt sich keine Tabelle einfügen. Verwende MD bearbeiten.');
       const prefix = at ? '\n\n' : '';
       const suffix = at < current.length ? '\n\n' : '';
-      const insert = prefix + dateTable(['']).trimEnd() + suffix;
+      const insert = prefix + emptyTable + suffix;
       applySource(
         source.state.update({
           changes: { from: at, insert },
