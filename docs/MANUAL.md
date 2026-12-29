@@ -229,12 +229,20 @@ wiederholen sie. Nach dem Verlassen kannst du auch das Löschen mit Strg/⌘ + Z
 in „Visuell“ oder „MD bearbeiten“ rückgängig machen.
 
 Der Editor unterstützt rechteckige Tabellen mit führenden `|`, Kopfzeile und
-mindestens einer Datenzeile. Mit dem Linksymbol oder Strg/⌘ + K verlinkst du
-markierten Text in einer einfachen Zelle. Zum Ändern setzt du den Cursor
-in den Link und öffnest denselben Dialog. Gestrichelte Zellen bleiben vor
-direkter Texteingabe geschützt. Eine bestätigte Löschung
-der zugehörigen Zeile oder Spalte entfernt auch diese Zellen. Für Bilder,
-Markdown-Formatierung, mehrzeilige Eingaben und komplexere Tabellen nutze
+mindestens einer Datenzeile. Eine leere Kopfzeile bleibt beim Lesen verborgen.
+Über das Kopfzeilensymbol kannst du sie füllen oder nach Bestätigung leeren.
+
+In einfachen Zellen kannst du Text fett, kursiv, durchgestrichen oder als
+Inline-Code formatieren. Strg/⌘ + B und Strg/⌘ + I funktionieren auch hier.
+Für einen einzelnen Listenpunkt oder ein Zitat verwendet diary eine Erweiterung
+am Anfang der Tabellenzelle. Beispiele sind `:diary-ul: Milch`, `:diary-ol: Rühren`
+und `:diary-quote: Guten Morgen`. Andere Markdown-Viewer zeigen diese Präfixe als
+Text an. In Inline-Code und außerhalb von Tabellen bleiben sie normaler Text.
+
+Mit dem Linksymbol oder Strg/⌘ + K verlinkst du markierten Klartext. Im
+Linkdialog kannst du den Text behalten oder den Notiztitel übernehmen.
+Zum Ändern setzt du den Cursor in den Link. Gestrichelte Zellen sind vor
+direkter Texteingabe geschützt. Für komplexe Formatierungen nutze
 „MD bearbeiten“. Beim Einfügen in Zellen übernimmt die App nur Klartext.
 
 Der visuelle Editor und die Tabellen teilen sich ein Modul, das beim ersten

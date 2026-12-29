@@ -94,7 +94,8 @@ export function tableSession(
             const expected = grid.rows[i][j];
             return (
               c.raw !== expected.raw ||
-              (!expected.locked && (c.locked || c.text !== expected.text.trim()))
+              (!expected.locked &&
+                (c.locked || c.block !== expected.block || c.text !== expected.text.trim()))
             );
           }),
         )

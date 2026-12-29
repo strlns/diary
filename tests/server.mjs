@@ -64,6 +64,7 @@ for (const name of [
   'customlabel',
   'headers',
   'shortcuts',
+  'richcells',
   'visualnote',
   'visualtools',
   'visualrestore',

@@ -1,3 +1,4 @@
+import { cellParts, formattedText, blockPrefix, type Piece, type CellBlock } from './cellFormat';
 import { GFM, parser } from '@lezer/markdown';
 import { Marked, type Tokens } from 'marked';
 import { cells } from './noteTable';
@@ -11,6 +12,8 @@ export type Cell = {
   locked: boolean;
   start: number;
   links?: CellLink[];
+  parts?: Piece[];
+  block?: CellBlock;
 };
 export type Grid = { rows: Cell[][]; rules: string[]; ends: string[] };
 export type Alignment = 'left' | 'center' | 'right';
@@ -105,6 +108,26 @@ export function parseGrid(value: string, table?: HTMLTableElement): Grid {
       const locked =
         parsed[j].tokens.some((t) => t.type !== 'text') || /\[\[|[\\|]|&(?:#\w+|\w+);/.test(text);
       const cell = table?.rows[i].cells[j];
+      const block = /^:diary-(ul|ol|quote): /.exec(text)?.[1] as CellBlock | undefined;
+      const parts = !/[\\|]|\[\[|&(?:#\w+|\w+);/.test(text)
+        ? cellParts(parsed[j].tokens)
+        : undefined;
+      if (parts && formattedText(parts) === text) {
+        if (block) {
+          parts[0].text = parts[0].text.slice(blockPrefix(block).length);
+          if (!parts[0].text) parts.shift();
+        }
+        const label = parts.map((part) => part.text).join('');
+        if (!cell || cell.textContent === label)
+          return {
+            raw,
+            text: label,
+            start: text ? raw.length - raw.trimStart().length : Math.min(raw.length, 1),
+            locked: false,
+            block,
+            parts,
+          };
+      }
       const shown = cell?.textContent ?? text;
       const links = cell && cellLinks(raw, cell);
       const start = text ? raw.length - raw.trimStart().length : Math.min(raw.length, 1);
@@ -158,17 +181,29 @@ export function restructure(grid: Grid, op: Operation, row: number, col: number)
   return { rows, rules, ends };
 }
 
-export function changeCell(grid: Grid, i: number, j: number, text: string) {
+export function changeCell(
+  grid: Grid,
+  i: number,
+  j: number,
+  text: string,
+  parts?: Piece[],
+  block?: CellBlock,
+) {
   const old = grid.rows[i][j];
   if (old.locked) throw Error('Formatierte Zellen bitte in Markdown bearbeiten.');
   if (/[\r\n|\\]/.test(text))
     throw Error('Mehrere Zeilen und Sonderzeichen bitte in Markdown einfügen.');
   const { raw, start } = old;
+  const content = blockPrefix(block) + (parts ? formattedText(parts) : text);
+  const oldLength =
+    blockPrefix(old.block).length + (old.parts ? formattedText(old.parts).length : old.text.length);
   const cell = {
     text,
     start,
     locked: false,
-    raw: raw.slice(0, start) + text + raw.slice(start + old.text.length),
+    raw: raw.slice(0, start) + content + raw.slice(start + oldLength),
+    parts,
+    block,
   };
   const rows = grid.rows.slice();
   rows[i] = rows[i].slice();

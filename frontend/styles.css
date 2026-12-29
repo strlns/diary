@@ -2398,3 +2398,20 @@ article table thead:not(:has(th:not(:empty))) {
     width: 34px;
   }
 }
+
+.visual-table [data-block='quote'] p {
+  padding-inline-start: 0.85em;
+  border-inline-start: 3px solid var(--primary);
+}
+.visual-table [data-block='ul'] p,
+.visual-table [data-block='ol'] p {
+  margin-left: 1.4em;
+  display: list-item;
+  list-style-type: disc;
+}
+.visual-table [data-block='ol'] p {
+  list-style-type: decimal;
+}
+article :is(th, td) > :is(ul, ol, blockquote) {
+  margin-block: 0;
+}

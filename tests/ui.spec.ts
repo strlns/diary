@@ -4238,3 +4238,33 @@ test('visual shortcuts format and toggle selected text with Ctrl and Meta', asyn
   await button(page, 'MD bearbeiten').click();
   await expect(page.getByLabel('Tagesrückblick', { exact: true })).toHaveValue('Schreiben');
 });
+
+test('rich cells support inline marks, list items and quotes without changing code', async ({
+  page,
+}) => {
+  await create(page, 'richcells');
+  await button(page, 'MD bearbeiten').click();
+  const raw = page.getByLabel('Tagesrückblick', { exact: true });
+  await raw.fill('| A | B |\n| --- | --- |\n| Text | Beispiel |\n| Liste | `:diary-ul: Test` |');
+  await button(page, 'Visuell').click();
+  await page.getByRole('cell', { name: 'Text', exact: true }).click();
+  const pane = page.locator('.visual-table');
+  const cells = pane.locator('td');
+  await cells.first().dblclick();
+  await page.keyboard.press('ControlOrMeta+b');
+  await expect(cells.first().locator('strong,b')).toHaveText('Text');
+  await cells.nth(1).dblclick();
+  await pane.getByLabel('Kursiv').click();
+  await expect(cells.nth(1).locator('i,em')).toHaveText('Beispiel');
+  await pane.getByLabel('Zitat').click();
+  await cells.nth(2).click();
+  await pane.getByLabel('Aufzählung').click();
+  await page.keyboard.press('Escape');
+  await button(page, 'Lesen').click();
+  await expect(page.locator('td strong')).toHaveText('Text');
+  await expect(page.locator('td blockquote em')).toHaveText('Beispiel');
+  await expect(page.locator('td ul li')).toHaveText('Liste');
+  await expect(page.locator('td code')).toHaveText(':diary-ul: Test');
+  await button(page, 'MD bearbeiten').click();
+  await expect(raw).toHaveValue(/\*\*Text\*\*/);
+});

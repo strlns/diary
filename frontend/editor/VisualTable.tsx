@@ -1,3 +1,4 @@
+import { paragraphParts, type Format, type CellBlock } from './cellFormat';
 import { followAnchor } from './floatingPosition';
 import { clipped } from './popupPlacement';
 import { visualFocus } from './visualFocus';
@@ -12,6 +13,13 @@ import {
   CalendarPlus,
   Trash2,
   PanelTop,
+  Bold,
+  Italic,
+  Strikethrough,
+  CodeXml,
+  List,
+  ListOrdered,
+  Quote,
 } from 'lucide-preact';
 import type { EditorState, Transaction } from '@milkdown/prose/state';
 import type { EditorView } from '@milkdown/prose/view';
@@ -50,10 +58,12 @@ function documentJSON(grid: Grid) {
         type: 'table',
         content: grid.rows.map((row, i) => ({
           type: i ? 'table_row' : 'table_header_row',
-          content: row.map(({ text }, j) => ({
+          content: row.map(({ text, parts }, j) => ({
             type: i ? 'table_cell' : 'table_header',
             attrs: { alignment: alignment(grid.rules[j]) },
-            content: [{ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] }],
+            content: [
+              { type: 'paragraph', content: parts ?? (text ? [{ type: 'text', text }] : []) },
+            ],
           })),
         })),
       },
@@ -134,9 +144,9 @@ function controller(
     const marks: InstanceType<typeof Decoration>[] = [];
     table.forEach((row, offset, i) =>
       row.forEach((cell, inner, j) => {
-        const { locked, links } = grid.rows[i][j];
+        const { locked, links, block } = grid.rows[i][j];
         const selected = current.row === i && current.col === j;
-        if (!locked && !selected) return;
+        if (!locked && !selected && !block) return;
         const from = offset + inner + 2;
         for (const link of links ?? []) {
           marks.push(
@@ -156,6 +166,7 @@ function controller(
                     : 'Formatierte Zelle · in Markdown bearbeiten',
                 }
               : {}),
+            ...(block ? { 'data-block': block } : {}),
             ...(selected ? { 'data-current': 'true' } : {}),
           }),
         );
@@ -173,7 +184,14 @@ function controller(
         const table = state.doc.child(0);
         const next = operation
           ? restructure(grid, operation, row, col)
-          : changeCell(grid, row, col, table.child(row).child(col).textContent);
+          : changeCell(
+              grid,
+              row,
+              col,
+              table.child(row).child(col).textContent,
+              paragraphParts(table.child(row).child(col).child(0)),
+              grid.rows[row][col].block,
+            );
         // Includes ProseMirror's appended table repairs and alignment transactions.
         const expected = state.schema.nodeFromJSON(documentJSON(next));
         if (!state.doc.eq(expected))
@@ -206,6 +224,33 @@ function controller(
     if (!active || !view || view.composing) return;
     const current = status(view.state, grid);
     if (current.link) edit({ ...current, link: current.link });
+  }
+  function format(kind: Format | CellBlock) {
+    if (!active || !view || view.composing) return;
+    try {
+      const { state } = view;
+      const { row, col } = status(state, grid);
+      const cell = grid.rows[row][col];
+      if (cell.locked || !state.selection.$from.sameParent(state.selection.$to))
+        throw Error('Bitte eine einfache Zelle wählen.');
+      if (kind === 'ul' || kind === 'ol' || kind === 'quote') {
+        if (!cell.text.trim()) throw Error('Schreibe zuerst etwas in die Zelle.');
+        const next = changeCell(
+          grid,
+          row,
+          col,
+          cell.text,
+          cell.parts,
+          cell.block === kind ? undefined : kind,
+        );
+        session.save(next);
+        show(next, row, col, cell.text.length);
+      } else kit.toggleMark(state.schema.marks[kind])(state, view.dispatch);
+    } catch (error) {
+      report(error);
+    } finally {
+      view.focus();
+    }
   }
   function act(action: Action) {
     if (!active || !view || view.composing) return;
@@ -293,6 +338,10 @@ function controller(
         handleKeyDown(v, e) {
           if (e.isComposing) return false;
           const key = e.key.toLowerCase();
+          if ((e.ctrlKey || e.metaKey) && (key === 'b' || key === 'i')) {
+            format(key === 'b' ? 'strong' : 'emphasis');
+            return true;
+          }
           if ((e.ctrlKey || e.metaKey) && key === 'k') {
             openLink();
             return true;
@@ -327,6 +376,14 @@ function controller(
         textSchema,
         paragraphAttr,
         paragraphSchema,
+        kit.strongAttr,
+        kit.strongSchema,
+        kit.emphasisAttr,
+        kit.emphasisSchema,
+        kit.inlineCodeAttr,
+        kit.inlineCodeSchema,
+        kit.strikethroughAttr,
+        kit.strikethroughSchema,
         tableSchema,
         tableHeaderRowSchema,
         tableHeaderSchema,
@@ -354,6 +411,7 @@ function controller(
     ready,
     act,
     openLink,
+    format,
     focus: () => view.focus(),
     saveLink(draft: Draft, value: string, title: (id: string) => string | undefined) {
       if (!active || draft.grid !== grid) throw Error('Öffne den Link erneut.');
@@ -491,6 +549,27 @@ export function VisualTable({
     >
       <div ref={toolbar} class="row table-toolbar" role="group" aria-label="Tabellenwerkzeuge">
         <div class="row table-actions" onMouseDown={(e) => e.preventDefault()}>
+          {(
+            [
+              ['strong', 'Fett', Bold],
+              ['emphasis', 'Kursiv', Italic],
+              ['strike_through', 'Durchstreichen', Strikethrough],
+              ['inlineCode', 'Inline-Code', CodeXml],
+              ['ul', 'Aufzählung', List],
+              ['ol', 'Nummerierte Liste', ListOrdered],
+              ['quote', 'Zitat', Quote],
+            ] as const
+          ).map(([kind, label, Icon]) => (
+            <button
+              type="button"
+              class="icon"
+              aria-label={label}
+              disabled={!state || state.grid.rows[state.row][state.col].locked}
+              onClick={() => instance.current?.format(kind)}
+            >
+              <Icon />
+            </button>
+          ))}
           <button onClick={() => act('addRow')}>+ Zeile</button>
           <button onClick={() => act('addCol')}>+ Spalte</button>
           <button
@@ -613,7 +692,7 @@ export function VisualTable({
       )}
       {error && <p role="alert">{error}</p>}
       {locked && (
-        <small>Links mit dem Linksymbol bearbeiten, andere Formatierungen in Markdown.</small>
+        <small>Gestrichelte Zellen sind geschützt. Links bearbeitest du über das Linksymbol.</small>
       )}
     </section>
   );

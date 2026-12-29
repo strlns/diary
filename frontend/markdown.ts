@@ -81,6 +81,27 @@ function render(source: string, title?: (id: string) => string | undefined) {
       },
     ],
     renderer: {
+      tablecell(cell) {
+        const prefix = /^:diary-(ul|ol|quote): /.exec(cell.text);
+        const first = cell.tokens[0];
+        if (!prefix || first?.type !== 'text' || !first.raw.startsWith(prefix[0])) return false;
+        const tokens = [
+          {
+            ...first,
+            raw: first.raw.slice(prefix[0].length),
+            text: first.text.slice(prefix[0].length),
+          },
+          ...cell.tokens.slice(1),
+        ];
+        const body = this.parser.parseInline(tokens);
+        const tag = cell.header ? 'th' : 'td';
+        const align = cell.align ? ' align="' + cell.align + '"' : '';
+        const content =
+          prefix[1] === 'quote'
+            ? '<blockquote>' + body + '</blockquote>'
+            : '<' + prefix[1] + '><li>' + body + '</li></' + prefix[1] + '>';
+        return '<' + tag + align + '>' + content + '</' + tag + '>';
+      },
       checkbox: (token) => (token.checked ? '☑ ' : '☐ '),
       html: (token) => escape(token.text),
       image(token: Tokens.Image & { size?: ImageSize }) {

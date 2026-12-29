@@ -43,7 +43,7 @@ export function cellLinks(raw: string, cell: HTMLTableCellElement) {
 }
 
 export function linkAtCell(cell: Cell, start: number, end: number): VisualLink | undefined {
-  if (!cell.locked)
+  if (!cell.locked && !cell.block && !cell.parts?.some((part) => part.marks.length))
     return {
       from: cell.start + start,
       to: cell.start + end,
@@ -75,6 +75,13 @@ export function applyCellLink(
     throw Error('Dieser Link lässt sich hier nicht einfügen. Verwende MD bearbeiten.');
   const rows = grid.rows.slice();
   rows[row] = rows[row].slice();
-  rows[row][col] = { ...cell, raw, links, text: rendered.textContent ?? '', locked: true };
+  rows[row][col] = {
+    ...cell,
+    parts: undefined,
+    raw,
+    links,
+    text: rendered.textContent ?? '',
+    locked: true,
+  };
   return { grid: { ...grid, rows }, offset: saved.end };
 }
