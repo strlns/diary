@@ -61,6 +61,7 @@ for (const name of [
   'visualfail',
   'tablelinks',
   'mobiletable',
+  'customlabel',
   'visualnote',
   'visualtools',
   'visualrestore',

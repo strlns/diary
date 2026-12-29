@@ -4168,3 +4168,26 @@ test.describe('mobile inline table', () => {
     await expect(raw).toHaveValue(body);
   });
 });
+
+test('selected note label can be kept or replaced by the current title', async ({ page }) => {
+  await create(page, 'customlabel');
+  await button(page, 'MD bearbeiten').click();
+  const raw = page.getByLabel('Tagesrückblick', { exact: true });
+  await raw.fill('Mein Text');
+  await raw.selectText();
+  await button(page, 'Link einfügen').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Linktext', { exact: true })).toHaveValue('Mein Text');
+  await dialog.getByLabel('Zieltyp').selectOption('new');
+  await dialog.getByLabel('Titel', { exact: true }).fill('Ziel');
+  await button(page, 'Anlegen und verlinken').click();
+  await expect(raw).toHaveValue(/^\[Mein Text\]\(diary-note:[a-f0-9-]{36}\)$/);
+  await button(page, 'Lesen').click();
+  await expect(page.locator('[data-wiki]')).toHaveText('Mein Text');
+  await button(page, 'MD bearbeiten').click();
+  await raw.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(3, 3));
+  await button(page, 'Link einfügen').click();
+  await dialog.getByLabel('Notiztitel als Linktext verwenden').check();
+  await dialog.getByRole('button', { name: 'Ziel', exact: true }).click();
+  await expect(raw).toHaveValue(/^\[\[[a-f0-9-]{36}\]\]$/);
+});

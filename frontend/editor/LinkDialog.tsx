@@ -45,6 +45,9 @@ export function LinkDialog({
     link.target.startsWith('diary-day:') ? link.target.slice(10) : (selectedDay(link.label) ?? ''),
   );
   const [url, setUrl] = useState(/^https?:\/\//i.test(link.target) ? link.target : '');
+  const [useTitle, setUseTitle] = useState(
+    !link.label.trim() || link.label === oldId || link.label === oldNote?.title,
+  );
   const [label, setLabel] = useState(link.label);
   const [error, fail] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
@@ -67,11 +70,16 @@ export function LinkDialog({
       throw error;
     }
   }
+  function commitNote(id: string, title: string) {
+    if (useTitle) return commit(noteLink(id), title);
+    if (!label.trim() || /[\r\n]/.test(label)) throw Error('Gib einen einzeiligen Linktext ein.');
+    commit('[' + linkLabel(label) + '](diary-note:' + id + ')', title);
+  }
   function pick(id: number) {
     const selected = notes.find((n) => n.id === id);
     const target = selected && book.ensureLinkId(selected);
     if (!target) throw Error('Wähle eine Notiz.');
-    commit(noteLink(target), selected.title);
+    commitNote(target, selected.title);
   }
   function run(action: () => void) {
     try {
@@ -102,7 +110,7 @@ export function LinkDialog({
                 ...noteDetails(form, book.notes()),
                 body: String(form.get('body') ?? ''),
               };
-              book.insertLinkedNote(note, (value) => commit(value, note.title));
+              book.insertLinkedNote(note, (value) => commitNote(value.slice(2, -2), note.title));
             } else if (kind === 'note') {
               if (suggestion && !matches.some((n) => n.title.toLowerCase() === query.toLowerCase()))
                 commit(suggestion.apply);
@@ -142,6 +150,24 @@ export function LinkDialog({
             <option value="web">Webadresse</option>
           </select>
         </div>
+        {(kind === 'note' || kind === 'new') && (
+          <>
+            <label class="row">
+              <input
+                type="checkbox"
+                checked={useTitle}
+                onChange={(e) => setUseTitle(e.currentTarget.checked)}
+              />
+              Notiztitel als Linktext verwenden
+            </label>
+            {!useTitle && (
+              <label>
+                Linktext
+                <input value={label} onInput={(e) => setLabel(e.currentTarget.value)} />
+              </label>
+            )}
+          </>
+        )}
         {kind === 'note' && (
           <>
             <div class="row wrap">

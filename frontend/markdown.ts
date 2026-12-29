@@ -95,9 +95,8 @@ function render(source: string, title?: (id: string) => string | undefined) {
       link(token) {
         const id = linkId(token.href);
         if (id) {
-          const current = title?.(id);
           const label =
-            current === undefined ? this.parser.parseInline(token.tokens) : escape(current);
+            this.parser.parseInline(token.tokens) || escape(title?.(id) ?? 'Verknüpfte Notiz');
           return noteButton({ id }, label, token.raw, token.href);
         }
         const label = this.parser.parseInline(token.tokens);

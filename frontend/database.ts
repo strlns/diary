@@ -296,7 +296,11 @@ export class Book {
   }
   private saveText(body: string, write: () => void | boolean, transactional = false) {
     const note = this.pendingNote;
-    if (!note || !body.includes(noteLink(note.link_id)))
+    if (
+      !note ||
+      (!body.includes(noteLink(note.link_id)) &&
+        !body.includes('](diary-note:' + note.link_id + ')'))
+    )
       return transactional ? this.transaction(write, body) : this.update(write, body);
     const ok = this.transaction(() => {
       this.db.run('INSERT INTO notes(title,folder,body,link_id) VALUES (?,?,?,?)', [
