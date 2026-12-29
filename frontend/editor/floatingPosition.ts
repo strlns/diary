@@ -1,4 +1,5 @@
-export type AnchorBox = { top: number; left: number; bottom: number };
+import { dock, placement, type AnchorBox, type Box, type Mode, type Side } from './popupPlacement';
+export type { AnchorBox } from './popupPlacement';
 
 export function visibleViewport(win: Window) {
   const viewport = win.visualViewport;
@@ -12,63 +13,133 @@ export function visibleViewport(win: Window) {
   };
 }
 
+// Only the anchor is clipped by editor scrollers. The portal may extend
+// beyond them. Keep these reads out of the editor's document transactions.
+function clippingParents(host: HTMLElement) {
+  const parents: { element: HTMLElement; x: boolean; y: boolean }[] = [];
+  for (
+    let el: HTMLElement | null = host;
+    el && el !== host.ownerDocument.body;
+    el = el.parentElement
+  ) {
+    const css = getComputedStyle(el);
+    const x = css.overflowX !== 'visible',
+      y = css.overflowY !== 'visible';
+    if (x || y) parents.push({ element: el, x, y });
+  }
+  return (viewport: Box) => {
+    const area = { ...viewport };
+    for (const { element, x, y } of parents) {
+      const rect = element.getBoundingClientRect();
+      if (x) {
+        const left = rect.left + element.clientLeft;
+        area.left = Math.max(area.left, left);
+        area.right = Math.min(area.right, left + element.clientWidth);
+      }
+      if (y) {
+        const top = rect.top + element.clientTop;
+        area.top = Math.max(area.top, top);
+        area.bottom = Math.min(area.bottom, top + element.clientHeight);
+      }
+    }
+    return area;
+  };
+}
+
 export function followAnchor(
   popup: HTMLElement,
-  coords: () => AnchorBox | undefined,
-  options?: {
-    observe?: HTMLElement;
-    touch?: boolean;
-    selection?: boolean;
-  },
+  host: HTMLElement,
+  coords: (clip: Box) => AnchorBox | undefined,
+  mode: Mode,
 ) {
-  const viewport = window.visualViewport;
+  const doc = host.ownerDocument,
+    win = doc.defaultView!;
+  const viewport = win.visualViewport;
+  // Measure where fixed (0,0) actually lands in client coordinates when
+  // the browser pans to the keyboard. Never add document scroll offsets.
+  const origin = doc.createElement('div');
+  origin.className = 'popup-origin';
+  doc.body.append(origin);
+  let clip = clippingParents(host);
+  let side: Side | undefined;
   let frame = 0;
-  function place() {
-    const rect = coords();
-    const { left, right, top, bottom: edge } = visibleViewport(window);
-    const bottom =
-      edge - (options?.touch && viewport && viewport.height < window.innerHeight - 100 ? 48 : 0);
-    if (!rect || rect.bottom < top || rect.top > edge || bottom - top < popup.offsetHeight + 8) {
-      popup.style.visibility = 'hidden';
-      return;
-    }
-    popup.style.visibility = '';
-    popup.style.maxWidth = Math.max(0, right - left - 12) + 'px';
-    const x = Math.max(
-      left + 6,
-      Math.min(options?.selection ? right : rect.left, right - popup.offsetWidth - 6),
-    );
-    const below = rect.bottom + 4;
-    const y = options?.selection
-      ? rect.top - top >= bottom - rect.bottom
-        ? top + 8
-        : bottom - popup.offsetHeight - 8
-      : below + popup.offsetHeight <= bottom - 4
-        ? below
-        : rect.top - popup.offsetHeight - 4;
-    // The portal is positioned in document coordinates, including when iOS pans to the caret.
-    popup.style.left = window.scrollX + x + 'px';
-    popup.style.top =
-      window.scrollY + Math.max(top + 4, Math.min(y, bottom - popup.offsetHeight - 4)) + 'px';
-  }
+  let stopped = false;
+  const mobile = win.matchMedia('(any-pointer: coarse)');
   function schedule() {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(place);
+    if (!frame && !stopped) frame = win.requestAnimationFrame(place);
   }
-  place();
-  schedule();
-  window.addEventListener('scroll', schedule, true);
-  window.addEventListener('resize', schedule);
+  function hide() {
+    popup.style.visibility = 'hidden';
+  }
+  function place() {
+    frame = 0;
+    if (stopped || !host.isConnected || !popup.isConnected) return;
+    const zero = origin.getBoundingClientRect();
+    const visible = visibleViewport(win);
+    const area = {
+      left: visible.left + zero.left,
+      top: visible.top + zero.top,
+      right: visible.right + zero.left,
+      bottom: visible.bottom + zero.top,
+    };
+    const anchor = coords(clip(area));
+    if (!anchor || doc.querySelector('dialog[open]')) return hide();
+    // Mobile browsers can move the selection and viewport between events.
+    if (mobile.matches || mode === 'touch-selection') schedule();
+    const safe = getComputedStyle(origin);
+    const bounds = {
+      left: area.left + 8 + parseFloat(safe.paddingLeft),
+      right: area.right - 8 - parseFloat(safe.paddingRight),
+      top: area.top + 8 + parseFloat(safe.paddingTop),
+      bottom: area.bottom - 8 - parseFloat(safe.paddingBottom),
+    };
+    const width = Math.floor(bounds.right - bounds.left);
+    if (width <= 0) return hide();
+    if (popup.style.maxWidth !== width + 'px') popup.style.maxWidth = width + 'px';
+    const size = popup.getBoundingClientRect();
+    let position;
+    if (mode === 'touch-selection') {
+      position = dock(bounds, anchor, size.width, size.height, side);
+    } else {
+      const height = Math.max(size.height, popup.scrollHeight);
+      const minimum =
+        mode === 'caret' ? popup.firstElementChild!.getBoundingClientRect().height : height;
+      position = placement(bounds, anchor, mode, { width: size.width, height, minimum }, side);
+    }
+    if (!position) return hide();
+    side = position.side;
+    const { x, y, height } = position;
+    const style = popup.style;
+    if (mode === 'caret' && style.maxHeight !== height + 'px') style.maxHeight = height + 'px';
+    const left = x - zero.left + 'px',
+      top = y - zero.top + 'px';
+    if (style.left !== left) style.left = left;
+    if (style.top !== top) style.top = top;
+    if (style.visibility !== 'visible') style.visibility = 'visible';
+  }
+  function resize() {
+    clip = clippingParents(host);
+    schedule();
+  }
+  const observer = new ResizeObserver(schedule);
+  observer.observe(host);
+  observer.observe(popup);
+  win.addEventListener('scroll', schedule, true);
+  win.addEventListener('resize', resize);
   viewport?.addEventListener('scroll', schedule);
   viewport?.addEventListener('resize', schedule);
-  const observer = options?.observe && new ResizeObserver(schedule);
-  if (observer && options?.observe) observer.observe(options.observe);
+  doc.addEventListener('selectionchange', schedule);
+  popup.style.maxHeight = '';
+  place();
   return () => {
-    cancelAnimationFrame(frame);
-    observer?.disconnect();
-    window.removeEventListener('scroll', schedule, true);
-    window.removeEventListener('resize', schedule);
+    stopped = true;
+    win.cancelAnimationFrame(frame);
+    observer.disconnect();
+    win.removeEventListener('scroll', schedule, true);
+    win.removeEventListener('resize', resize);
     viewport?.removeEventListener('scroll', schedule);
     viewport?.removeEventListener('resize', schedule);
+    doc.removeEventListener('selectionchange', schedule);
+    origin.remove();
   };
 }

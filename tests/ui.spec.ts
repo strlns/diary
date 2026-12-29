@@ -3384,6 +3384,21 @@ test.describe('mobile editor gestures', () => {
     const first = 'Erste Zeile\n\nZweiter Absatz\n\nDritter Absatz\n\n';
     const raw = page.getByLabel('Tagesrückblick', { exact: true });
     await button(page, 'MD bearbeiten').tap();
+    await raw.fill('Absatz\n'.repeat(30) + 'hier ' + '\nAbsatz'.repeat(20));
+    await raw.evaluate((el: HTMLTextAreaElement) => {
+      el.scrollIntoView({ block: 'center' });
+      const pos = el.value.indexOf('hier ') + 5;
+      el.setSelectionRange(pos, pos);
+      el.scrollTop = (el.scrollHeight * 30) / 51 - el.clientHeight / 2;
+    });
+    await page.keyboard.type('gestern');
+    const hint = page.locator('.date-popup');
+    await expect(hint).toBeVisible();
+    const before = (await hint.boundingBox())!.y;
+    await raw.evaluate((el) => (el.scrollTop += 12));
+    await expect
+      .poll(async () => Math.abs((await hint.boundingBox())!.y - before + 12))
+      .toBeLessThan(2);
     await raw.fill(first);
     await raw.press('ControlOrMeta+End');
     await page.keyboard.type('gestern');
@@ -3403,30 +3418,127 @@ test.describe('mobile editor gestures', () => {
       () => getSelection()!.getRangeAt(0).getBoundingClientRect().bottom,
     );
     expect(Math.abs((await popup.boundingBox())!.y - caret)).toBeLessThan(72);
+    await page.evaluate((bottom) => {
+      Object.defineProperty(visualViewport!, 'height', { configurable: true, value: bottom + 15 });
+      visualViewport!.dispatchEvent(new Event('resize'));
+    }, caret);
+    await expect
+      .poll(async () =>
+        popup.evaluate((el) => {
+          const top = getSelection()!.getRangeAt(0).getBoundingClientRect().top;
+          return Math.abs(top - el.getBoundingClientRect().bottom - 6);
+        }),
+      )
+      .toBeLessThan(2);
   });
   test('touch date selection offers a separate action that preserves the selected text', async ({
     page,
   }) => {
     await create(page, 'touchdateselection');
     await button(page, 'MD bearbeiten').tap();
+    const date = 'Siehe Montag, 28.12.2026';
+    const filler = 'Absatz\n\n'.repeat(45);
     await page
       .getByLabel('Tagesrückblick', { exact: true })
-      .fill('Siehe Montag, 28.12.2026\n\nDanach geht es weiter.');
+      .fill(date + '\n\n' + filler + date + '\n\n' + filler);
     await button(page, 'Visuell').tap();
-    const paragraph = page.getByRole('textbox', { name: 'Visueller Text' }).locator('p').first();
-    await paragraph.tap();
-    await paragraph.evaluate((element) => {
+    const dates = page
+      .getByRole('textbox', { name: 'Visueller Text' })
+      .locator('p')
+      .filter({ hasText: date });
+    await dates.first().tap();
+    const paragraph = dates.last();
+    const initial = await paragraph.evaluate((element) => {
+      window.scrollBy(0, element.getBoundingClientRect().top - 410);
       const text = element.firstChild!;
-      getSelection()!.setBaseAndExtent(text, 6, text, text.textContent!.length);
+      getSelection()!.setBaseAndExtent(text, text.textContent!.length, text, 6);
+      return scrollY;
     });
+    expect(initial).toBeGreaterThan(1000);
     const action = button(page, 'Mit Tagebuch verlinken');
     await expect(action).toBeVisible();
-    const box = (await action.boundingBox())!;
-    const selected = await page.evaluate(() =>
-      getSelection()!.getRangeAt(0).getBoundingClientRect().toJSON(),
-    );
-    expect(box.y >= selected.bottom + 44 || box.y + box.height <= selected.top - 44).toBe(true);
-    await action.tap();
+    expect(await page.evaluate(() => scrollY)).toBe(initial);
+    const edges = await page.evaluate(async () => {
+      const result = [];
+      for (const delta of [0, -3, 6, 9, 12, 15, 12, 9, 6, 3]) {
+        window.scrollBy(0, delta);
+        await new Promise(requestAnimationFrame);
+        const bar = document.querySelector('.date-dock')!.getBoundingClientRect();
+        result.push(bar.top);
+      }
+      return result;
+    });
+    expect(Math.max(...edges) - Math.min(...edges)).toBeLessThan(2);
+    // Move the selection close to either edge without changing the range.
+    for (const [target, edge] of [
+      [120, 'bottom'],
+      [710, 'top'],
+    ] as const) {
+      await paragraph.evaluate(
+        (p, y) => window.scrollBy(0, p.getBoundingClientRect().top - y),
+        target,
+      );
+      await expect
+        .poll(() =>
+          page.locator('.date-dock').evaluate((el, edge) => {
+            const rect = el.getBoundingClientRect();
+            return Math.abs((edge === 'top' ? rect.top : innerHeight - rect.bottom) - 8);
+          }, edge),
+        )
+        .toBeLessThan(2);
+    }
+    await page.evaluate((y) => window.scrollTo(0, y), initial);
+    // Model keyboard panning and resizing independently of the layout viewport.
+    const distances = await page.evaluate(async () => {
+      const viewport = visualViewport!;
+      const selection = getSelection()!.getRangeAt(0).getBoundingClientRect();
+      const result = [];
+      for (const shift of [0, 5, 10, 15]) {
+        Object.defineProperties(viewport, {
+          offsetTop: { configurable: true, value: selection.top - 90 + shift },
+          height: { configurable: true, value: 210 - shift / 2 },
+        });
+        if (!shift) viewport.dispatchEvent(new Event('resize'));
+        await new Promise(requestAnimationFrame);
+        const bar = document.querySelector('.date-dock')?.getBoundingClientRect();
+        result.push(
+          bar
+            ? Math.min(
+                bar.top - viewport.offsetTop,
+                viewport.offsetTop + viewport.height - bar.bottom,
+              )
+            : -1,
+        );
+      }
+      Reflect.deleteProperty(viewport, 'offsetTop');
+      Reflect.deleteProperty(viewport, 'height');
+      viewport.dispatchEvent(new Event('scroll'));
+      return result;
+    });
+    for (const gap of distances) expect(Math.abs(gap - 8)).toBeLessThan(2);
+    await page.evaluate(() => window.scrollBy(0, 600));
+    await expect(action).toBeHidden();
+    await page.evaluate((y) => window.scrollTo(0, y), initial);
+    await expect(action).toBeVisible();
+    const point = await action.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const x = rect.left + rect.width / 2,
+        y = rect.top + rect.height / 2;
+      const selection = getSelection()!.getRangeAt(0).getBoundingClientRect();
+      if (
+        rect.left < 0 ||
+        rect.top < 0 ||
+        rect.right > innerWidth ||
+        rect.bottom > innerHeight ||
+        (rect.bottom >= selection.top && rect.top <= selection.bottom) ||
+        !el.contains(document.elementFromPoint(x, y))
+      )
+        return;
+      return { x, y };
+    });
+    expect(point).toBeTruthy();
+    await page.touchscreen.tap(point!.x, point!.y);
+    await expect(dates.first().locator('[data-day]')).toHaveCount(0);
     await expect(paragraph.locator('[data-day="2026-12-28"]')).toHaveText('Montag, 28.12.2026');
   });
 });

@@ -20,6 +20,7 @@ Die bisherige HANDOVER liegt im [Konzeptarchiv](concepts-archive/HANDOVER-editor
 
 ## Offene Punkte
 
+- [ ] **Hohe Priorität – Geräteabnahme der mobilen Datumsvorschläge.** Auf dem iPhone war „Mit Tagebuch verlinken“ weit oberhalb des sichtbaren Ausschnitts über anderen Bedienelementen praktisch unauffindbar. Die neue gemeinsame Positionierung mit eigener Randleiste für Touch-Markierungen in Safari und auf Android während des Scrollens und der Tastaturbewegung prüfen. Insbesondere das Zusammenspiel mit dem nativen Kopiermenü testen. [Konzept, Fehlernachweis und Geräteabnahme](MOBILE-VORSCHLAEGE.md)
 - [ ] **Vor öffentlicher Freigabe** den Linux-Webspace gemäß [Audit-Checkliste](SECURITY-AUDIT.md#abnahme-vor-öffentlicher-freigabe) abnehmen. Insbesondere SSH- und Web-PHP-Pfade in der Chroot, HTTPS und HSTS, das `__Host-`-Sitzungscookie, FPM-Einstellungen, Limits, Dateirechte, Release-Wert und Wiederherstellung aus einer Sicherung prüfen.
 - [ ] **Mobiler Editor** auf echten iOS- und Android-Geräten mit Bildschirmtastatur, Textauswahl, Datumsvorschlägen, Links, Tabellen, verschachtelten Aufgaben, Fotos und Undo prüfen. In Safari nach längerem Wechsel zwischen Tagebuch und Notizen besonders auf selbstständiges Weiterscrollen nach Fokuswechsel und die leere iOS-Leiste mit Haken achten. [Prüfablauf](VALIDATION.md#visueller-reiter)
 - [ ] **Niedrigste Priorität** prüfen, ob ein Tagfilter für Kalendereinträge und Notizen zusätzlich zu Ordnern einen Nutzen bringt. Tags gegebenenfalls separat pflegen, ohne sie aus Text oder Markdown-Überschriften abzuleiten.
@@ -65,11 +66,11 @@ Die bisherige HANDOVER liegt im [Konzeptarchiv](concepts-archive/HANDOVER-editor
 
 - [x] Auf Touchgeräten beim Wiederherstellen der Auswahl den zusätzlichen Scrollbefehl unterdrückt. Vor dem Entfernen des Editors werden Fokus und Auswahl freigegeben. Der Chrome-Test reproduzierte einen einzelnen Sprung. Die Dauerschleife und die native iOS-Leiste bleiben auf dem Gerät zu prüfen.
 - [x] Auf iOS `maximum-scale=1` im Viewport ergänzen, um den automatischen Zoom beim Fokussieren eines Eingabefelds zu begrenzen.
-- [x] Datumsvorschläge in den Editoren am Cursor ausrichten und beim Öffnen der Bildschirmtastatur mitbewegen.
+- [ ] Datumsvorschläge während des Scrollens und der Tastaturbewegung am Cursor oder an der Auswahl halten. Die neue Umsetzung wartet auf die Geräteprüfung.
 - [x] Im visuellen Editor beim einfachen Klick oder Tippen auf einen Link „Link öffnen“ und „Link bearbeiten“ anbieten.
 - [x] Nach iPhone-Rückmeldung überarbeitet. Das Linkmenü reagiert auf kurze Taps. Datumsvorschläge lesen die native Auswahl und werden nach Layoutänderungen neu positioniert.
   - Safari behandelt langes Drücken als native Textauswahl mit eigenem Menü. Die Folge emulierter Mausereignisse hängt vom Ziel und von der Geste ab. WebKit dokumentiert auch zwischenzeitliche Auswahländerungen. Die App wertet daher die DOM-Auswahl aus, lässt lange Gesten beim Browser und erkennt kurze Link-Taps über Pointer Events. [Apple zu Touch-Gesten](https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariWebContent/HandlingEvents/HandlingEvents.html) · [WebKit zur Textauswahl](https://bugs.webkit.org/show_bug.cgi?id=246029)
-  - Beim Schreiben steht der Vorschlag am aktuellen Caret. Bei nativer Touch-Auswahl steht die Aktion mit Abstand zum Systemmenü am sichtbaren Viewport-Rand. Die Chrome-Touch-Tests prüfen die Platzierung und das Antippen des Menüs auch ohne nachfolgendes `click`-Ereignis. Auf echtem iOS bleibt die Abnahme offen.
+  - Bisheriger Versuch mit Platzierung am Viewport-Rand bei Touch-Auswahl. Die iPhone-Rückmeldung widerlegt die Annahme, dass die Aktion so sichtbar bleibt. Der ursprüngliche Touch-Test für das Datum prüfte lediglich den Mindestabstand. Der Test ohne nachfolgendes `click` betrifft das Menü für bestehende Links. [Neuer Ansatz](MOBILE-VORSCHLAEGE.md)
 
 ## Zurück-Navigation
 

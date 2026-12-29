@@ -4,6 +4,7 @@ import { VisualTableBlock } from './VisualTableBlock';
 import { tableSession } from './tableSession';
 import { tablesIn, unsupported } from './tableSource';
 import { dateTable } from './noteTable';
+import { clipped, selectionAnchor, type Box } from './popupPlacement';
 import { DatePopup } from './DatePopup';
 import type { Book } from '../database';
 import { LinkDialog } from './LinkDialog';
@@ -798,7 +799,9 @@ function controller(
       transaction.setStoredMarks(null);
       structure = true;
       try {
-        dispatch(transaction.scrollIntoView());
+        dispatch(
+          matchMedia('(pointer:coarse)').matches ? transaction : transaction.scrollIntoView(),
+        );
       } finally {
         structure = false;
       }
@@ -1328,7 +1331,7 @@ function VisualDocument({
             () => active.current?.selectedLink(),
           )}
       </div>
-      {ready && !editingTable && active.current?.prose() && (
+      {ready && !editingTable && !linkMenu && !editingLink && active.current?.prose() && (
         <VisualDates
           insert={active.current.insertDate}
           prose={active.current.prose()!}
@@ -1451,14 +1454,19 @@ export function VisualEditor({
 
 function nativeEditorRange(prose: EditorView) {
   const selection = prose.dom.ownerDocument.getSelection();
-  if (!selection?.rangeCount) return;
+  if (selection?.rangeCount !== 1) return;
   const dom = selection.getRangeAt(0);
   if (!prose.dom.contains(dom.commonAncestorContainer)) return;
   try {
+    const from = prose.posAtDOM(dom.startContainer, dom.startOffset);
+    const to = prose.posAtDOM(dom.endContainer, dom.endOffset);
+    if (from < 0 || from > to || to > prose.state.doc.content.size) return;
     return {
       dom,
-      from: prose.posAtDOM(dom.startContainer, dom.startOffset),
-      to: prose.posAtDOM(dom.endContainer, dom.endOffset),
+      backwards:
+        selection.focusNode === dom.startContainer && selection.focusOffset === dom.startOffset,
+      from,
+      to,
     };
   } catch {
     /* The browser can retain a selection while editor nodes are replaced. */
@@ -1485,19 +1493,24 @@ function VisualDates({
     const doc = prose.dom.ownerDocument;
     let frame = 0;
     function schedule() {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => refresh((n) => n + 1));
+      if (!frame)
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          refresh((n) => n + 1);
+        });
     }
     function pointer(event: PointerEvent) {
-      setTouch(event.pointerType === 'touch');
+      setTouch(event.pointerType === 'touch' || event.pointerType === 'pen');
     }
     doc.addEventListener('selectionchange', schedule);
+    prose.dom.addEventListener('compositionend', schedule);
     prose.dom.addEventListener('pointerdown', pointer, true);
     prose.dom.addEventListener('focus', schedule);
     prose.dom.addEventListener('blur', schedule);
     return () => {
       cancelAnimationFrame(frame);
       doc.removeEventListener('selectionchange', schedule);
+      prose.dom.removeEventListener('compositionend', schedule);
       prose.dom.removeEventListener('pointerdown', pointer, true);
       prose.dom.removeEventListener('focus', schedule);
       prose.dom.removeEventListener('blur', schedule);
@@ -1507,7 +1520,7 @@ function VisualDates({
   const native = nativeEditorRange(prose);
   // A native selection can change before ProseMirror publishes its next transaction.
   const nativeSelection = native && !native.dom.collapsed ? native : undefined;
-  const visual = nativeSelection ?? state.selection;
+  const visual = native ?? state.selection;
   let range: ReturnType<typeof sourceRange>;
   try {
     if (native && (nativeSelection || prose.hasFocus())) range = sourceRange(visual);
@@ -1567,13 +1580,21 @@ function VisualDates({
     return () => prose.dom.removeEventListener('keydown', reopen, true);
   });
   function accept(index: number) {
-    if (!hint || prose.state !== state || source.state.doc !== sourceDoc || prose.composing) return;
+    if (
+      !hint ||
+      prose.isDestroyed ||
+      prose.state.doc !== state.doc ||
+      source.state.doc !== sourceDoc ||
+      prose.composing
+    )
+      return;
     const current = nativeEditorRange(prose);
     const end = visual.to,
       start = end - hint.fragment.length;
     if (
       !current ||
-      (selected && (current.from !== visual.from || current.to !== end)) ||
+      current.from !== visual.from ||
+      current.to !== end ||
       start < startBlock.start() ||
       state.doc.textBetween(start, end) !== hint.fragment
     )
@@ -1581,17 +1602,35 @@ function VisualDates({
     insert(start, end, hint.links[index]);
     prose.focus();
   }
-  function coords() {
-    if (prose.isDestroyed || prose.state !== state) return;
+  function coords(clip: Box) {
+    if (
+      prose.isDestroyed ||
+      prose.state.doc !== state.doc ||
+      source.state.doc !== sourceDoc ||
+      prose.composing
+    )
+      return;
     const current = nativeEditorRange(prose);
-    if (!current || current.to !== visual.to || (selected && current.from !== visual.from)) return;
-    if (selected) return current.dom.getBoundingClientRect();
-    const rect = current.dom.getClientRects()[0];
-    return rect?.height ? rect : prose.coordsAtPos(visual.to);
+    if (!current || current.to !== visual.to || current.from !== visual.from) return;
+    const { dom, backwards } = current;
+    if (selected) {
+      const edge = dom.cloneRange();
+      edge.collapse(backwards);
+      const focus = edge.getClientRects()[0];
+      return selectionAnchor(
+        Array.from(dom.getClientRects()),
+        focus?.height
+          ? focus
+          : prose.coordsAtPos(backwards ? current.from : current.to, backwards ? 1 : -1),
+        clip,
+      );
+    }
+    const rect = dom.getClientRects()[0];
+    return clipped(rect?.height ? rect : prose.coordsAtPos(current.to), clip);
   }
   return hint ? (
     <DatePopup
-      key={hint.pos + hint.fragment}
+      key={hint.from + ':' + hint.pos + ':' + hint.fragment}
       host={prose.dom}
       options={hint.options}
       accept={accept}

@@ -60,7 +60,8 @@ import { legacyWiki } from '../noteLinks';
 import { EditorHelp } from '../editor/EditorHelp';
 import { DateCopy, datePlan } from '../editor/DateCopy';
 import { DateInsert } from '../editor/DateInsert';
-import { dateHint } from '../editor/dateHint';
+import { DatePopup } from '../editor/DatePopup';
+import { dateHint, type editorHint } from '../editor/dateHint';
 import { editTable, tableAt, insertTable, fillDates } from '../editor/noteTable';
 
 const imageInsert = Annotation.define<Awaited<ReturnType<typeof prepareImage>>>();
@@ -250,6 +251,7 @@ export function NoteEditor({ book, note, notes, preview, move, account, children
     doc: EditorState['doc'];
     create?: boolean;
   }>();
+  const [hint, showHint] = useState<ReturnType<typeof editorHint>>();
   const [settings, configure] = useState(false);
   const [dragging, drag] = useState(false);
   const [plan, setPlan] = useState<ReturnType<typeof datePlan>>();
@@ -361,7 +363,7 @@ export function NoteEditor({ book, note, notes, preview, move, account, children
           activateOnTypingDelay: 60,
           interactionDelay: 0,
         }),
-        Prec.high(dateHint),
+        Prec.high(dateHint(showHint)),
         Prec.high(
           keymap.of([
             { key: 'Mod-b', run: wrap('**') },
@@ -551,6 +553,9 @@ export function NoteEditor({ book, note, notes, preview, move, account, children
             view.focus();
           }}
         />
+      )}
+      {hint && !preview && !link && !settings && !calendar && (
+        <DatePopup key={hint.options.join('|')} {...hint} />
       )}
       <div class="composer" hidden={preview}>
         <div class={'editor-bar' + (movable ? ' has-selection' : '')}>

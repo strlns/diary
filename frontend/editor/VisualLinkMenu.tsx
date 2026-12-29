@@ -1,5 +1,6 @@
 import { createPortal } from 'preact/compat';
 import { useLayoutEffect, useRef } from 'preact/hooks';
+import { clipped } from './popupPlacement';
 import { followAnchor } from './floatingPosition';
 
 const visualLinkSelector = '[data-link-source],.visual-day-link';
@@ -118,8 +119,16 @@ export function VisualLinkMenu({
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const popup = box.current!;
-    const stop = followAnchor(popup, () =>
-      anchor.isConnected ? anchor.getBoundingClientRect() : undefined,
+    const stop = followAnchor(
+      popup,
+      anchor,
+      (clip) => {
+        for (const rect of anchor.getClientRects()) {
+          const visible = clipped(rect, clip);
+          if (visible) return visible;
+        }
+      },
+      'link',
     );
     const outside = (event: PointerEvent) => {
       if (event.target instanceof Node && !popup.contains(event.target)) close(false);
@@ -148,6 +157,6 @@ export function VisualLinkMenu({
         Link bearbeiten
       </button>
     </div>,
-    document.body,
+    anchor.ownerDocument.body,
   );
 }

@@ -1231,9 +1231,6 @@ main:has(> .notes) header {
   font-size: 0.73rem;
   color: var(--soft);
 }
-.cm-editor:not(.cm-focused) .date-hint {
-  display: none;
-}
 .date-insert {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1967,10 +1964,32 @@ article .image-resize {
   background: var(--surface);
   max-width: calc(100vw - 12px);
   border-radius: 8px;
-  overflow: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  grid-auto-rows: max-content;
+}
+.popup-origin {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  visibility: hidden;
+  pointer-events: none;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+.visual-dates,
+.visual-link-menu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  overflow-wrap: anywhere;
 }
 .visual-dates {
-  position: absolute;
   z-index: 50;
   overflow-anchor: none;
 }
@@ -1995,7 +2014,6 @@ article .image-resize {
   cursor: pointer;
 }
 .visual-link-menu {
-  position: absolute;
   z-index: 52;
   overflow-anchor: none;
   display: grid;
@@ -2193,4 +2211,28 @@ article .image-resize {
   .link-dialog .directory .note-list {
     max-height: 36dvh;
   }
+}
+
+.date-popup.date-dock {
+  width: 28rem;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 4px 16px #0005;
+}
+.date-popup.date-dock button.date-hint {
+  min-height: 44px;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.date-popup.date-dock .dock-close {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+}
+.date-popup.date-dock button.date-hint[aria-current='true']::after {
+  content: none;
 }

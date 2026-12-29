@@ -1,14 +1,8 @@
+import { completionStatus } from '@codemirror/autocomplete';
+import { clipped, type Box } from './popupPlacement';
 import { syntaxTree } from '@codemirror/language';
 import { StateEffect, StateField, type EditorState } from '@codemirror/state';
-import {
-  EditorView,
-  keymap,
-  showTooltip,
-  tooltips,
-  repositionTooltips,
-  ViewPlugin,
-  type Tooltip,
-} from '@codemirror/view';
+import { EditorView, keymap, tooltips, repositionTooltips, ViewPlugin } from '@codemirror/view';
 import { suggestedLink, dateChoices, dateOptions, dateFragment, listPrefix } from '../noteDates';
 import { visibleViewport } from './floatingPosition';
 import { tableCell } from './noteTable';
@@ -70,34 +64,7 @@ export function dateHintAt(state: EditorState) {
     };
 }
 
-export function datePopupKey(
-  key: string,
-  length: number,
-  index: number,
-  accept: (i: number) => void,
-  close: () => void,
-  select: (i: number) => void,
-) {
-  switch (key) {
-    case 'Escape':
-      close();
-      break;
-    case 'Tab':
-      accept(index);
-      break;
-    case 'ArrowDown':
-      select((index + 1) % length);
-      break;
-    case 'ArrowUp':
-      select((index + length - 1) % length);
-      break;
-    default:
-      return false;
-  }
-  return true;
-}
-
-type Hint = NonNullable<ReturnType<typeof dateHintAt>> & { index: number };
+type Hint = NonNullable<ReturnType<typeof dateHintAt>>;
 const setHint = StateEffect.define<Hint | undefined>();
 const field = StateField.define<Hint | undefined>({
   create: () => undefined,
@@ -105,22 +72,41 @@ const field = StateField.define<Hint | undefined>({
     for (const effect of tr.effects) if (effect.is(setHint)) return effect.value;
     if (tr.docChanged) {
       const hint = tr.isUserEvent('input.type') && dateHintAt(tr.state);
-      return hint ? { ...hint, index: 0 } : undefined;
+      return hint || undefined;
     }
     return tr.selection ? undefined : value;
   },
 });
 
-function accept(view: EditorView, index: number) {
+// Called by the Preact popup after CodeMirror has completed the view update.
+export function editorHint(view: EditorView) {
   const item = view.state.field(field);
-  if (!item || view.composing) return;
-  const insert = item.links[index];
-  view.dispatch({
-    changes: { from: item.from, to: item.pos, insert },
-    selection: { anchor: item.from + insert.length },
-    scrollIntoView: true,
-  });
-  view.focus();
+  if (!item || !view.hasFocus || view.composing || completionStatus(view.state) === 'active')
+    return;
+  const valid = () =>
+    view.dom.isConnected && view.hasFocus && !view.composing && view.state.field(field) === item;
+  return {
+    host: view.contentDOM,
+    options: item.options,
+    coords(clip: Box) {
+      if (!valid()) return;
+      const rect = view.coordsAtPos(item.pos);
+      return rect ? clipped(rect, clip) : undefined;
+    },
+    close() {
+      if (view.dom.isConnected && view.state.field(field) === item)
+        view.dispatch({ effects: setHint.of(undefined) });
+    },
+    accept(index: number) {
+      if (!valid() || view.state.sliceDoc(item.from, item.pos) !== item.fragment) return;
+      const insert = item.links[index];
+      view.dispatch({
+        changes: { from: item.from, to: item.pos, insert },
+        selection: { anchor: item.from + insert.length },
+        scrollIntoView: !matchMedia('(pointer:coarse)').matches,
+      });
+    },
+  };
 }
 
 const followViewport = ViewPlugin.fromClass(
@@ -140,59 +126,37 @@ const followViewport = ViewPlugin.fromClass(
   },
 );
 
-export const dateHint = [
-  field,
-  followViewport,
-  tooltips({
-    tooltipSpace: (view) => visibleViewport(view.dom.ownerDocument.defaultView ?? window),
-  }),
-  keymap.of(
-    ['Tab', 'Escape', 'ArrowDown', 'ArrowUp'].map((key) => ({
-      key,
-      run(view: EditorView) {
-        if (view.composing) return false;
-        const hint = view.state.field(field);
-        const set = (value: Hint | undefined) => view.dispatch({ effects: setHint.of(value) });
-        if (hint)
-          return datePopupKey(
-            key,
-            hint.options.length,
-            hint.index,
-            (i) => accept(view, i),
-            () => set(undefined),
-            (i) => set({ ...hint, index: i }),
-          );
-        if (key !== 'ArrowDown') return false;
-        const available = dateHintAt(view.state);
-        if (!available) return false;
-        set({ ...available, index: 0 });
-        return true;
+export function dateHint(show: (hint: ReturnType<typeof editorHint>) => void) {
+  return [
+    field,
+    followViewport,
+    tooltips({
+      tooltipSpace: (view) => visibleViewport(view.dom.ownerDocument.defaultView ?? window),
+    }),
+    EditorView.updateListener.of((update) => {
+      if (
+        update.focusChanged ||
+        update.startState.field(field) !== update.state.field(field) ||
+        completionStatus(update.startState) !== completionStatus(update.state)
+      )
+        show(editorHint(update.view));
+    }),
+    keymap.of([
+      {
+        key: 'ArrowDown',
+        run(view) {
+          if (
+            view.composing ||
+            view.state.field(field) ||
+            completionStatus(view.state) === 'active'
+          )
+            return false;
+          const available = dateHintAt(view.state);
+          if (!available) return false;
+          view.dispatch({ effects: setHint.of(available) });
+          return true;
+        },
       },
-    })),
-  ),
-  showTooltip.compute([field], (state): Tooltip | null => {
-    const item = state.field(field);
-    if (!item) return null;
-    return {
-      pos: item.pos,
-      create(view) {
-        const dom = document.createElement('div');
-        dom.className = 'date-popup';
-        item.options.forEach((date, index) => {
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.tabIndex = -1;
-          button.className = 'date-hint';
-          button.setAttribute('aria-current', String(index === item.index));
-          button.textContent = date;
-          button.onmousedown = (e) => e.preventDefault();
-          button.onclick = () => {
-            if (view.state.field(field) === item) accept(view, index);
-          };
-          dom.append(button);
-        });
-        return { dom };
-      },
-    };
-  }),
-];
+    ]),
+  ];
+}

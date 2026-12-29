@@ -1,7 +1,8 @@
 import { sourceLink } from '../editor/sourceLink';
 import type { Book } from '../database';
 import type { RefObject } from 'preact';
-import { useState } from 'preact/hooks';
+import { clipped, type Box } from '../editor/popupPlacement';
+import { useMemo, useState } from 'preact/hooks';
 import { EditorState } from '@codemirror/state';
 import { markdown } from '@codemirror/lang-markdown';
 import { GFM } from '@lezer/markdown';
@@ -14,7 +15,7 @@ const language = markdown({ extensions: [GFM, legacyWiki], addKeymap: false });
 
 // A textarea has no DOM range for its caret. Measure the same wrapped text
 // in a temporary, hidden element, without changing focus or selection.
-function caret(input: HTMLTextAreaElement) {
+function measure(input: HTMLTextAreaElement) {
   const mirror = document.createElement('div');
   const style = getComputedStyle(input);
   Object.assign(mirror.style, {
@@ -44,13 +45,33 @@ function caret(input: HTMLTextAreaElement) {
   const pos = cursor.getClientRects()[0] ?? cursor.getBoundingClientRect();
   const origin = mirror.getBoundingClientRect();
   mirror.remove();
-  const box = input.getBoundingClientRect();
-  const top = box.top + input.clientTop + pos.top - origin.top - input.scrollTop;
-  if (top >= box.bottom || top + pos.height <= box.top) return;
-  return {
-    top,
-    left: box.left + input.clientLeft + pos.left - origin.left - input.scrollLeft,
-    bottom: top + pos.height,
+  return { x: pos.left - origin.left, y: pos.top - origin.top, height: pos.height };
+}
+
+// Text layout is stable across page and textarea scrolls. Never rebuild a
+// full offscreen copy of a long entry on every animation frame.
+function caretReader() {
+  let offset: ReturnType<typeof measure> | undefined;
+  let previous = '';
+  return (input: HTMLTextAreaElement, clip: Box) => {
+    const style = getComputedStyle(input);
+    const layout = [
+      input.clientWidth,
+      style.font,
+      style.lineHeight,
+      style.letterSpacing,
+      style.padding,
+      style.tabSize,
+      style.direction,
+    ].join('|');
+    if (!offset || layout !== previous) {
+      offset = measure(input);
+      previous = layout;
+    }
+    const box = input.getBoundingClientRect();
+    const top = box.top + input.clientTop + offset.y - input.scrollTop;
+    const left = box.left + input.clientLeft + offset.x - input.scrollLeft;
+    return clipped({ top, left, bottom: top + offset.height, right: left + 1 }, clip);
   };
 }
 
@@ -68,6 +89,7 @@ export function JournalSource({
   read: () => string;
 }) {
   const [hint, show] = useState<ReturnType<typeof dateHintAt>>();
+  const caret = useMemo(caretReader, [hint, body]);
   function suggestions(input: HTMLTextAreaElement, composing: boolean) {
     const pos = input.selectionStart;
     if (
@@ -124,7 +146,11 @@ export function JournalSource({
           if (!save(e.currentTarget.value)) e.currentTarget.value = read();
           suggestions(e.currentTarget, e.isComposing);
         }}
-        onPointerDown={() => show(undefined)}
+        onPointerDown={(e) => {
+          if (e.pointerType === 'mouse') show(undefined);
+        }}
+        onCompositionStart={() => show(undefined)}
+        onCompositionEnd={(e) => suggestions(e.currentTarget, false)}
         onKeyDown={(e) => {
           if (
             e.key === 'ArrowDown' &&
@@ -148,7 +174,11 @@ export function JournalSource({
           options={hint.options}
           accept={accept}
           close={() => show(undefined)}
-          coords={() => caret(raw.current!)}
+          coords={(clip) => {
+            const input = raw.current;
+            if (input && input.selectionStart === hint.pos && input.selectionEnd === hint.pos)
+              return caret(input, clip);
+          }}
         />
       )}
     </div>
