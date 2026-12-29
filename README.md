@@ -9,6 +9,97 @@ Preact-Frontend aus TypeScript, CSS und WebAssembly. Node und npm bauen das
 Frontend. Composer installiert die PHP-Pakete und startet den gemeinsamen
 Build. Auf dem Webserver läuft PHP. Das gebaute Frontend läuft im Browser.
 
+## Screenshots
+
+Die Aufnahmen zeigen ein temporäres Tagebuch mit fiktiven Einträgen. Ein Klick öffnet das PNG in Originalgröße.
+
+<table>
+  <tr>
+    <td align="center">
+      <strong>Tagebuch</strong><br>
+      <a href="docs/assets/01-tagebuch.png">
+        <img src="docs/assets/01-tagebuch.png" alt="Tagesrückblick mit Monatsleiste und eigenen Feldern" width="420">
+      </a>
+    </td>
+    <td align="center">
+      <strong>Notizen</strong><br>
+      <a href="docs/assets/03-notizen.png">
+        <img src="docs/assets/03-notizen.png" alt="Verknüpfte Notiz mit Ordnern und Rückverweisen" width="420">
+      </a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <strong>Monatskalender</strong><br>
+      <a href="docs/assets/02-kalender.png">
+        <img src="docs/assets/02-kalender.png" alt="Monatskalender mit Textvorschauen und Tagesdetails" width="420">
+      </a>
+    </td>
+    <td align="center">
+      <strong>Kalender auf dem Smartphone</strong><br>
+      <a href="docs/assets/05-kalender-mobil.png">
+        <img src="docs/assets/05-kalender-mobil.png" alt="Mobiler Kalender mit Tagesdetails" width="80" height="310">
+      </a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <strong>Visueller Texteditor</strong><br>
+      <a href="docs/assets/12-visueller-texteditor.png">
+        <img src="docs/assets/12-visueller-texteditor.png" alt="Eine Notiz mit Fließtext im Reiter Visuell" width="420">
+      </a>
+    </td>
+    <td align="center">
+      <strong>Eigene Felder</strong><br>
+      <a href="docs/assets/07-felder.png">
+        <img src="docs/assets/07-felder.png" alt="Felder verwalten und Kalenderzeichen zuweisen" width="420">
+      </a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <strong>Tabelle in „Lesen“ bearbeiten</strong><br>
+      <a href="docs/assets/11-tabelleneditor-lesen.png">
+        <img src="docs/assets/11-tabelleneditor-lesen.png" alt="Geöffnete Tabellenbearbeitung im Reiter Lesen" width="420">
+      </a>
+    </td>
+    <td align="center">
+      <strong>Tabelle in „Visuell“ bearbeiten</strong><br>
+      <a href="docs/assets/04-tabelleneditor.png">
+        <img src="docs/assets/04-tabelleneditor.png" alt="Geöffnete Tabellenbearbeitung im Reiter Visuell" width="420">
+      </a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <strong>Profil und Farben</strong><br>
+      <a href="docs/assets/06-profil-und-farben.png">
+        <img src="docs/assets/06-profil-und-farben.png" alt="Profileinstellungen für Willkommensbild, Farben und Schrift" width="420">
+      </a>
+    </td>
+    <td align="center">
+      <strong>Sicherung</strong><br>
+      <a href="docs/assets/10-sicherung.png">
+        <img src="docs/assets/10-sicherung.png" alt="Verschlüsseltes Backup und Wiederherstellung" width="420">
+      </a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <strong>Anmeldung</strong><br>
+      <a href="docs/assets/08-login.png">
+        <img src="docs/assets/08-login.png" alt="Login mit Benutzername und Login-Passwort" width="420">
+      </a>
+    </td>
+    <td align="center">
+      <strong>Tresor entsperren</strong><br>
+      <a href="docs/assets/09-tresor.png">
+        <img src="docs/assets/09-tresor.png" alt="Separates Entsperren des Tresors mit Willkommensbild" width="420">
+      </a>
+    </td>
+  </tr>
+</table>
+
 ## Projektstruktur
 
 | Pfad                             | Inhalt                                                                                                                                     |
@@ -72,7 +163,7 @@ Für spätere Updates genügt `composer deploy`. Die Schritte vom Zielpfad
 
 ## Handbuch
 
-Im [Handbuch](MANUAL.md) stehen Kalender, Notizen, Markdown, der visuelle
+Im [Handbuch](docs/MANUAL.md) stehen Kalender, Notizen, Markdown, der visuelle
 Editor, Bilder, Tabellen sowie Backup und Wiederherstellung.
 
 ## Entwicklung
