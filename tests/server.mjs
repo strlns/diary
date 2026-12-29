@@ -65,6 +65,7 @@ for (const name of [
   'headers',
   'shortcuts',
   'richcells',
+  'tablepicture',
   'visualnote',
   'visualtools',
   'visualrestore',

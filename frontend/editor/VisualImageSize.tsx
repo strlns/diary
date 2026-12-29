@@ -4,13 +4,16 @@ import { message } from '../common';
 
 export function VisualImageSize({
   image,
+  table,
   save,
   close,
 }: {
+  table?: boolean;
   image: { id: string; alt: string } & ImageSize;
   save: (value: string) => void;
   close: () => void;
 }) {
+  const limit = table ? 144 : 4096;
   const [error, fail] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
@@ -42,7 +45,7 @@ export function VisualImageSize({
       >
         <p>
           Breite und Höhe ändern die Darstellung in der Notiz. Die gespeicherte Bilddatei bleibt
-          unverändert.
+          unverändert. {table && 'Tabellenbilder sind höchstens 144 × 144 Pixel groß.'}
         </p>
         <label>
           Alternativtext
@@ -56,8 +59,8 @@ export function VisualImageSize({
               inputMode="numeric"
               name="width"
               min="1"
-              max="4096"
-              defaultValue={image.width}
+              max={limit}
+              defaultValue={image.width && Math.min(limit, image.width)}
             />
           </label>
           <label>
@@ -67,8 +70,8 @@ export function VisualImageSize({
               inputMode="numeric"
               name="height"
               min="1"
-              max="4096"
-              defaultValue={image.height}
+              max={limit}
+              defaultValue={image.height && Math.min(limit, image.height)}
             />
           </label>
         </div>

@@ -424,7 +424,7 @@ export class Book {
       ? this.read<ImageMeta>('SELECT * FROM images ORDER BY id LIMIT 1025')
       : [];
   }
-  saveImage(note: Note, body: string, meta: ImageMeta, data: Blob) {
+  saveImage(note: Note | string, body: string, meta: ImageMeta, data: Blob) {
     checkImages([...this.images(), meta]);
     const { id, size, digest, secret } = meta;
     const ok = this.transaction(() => {
@@ -432,6 +432,10 @@ export class Book {
       if (scalar(this.db, 'PRAGMA user_version') === 4)
         this.db.run(migrations[4] + 'PRAGMA user_version=5;');
       this.db.run('INSERT INTO images VALUES (?,?,?,?)', [id, size, digest, secret]);
+      if (typeof note === 'string') {
+        writeEntry(this.db, note, body);
+        return;
+      }
       this.db.run('UPDATE notes SET body=? WHERE id=?', [body, note.id]);
       if (this.db.getRowsModified() !== 1) throw Error();
     });

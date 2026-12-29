@@ -1,3 +1,4 @@
+import { imageInsert } from '../editor/imageInsert';
 import type { AccountProfile } from '../Profile';
 import { ResizeHandle } from '../ResizeHandle';
 import { render } from 'preact';
@@ -78,10 +79,13 @@ export function JournalMarkdown({
       ],
       dispatchTransactions(transactions, active) {
         const updated = transactions.at(-1)?.state;
+        const image = transactions[0]?.annotation(imageInsert);
         if (
           updated &&
           transactions.some((tr) => tr.docChanged) &&
-          !book.setEntry(day, updated.sliceDoc())
+          !(image
+            ? book.saveImage(day, updated.sliceDoc(), image.meta, image.data)
+            : book.setEntry(day, updated.sliceDoc()))
         )
           return;
         active.update(transactions);
@@ -151,9 +155,10 @@ export function JournalMarkdown({
                   )
                 );
               }}
-              renderImage={(host, markdown, save) => {
+              renderImage={(host, markdown, save, table) => {
                 render(
                   <InlineVisualImage
+                    table={table}
                     props={{ book, csrf, open: openNote, openDay }}
                     raw={markdown}
                     save={save}

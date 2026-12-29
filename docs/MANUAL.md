@@ -245,6 +245,13 @@ Zum Ändern setzt du den Cursor in den Link. Gestrichelte Zellen sind vor
 direkter Texteingabe geschützt. Für komplexe Formatierungen nutze
 „MD bearbeiten“. Beim Einfügen in Zellen übernimmt die App nur Klartext.
 
+In einer leeren Zelle fügt das Bildsymbol ein verschlüsseltes Bild ein.
+Das gilt auch im Tagesrückblick. Während der Verarbeitung siehst du einen
+Platzhalter. Lass die Tabelle bis zum Einfügen geöffnet. Über das Symbol
+am Bild änderst du Alternativtext und Anzeigegröße. Tabellenbilder sind
+auf 144 × 144 Pixel begrenzt. Auf schmalen Bildschirmen können sie kleiner
+erscheinen. Für Bild und Text in derselben Zelle nutze „MD bearbeiten“.
+
 Der visuelle Editor und die Tabellen teilen sich ein Modul, das beim ersten
 visuellen Bearbeiten geladen wird. Fehlt es etwa offline,
 bleibt der Quelltext nutzbar. Es gibt keine Änderung am Backupformat.

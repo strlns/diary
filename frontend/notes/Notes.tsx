@@ -62,7 +62,7 @@ export function linkedNote(notes: Note[], link: NoteTarget) {
 }
 
 function useTableEditors(
-  book: Book,
+  props: PreviewProps,
   article: { current: HTMLElement | null },
   body: string,
   source: () => EditorView | undefined,
@@ -142,7 +142,11 @@ function useTableEditors(
           table.hidden = true;
           render(
             <VisualTable
-              book={book}
+              book={props.book}
+              renderImage={(host, raw, save) => {
+                render(<InlineVisualImage table props={props} raw={raw} save={save} />, host);
+                return () => render(null, host);
+              }}
               kit={kit}
               session={session}
               close={(focus = true) => {
@@ -182,7 +186,7 @@ type PreviewProps = {
 
 function Preview(props: PreviewProps) {
   const article = useRef<HTMLElement>(null);
-  const displayed = useTableEditors(props.book, article, props.body, props.source, props.write);
+  const displayed = useTableEditors(props, article, props.body, props.source, props.write);
   return <NoteArticle {...props} body={displayed} article={article} />;
 }
 
@@ -339,10 +343,12 @@ export function NoteArticle({
 }
 
 export function InlineVisualImage({
+  table,
   props,
   raw,
   save,
 }: {
+  table?: boolean;
   props: Pick<PreviewProps, 'book' | 'csrf' | 'open' | 'openDay'>;
   raw: string;
   save: (value: string) => void;
@@ -354,7 +360,9 @@ export function InlineVisualImage({
   return (
     <>
       <NoteArticle {...props} body={raw} inline resize={openSize} />
-      {resizing && <VisualImageSize image={image} save={save} close={() => resize(false)} />}
+      {resizing && (
+        <VisualImageSize table={table} image={image} save={save} close={() => resize(false)} />
+      )}
     </>
   );
 }
@@ -466,8 +474,8 @@ function VisualNote(
           accepts: (id) => props.book.images().some((image) => image.id === id),
           insert: (files) => void addImage(files, imageTarget()),
         }}
-        renderImage={(host, raw, save) => {
-          render(<InlineVisualImage props={props} raw={raw} save={save} />, host);
+        renderImage={(host, raw, save, table) => {
+          render(<InlineVisualImage table={table} props={props} raw={raw} save={save} />, host);
           return () => render(null, host);
         }}
         renderMarkdown={(host, raw, locate, inline) => {

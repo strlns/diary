@@ -4268,3 +4268,42 @@ test('rich cells support inline marks, list items and quotes without changing co
   await button(page, 'MD bearbeiten').click();
   await expect(raw).toHaveValue(/\*\*Text\*\*/);
 });
+
+test('table picture has bounded dimensions and survives unlock in journal and notes', async ({
+  page,
+}) => {
+  await create(page, 'tablepicture');
+  const pane = page.locator('.visual-table');
+  const add = async () => {
+    await button(page, 'Tabelle einfügen').click();
+    await pane.locator('td').first().click();
+    const chooser = page.waitForEvent('filechooser');
+    await button(page, 'Bild in leere Zelle einfügen').click();
+    await (await chooser).setFiles('templates/icon-192.png');
+    const picture = pane.locator('img[src]');
+    await expect(picture).toHaveJSProperty('naturalWidth', 192);
+    expect((await picture.boundingBox())!.width).toBeLessThanOrEqual(144);
+    await pane.getByLabel('Anzeigegröße ändern').click();
+    const size = page.getByRole('dialog');
+    await expect(size.getByLabel('Breite (px)')).toHaveAttribute('max', '144');
+    await size.getByLabel('Alternativtext').fill('Rezept');
+    await size.getByLabel('Breite (px)').fill('92');
+    await button(page, 'Anzeigegröße speichern').click();
+    await expect(pane.getByAltText('Rezept')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await button(page, 'Lesen').click();
+    await expect(page.getByAltText('Rezept')).toHaveJSProperty('naturalWidth', 192);
+  };
+  await add();
+  await button(page, 'Notizen').click();
+  await button(page, 'Neue Notiz').click();
+  await page.getByLabel('Titel', { exact: true }).fill('Fotos');
+  await button(page, 'Speichern').click();
+  await add();
+  await synced(page);
+  await page.reload();
+  await unlock(page);
+  await expect(page.getByAltText('Rezept')).toHaveJSProperty('naturalWidth', 192);
+  await button(page, 'Notizen').click();
+  await expect(page.getByAltText('Rezept')).toHaveJSProperty('naturalWidth', 192);
+});

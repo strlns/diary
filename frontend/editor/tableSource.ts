@@ -1,3 +1,4 @@
+import { standaloneImage } from './visualSource';
 import { cellParts, formattedText, blockPrefix, type Piece, type CellBlock } from './cellFormat';
 import { GFM, parser } from '@lezer/markdown';
 import { Marked, type Tokens } from 'marked';
@@ -12,6 +13,7 @@ export type Cell = {
   locked: boolean;
   start: number;
   links?: CellLink[];
+  image?: string;
   parts?: Piece[];
   block?: CellBlock;
 };
@@ -53,7 +55,6 @@ export function tablesIn(body: string, article: HTMLElement) {
       table.rows.length >= 2 &&
       table.rows.length <= 1000 &&
       table.rows[0].cells.length <= 64 &&
-      !table.querySelector('[data-image]') &&
       source.length <= 256000 &&
       table.rows.length * table.rows[0].cells.length <= 8192;
     return { from, to, source, table, valid };
@@ -108,6 +109,18 @@ export function parseGrid(value: string, table?: HTMLTableElement): Grid {
       const locked =
         parsed[j].tokens.some((t) => t.type !== 'text') || /\[\[|[\\|]|&(?:#\w+|\w+);/.test(text);
       const cell = table?.rows[i].cells[j];
+      if (
+        text.startsWith('![') &&
+        standaloneImage({ text, from: 0, to: text.length, locked: true })
+      )
+        return {
+          raw,
+          text: '',
+          locked: true,
+          start: raw.length - raw.trimStart().length,
+          image: text,
+        };
+      if (cell?.querySelector('[data-image]')) throw Error(unsupported);
       const block = /^:diary-(ul|ol|quote): /.exec(text)?.[1] as CellBlock | undefined;
       const parts = !/[\\|]|\[\[|&(?:#\w+|\w+);/.test(text)
         ? cellParts(parsed[j].tokens)

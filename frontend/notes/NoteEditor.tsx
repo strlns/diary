@@ -28,7 +28,7 @@ import {
   Heading2,
 } from 'lucide-preact';
 import { EditorView, keymap, highlightActiveLine, type Command } from '@codemirror/view';
-import { Annotation, EditorState, Prec } from '@codemirror/state';
+import { EditorState, Prec } from '@codemirror/state';
 import {
   isolateHistory,
   history,
@@ -64,7 +64,7 @@ import { DatePopup } from '../editor/DatePopup';
 import { dateHint, type editorHint } from '../editor/dateHint';
 import { editTable, tableAt, insertTable, fillDates } from '../editor/noteTable';
 
-const imageInsert = Annotation.define<Awaited<ReturnType<typeof prepareImage>>>();
+import { imageInsert } from '../editor/imageInsert';
 
 function wrap(marker: string, end = marker): Command {
   return (view) => {

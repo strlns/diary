@@ -1,3 +1,4 @@
+import type { RenderImage } from './VisualEditor';
 import type { Book } from '../database';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { VisualTable, type TableStart } from './VisualTable';
@@ -13,10 +14,12 @@ type Editing = {
 };
 
 export function VisualTableBlock({
+  renderImage,
   book,
   table,
   begin,
 }: {
+  renderImage?: RenderImage;
   book: Book;
   table: HTMLTableElement;
   begin: () => Pick<Editing, 'session' | 'close'>;
@@ -74,6 +77,7 @@ export function VisualTableBlock({
   }, [table, editing]);
   return editing ? (
     <VisualTable
+      renderImage={renderImage}
       book={book}
       kit={editing.kit}
       session={editing.session}

@@ -1,3 +1,4 @@
+import { imageInsert, type PreparedImage } from './imageInsert';
 import { isolateHistory, undo, redo, undoDepth, redoDepth } from '@codemirror/commands';
 import { Transaction } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
@@ -39,7 +40,7 @@ export function tableSession(
       .map((c) => [c.raw, c]),
   );
 
-  function write(next: string, cell = '') {
+  function write(next: string, cell = '', image?: PreparedImage) {
     check();
     if (source === next) return;
     let left = 0,
@@ -59,7 +60,9 @@ export function tableSession(
             Transaction.userEvent.of('input.type'),
             ...(cell !== lastCell ? [isolateHistory.of('before')] : []),
           ]
-        : isolateHistory.of('full'),
+        : image
+          ? [isolateHistory.of('full'), imageInsert.of(image)]
+          : isolateHistory.of('full'),
     });
     if (view.state.doc === doc) throw Error(rejected);
     doc = view.state.doc;
@@ -82,7 +85,7 @@ export function tableSession(
     remove() {
       write('');
     },
-    save(grid: Grid, cell?: string) {
+    save(grid: Grid, cell?: string, image?: PreparedImage) {
       const next = serialize(grid);
       if (next.length > 256000) throw Error(unsupported);
       const parsed = parseGrid(next);
@@ -103,7 +106,7 @@ export function tableSession(
         throw Error(
           'Diese Eingabe ändert die Markdown-Formatierung. Bitte in Markdown bearbeiten.',
         );
-      write(next, cell);
+      write(next, cell, image);
       if (!cell) {
         for (const row of grid.rows) for (const c of row) if (c.links) protectedCells.set(c.raw, c);
       }

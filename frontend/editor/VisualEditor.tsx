@@ -57,7 +57,12 @@ type RenderMarkdown = (
   locate: () => VisualBlock | undefined,
   inline?: boolean,
 ) => () => void;
-type RenderImage = (host: HTMLElement, raw: string, save: (raw: string) => void) => () => void;
+export type RenderImage = (
+  host: HTMLElement,
+  raw: string,
+  save: (raw: string) => void,
+  table?: boolean,
+) => () => void;
 type ImageClipboard = {
   accepts: (id: string) => boolean;
   insert: (files: File[]) => void;
@@ -454,6 +459,7 @@ function controller(
               dom.prepend(controls);
               render(
                 <VisualTableBlock
+                  renderImage={renderImage}
                   book={book}
                   table={table.table}
                   begin={() => {

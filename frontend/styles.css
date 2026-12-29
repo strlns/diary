@@ -2415,3 +2415,14 @@ article table thead:not(:has(th:not(:empty))) {
 article :is(th, td) > :is(ul, ol, blockquote) {
   margin-block: 0;
 }
+article :is(td, th) :is(.table-picture, [data-image], img) {
+  max-width: min(144px, 42vw);
+  max-height: 144px;
+  object-fit: contain;
+}
+.table-pending {
+  display: inline-flex;
+  gap: 6px;
+  padding: 8px;
+  background: var(--selected);
+}

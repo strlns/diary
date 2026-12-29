@@ -1,3 +1,7 @@
+import { prepareImage } from '../images';
+import { imageMarkdown } from '../imageMarkdown';
+import type { PreparedImage } from './imageInsert';
+import type { RenderImage } from './VisualEditor';
 import { paragraphParts, type Format, type CellBlock } from './cellFormat';
 import { followAnchor } from './floatingPosition';
 import { clipped } from './popupPlacement';
@@ -5,6 +9,8 @@ import { visualFocus } from './visualFocus';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
   Link2,
+  ImagePlus,
+  ImageIcon,
   AlignLeft,
   AlignCenter,
   AlignRight,
@@ -96,6 +102,7 @@ function controller(
   update: (s: Status) => void,
   fail: (s: string) => void,
   edit: (draft: Draft) => void,
+  renderImage?: RenderImage,
   start?: TableStart,
 ) {
   const {
@@ -138,16 +145,50 @@ function controller(
   let escapeTab = false;
   const report = (e: unknown) => fail(e instanceof Error ? e.message : unsupported);
 
+  function setImage(at: Grid, row: number, col: number, raw: string, prepared?: PreparedImage) {
+    if (!active || grid !== at)
+      throw Error('Die Tabelle hat sich geändert. Bitte erneut versuchen.');
+    const rows = grid.rows.slice();
+    rows[row] = rows[row].slice();
+    rows[row][col] = { raw: ' ' + raw + ' ', text: '', locked: true, start: 1, image: raw };
+    const next = { ...grid, rows };
+    session.save(next, undefined, prepared);
+    show(next, row, col);
+    view.focus();
+  }
   function decorations(state: EditorState) {
     const current = status(state, grid);
     const table = state.doc.firstChild!;
     const marks: InstanceType<typeof Decoration>[] = [];
     table.forEach((row, offset, i) =>
       row.forEach((cell, inner, j) => {
-        const { locked, links, block } = grid.rows[i][j];
+        const { locked, links, block, image } = grid.rows[i][j];
         const selected = current.row === i && current.col === j;
         if (!locked && !selected && !block) return;
         const from = offset + inner + 2;
+        if (image && renderImage) {
+          let release: (() => void) | undefined;
+          marks.push(
+            Decoration.widget(
+              from + 2,
+              () => {
+                const span = document.createElement('span');
+                span.className = 'visual-image table-picture';
+                release = renderImage(
+                  span,
+                  image,
+                  (value) => {
+                    if (grid.rows[i]?.[j]?.image !== image) throw Error(unsupported);
+                    setImage(grid, i, j, value);
+                  },
+                  true,
+                );
+                return span;
+              },
+              { key: i + '/' + j + '/' + image, stopEvent: () => true, destroy: () => release?.() },
+            ),
+          );
+        }
         for (const link of links ?? []) {
           marks.push(
             Decoration.inline(from + 2 + link.begin, from + 2 + link.end, {
@@ -413,6 +454,20 @@ function controller(
     openLink,
     format,
     focus: () => view.focus(),
+    async insertImage(file: File) {
+      const { row, col } = status(view.state, grid);
+      const at = grid;
+      if (grid.rows[row][col].raw.trim()) throw Error('Bitte eine leere Zelle auswählen.');
+      const prepared = await prepareImage(file);
+      if (!active || !host.isConnected || host.closest('[inert]')) return;
+      setImage(
+        at,
+        row,
+        col,
+        imageMarkdown(prepared.meta.id, 'Bild', { width: 144, height: 144 }),
+        prepared,
+      );
+    },
     saveLink(draft: Draft, value: string, title: (id: string) => string | undefined) {
       if (!active || draft.grid !== grid) throw Error('Öffne den Link erneut.');
       const { row, col, link } = draft;
@@ -435,12 +490,14 @@ function controller(
 }
 
 export function VisualTable({
+  renderImage,
   book,
   kit,
   session,
   start,
   close,
 }: {
+  renderImage?: RenderImage;
   book: Book;
   kit: Kit;
   session: TableSession;
@@ -448,6 +505,8 @@ export function VisualTable({
   close: (focus?: boolean) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const [pending, wait] = useState(false);
   const toolbar = useRef<HTMLDivElement>(null);
   const section = useRef<HTMLElement>(null);
   const instance = useRef<ReturnType<typeof controller>>();
@@ -468,6 +527,7 @@ export function VisualTable({
       (draft) => {
         edit({ ...draft, titles: book.noteTitles() });
       },
+      renderImage,
       start,
     );
     instance.current = editor;
@@ -547,6 +607,26 @@ export function VisualTable({
         }
       }}
     >
+      <input
+        hidden
+        ref={picker}
+        type="file"
+        accept="image/*"
+        aria-label="Bild für Tabellenzelle"
+        onChange={async (e) => {
+          const file = e.currentTarget.files?.[0];
+          e.currentTarget.value = '';
+          if (!file || pending) return;
+          wait(true);
+          try {
+            await instance.current?.insertImage(file);
+          } catch (error) {
+            fail(error instanceof Error ? error.message : unsupported);
+          } finally {
+            wait(false);
+          }
+        }}
+      />
       <div ref={toolbar} class="row table-toolbar" role="group" aria-label="Tabellenwerkzeuge">
         <div class="row table-actions" onMouseDown={(e) => e.preventDefault()}>
           {(
@@ -570,6 +650,17 @@ export function VisualTable({
               <Icon />
             </button>
           ))}
+          {renderImage && (
+            <button
+              class="icon"
+              type="button"
+              aria-label="Bild in leere Zelle einfügen"
+              disabled={pending || !state || !!state.grid.rows[state.row][state.col].raw.trim()}
+              onClick={() => picker.current?.click()}
+            >
+              <ImagePlus />
+            </button>
+          )}
           <button onClick={() => act('addRow')}>+ Zeile</button>
           <button onClick={() => act('addCol')}>+ Spalte</button>
           <button
@@ -689,6 +780,11 @@ export function VisualTable({
             closeLink();
           }}
         />
+      )}
+      {pending && (
+        <span class="table-pending" aria-live="polite">
+          <ImageIcon /> Bild wird vorbereitet …
+        </span>
       )}
       {error && <p role="alert">{error}</p>}
       {locked && (
