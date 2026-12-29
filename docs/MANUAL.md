@@ -218,8 +218,10 @@ wiederholen sie. Nach dem Verlassen kannst du auch das Löschen mit Strg/⌘ + Z
 in „Visuell“ oder „MD bearbeiten“ rückgängig machen.
 
 Der Editor unterstützt rechteckige Tabellen mit führenden `|`, Kopfzeile und
-mindestens einer Datenzeile. Gestrichelte Zellen enthalten zum Beispiel Links
-oder Code und sind vor direkter Eingabe geschützt. Eine bestätigte Löschung
+mindestens einer Datenzeile. Mit dem Linksymbol oder Strg/⌘ + K verlinkst du
+markierten Text in einer einfachen Zelle. Zum Ändern setzt du den Cursor
+in den Link und öffnest denselben Dialog. Gestrichelte Zellen bleiben vor
+direkter Texteingabe geschützt. Eine bestätigte Löschung
 der zugehörigen Zeile oder Spalte entfernt auch diese Zellen. Für Bilder,
 Markdown-Formatierung, mehrzeilige Eingaben und komplexere Tabellen nutze
 „MD bearbeiten“. Beim Einfügen in Zellen übernimmt die App nur Klartext.

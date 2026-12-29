@@ -232,8 +232,9 @@ function EditorTopics({ expanded = false }: { expanded?: boolean }) {
         <p>
           Die App speichert laufend. Mit Esc oder einem Klick außerhalb verlässt du die Tabelle. Der
           Papierkorb löscht die ganze Tabelle nach Bestätigung. Im Editor kannst du auch das Löschen
-          rückgängig machen. Gestrichelte Zellen mit Formatierung oder Links bleiben in Markdown
-          bearbeitbar.
+          rückgängig machen. Markiere Text in einer einfachen Zelle oder setze den Cursor in einen
+          Link. Das Linksymbol oder Strg/⌘ + K öffnet den Linkdialog. Andere Formatierungen
+          bearbeitest du in Markdown.
         </p>
         <p>
           Öffne das Kalendersymbol und wähle „Zeitraum“. Die neue Tabelle enthält für jeden Tag eine

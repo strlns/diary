@@ -3941,3 +3941,76 @@ test('inline note creation in visual diary and both note editors', async ({ page
   await button(page, 'Notizen').click();
   await expect(page.locator('.note-list button')).toHaveCount(3);
 });
+
+test('visual table links preserve labels, duplicate targets, surrounding Markdown and undo', async ({
+  page,
+}) => {
+  const issues: string[] = [];
+  page.on('pageerror', (e) => issues.push(e.message));
+  page.on('request', (r) => {
+    if (new URL(r.url()).hostname !== '127.0.0.1') issues.push(r.url());
+  });
+  await create(page, 'tablelinks');
+  await button(page, 'MD bearbeiten').click();
+  const raw = page.getByLabel('Tagesrückblick', { exact: true });
+  const old = '[Heute](diary-day:2026-12-24)';
+  const initial =
+    '| Datum | Text |\n| --- | --- |\n| **' +
+    old +
+    '** und ' +
+    old +
+    ' | Brot |\n|  | `' +
+    old +
+    '` |';
+  await raw.fill(initial);
+  await button(page, 'Visuell').click();
+  await page.getByRole('cell', { name: 'Brot' }).click();
+  const pane = page.locator('.visual-table');
+  const cells = pane.locator('td');
+  const action = (name: string) => pane.getByRole('button', { name, exact: true });
+  const dialog = page.getByRole('dialog');
+  await expect(pane.locator('.table-link')).toHaveCount(2);
+  await cells.nth(1).dblclick();
+  await action('Link einfügen').click();
+  await dialog.getByLabel('Zieltyp').selectOption('web');
+  await expect(dialog.getByLabel('Linktext')).toHaveValue('Brot');
+  await dialog.getByLabel('Webadresse').fill('https://example.invalid/a|b');
+  await dialog.getByLabel('Linktext').fill('Brot | [Butter]');
+  await button(page, 'Link speichern').click();
+  await expect(cells.nth(1)).toHaveText('Brot | [Butter]');
+  await expect(pane.getByLabel('Tabelleninhalt')).toBeFocused();
+  await action('Rückgängig').click();
+  await expect(cells.nth(1)).toHaveText('Brot');
+  await action('Wiederholen').click();
+  await cells.nth(1).locator('.table-link').click();
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(dialog.getByLabel('Webadresse')).toHaveValue('https://example.invalid/a%7Cb');
+  await page.keyboard.press('Escape');
+  await expect(pane.getByLabel('Tabelleninhalt')).toBeFocused();
+  await cells.first().locator('.table-link').last().click();
+  await action('Link bearbeiten').click();
+  await dialog.getByLabel('Kalendertag').fill('2026-12-25');
+  await button(page, 'Link speichern').click();
+  await expect(cells.first()).toHaveText('Heute und Fr, 25.12.2026');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await cells.nth(2).click();
+  await action('Link einfügen').click();
+  await dialog.getByLabel('Zieltyp').selectOption('new');
+  await dialog.getByLabel('Titel', { exact: true }).fill('Wintermenü');
+  await button(page, 'Anlegen und verlinken').click();
+  await expect(cells.nth(2)).toHaveText('Wintermenü');
+  await page.keyboard.press('Escape');
+  await button(page, 'MD bearbeiten').click();
+  const expected = initial
+    .replace('und ' + old, 'und [Fr, 25.12.2026](diary-day:2026-12-25)')
+    .replace('Brot', '[Brot \\| \\[Butter\\]](https://example.invalid/a%7Cb)');
+  const actual = await raw.inputValue();
+  expect(actual.replace(/\[\[[a-f0-9-]{36}\]\]/, '')).toEqual(expected);
+  expect(actual).toContain('[[');
+  await synced(page);
+  await page.reload();
+  await unlock(page);
+  await button(page, 'MD bearbeiten').click();
+  await expect(raw).toHaveValue(actual);
+  expect(issues).toEqual([]);
+});

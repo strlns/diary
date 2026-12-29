@@ -1899,6 +1899,10 @@ article table[hidden] {
   cursor: default;
   color: var(--soft);
 }
+.visual-table .table-link {
+  color: var(--accent);
+  cursor: text;
+}
 .visual-table small {
   font-size: 0.82rem;
 }

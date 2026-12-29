@@ -1,10 +1,17 @@
 import { GFM, parser } from '@lezer/markdown';
 import { Marked, type Tokens } from 'marked';
 import { cells } from './noteTable';
+import { cellLinks, type CellLink } from './tableLinks';
 
 const lezer = parser.configure(GFM);
 const marked = new Marked();
-export type Cell = { raw: string; text: string; locked: boolean; start: number };
+export type Cell = {
+  raw: string;
+  text: string;
+  locked: boolean;
+  start: number;
+  links?: CellLink[];
+};
 export type Grid = { rows: Cell[][]; rules: string[]; ends: string[] };
 export type Alignment = 'left' | 'center' | 'right';
 export type Operation = 'addRow' | 'addCol' | 'removeRow' | 'removeCol' | Alignment;
@@ -97,9 +104,17 @@ export function parseGrid(value: string, table?: HTMLTableElement): Grid {
       const text = raw.trim();
       const locked =
         parsed[j].tokens.some((t) => t.type !== 'text') || /\[\[|[\\|]|&(?:#\w+|\w+);/.test(text);
-      const shown = table?.rows[i].cells[j].textContent ?? text;
+      const cell = table?.rows[i].cells[j];
+      const shown = cell?.textContent ?? text;
+      const links = cell && cellLinks(raw, cell);
       const start = text ? raw.length - raw.trimStart().length : Math.min(raw.length, 1);
-      return { raw, start, text: locked ? shown || text : text, locked: locked || shown !== text };
+      return {
+        raw,
+        start,
+        links,
+        text: locked ? shown || text : text,
+        locked: locked || shown !== text,
+      };
     });
   });
   const grid = { rows, rules, ends };

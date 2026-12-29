@@ -123,6 +123,7 @@ function controller(
   fail: (message: string, draft?: string) => void,
   selectionChanged: () => void,
   tabMode: 'cursor' | 'line',
+  book: Book,
   renderMarkdown: RenderMarkdown,
   imageClipboard?: ImageClipboard,
   renderImage?: RenderImage,
@@ -453,6 +454,7 @@ function controller(
               dom.prepend(controls);
               render(
                 <VisualTableBlock
+                  book={book}
                   table={table.table}
                   begin={() => {
                     const block = locate();
@@ -1232,6 +1234,7 @@ function VisualDocument({
       (message, draft) => setFailure(message ? { message, draft } : undefined),
       () => refresh((n) => n + 1),
       tabMode,
+      book,
       renderMarkdown,
       imageClipboard,
       renderImage,

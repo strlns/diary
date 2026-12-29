@@ -3,6 +3,7 @@ import { clipped } from './popupPlacement';
 import { visualFocus } from './visualFocus';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
+  Link2,
   AlignLeft,
   AlignCenter,
   AlignRight,
@@ -23,6 +24,10 @@ import {
   type Operation,
 } from './tableSource';
 import type { TableSession } from './tableSession';
+import type { Book } from '../database';
+import { LinkDialog } from './LinkDialog';
+import type { VisualLink } from './VisualEditor';
+import { applyCellLink, linkAtCell } from './tableLinks';
 
 export type TableStart = {
   row: number;
@@ -32,9 +37,10 @@ export type TableStart = {
 };
 
 type Action = Operation | 'next' | 'undo' | 'redo';
-type Status = { row: number; col: number; grid: Grid; next?: string };
+type Status = { row: number; col: number; grid: Grid; next?: string; link?: VisualLink };
+type Draft = Status & { link: VisualLink };
 
-// No HTML, image or link nodes in this schema. Rich cells are inert labels.
+// Keep markup out of the editor schema. Links are decorations on plain labels.
 function documentJSON(grid: Grid) {
   return {
     type: 'doc',
@@ -63,7 +69,12 @@ function status(state: EditorState, grid: Grid): Status {
     previous && !previous.locked && !grid.rows[row][col].raw.trim()
       ? followingDay('- ' + previous.text)?.trim()
       : undefined;
-  return { row, col, grid, next };
+  const { $to } = state.selection;
+  const link =
+    $from.depth === 4 && $from.sameParent($to)
+      ? linkAtCell(grid.rows[row][col], $from.parentOffset, $to.parentOffset)
+      : undefined;
+  return { row, col, grid, next, link };
 }
 
 type Kit = typeof import('./milkdown');
@@ -73,6 +84,7 @@ function controller(
   session: TableSession,
   update: (s: Status) => void,
   fail: (s: string) => void,
+  edit: (draft: Draft) => void,
   start?: TableStart,
 ) {
   const {
@@ -121,14 +133,27 @@ function controller(
     const marks: InstanceType<typeof Decoration>[] = [];
     table.forEach((row, offset, i) =>
       row.forEach((cell, inner, j) => {
-        const locked = grid.rows[i]?.[j]?.locked;
+        const { locked, links } = grid.rows[i][j];
         const selected = current.row === i && current.col === j;
         if (!locked && !selected) return;
         const from = offset + inner + 2;
+        for (const link of links ?? []) {
+          marks.push(
+            Decoration.inline(from + 2 + link.begin, from + 2 + link.end, {
+              class: 'table-link',
+              title: 'Link mit dem Linksymbol bearbeiten',
+            }),
+          );
+        }
         marks.push(
           Decoration.node(from, from + cell.nodeSize, {
             ...(locked
-              ? { 'data-locked': 'true', title: 'Formatierte Zelle · in Markdown bearbeiten' }
+              ? {
+                  'data-locked': 'true',
+                  title: links
+                    ? 'Link mit dem Linksymbol bearbeiten'
+                    : 'Formatierte Zelle · in Markdown bearbeiten',
+                }
               : {}),
             ...(selected ? { 'data-current': 'true' } : {}),
           }),
@@ -163,10 +188,23 @@ function controller(
     }
     update(status(view.state, grid));
   }
-  function select(row: number, col: number) {
+  function select(row: number, col: number, offset = 0) {
     const state = view.state;
-    const pos = position(state, row, col);
+    const pos = position(state, row, col) + offset;
     view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, pos)).scrollIntoView());
+  }
+  function show(next: Grid, row: number, col: number, offset = 0) {
+    grid = next;
+    const { state } = view;
+    const doc = state.schema.nodeFromJSON(documentJSON(grid));
+    view.updateState(state.apply(state.tr.replaceWith(0, state.doc.content.size, doc.content)));
+    select(Math.min(row, grid.rows.length - 1), Math.min(col, grid.rules.length - 1), offset);
+    fail('');
+  }
+  function openLink() {
+    if (!active || !view || view.composing) return;
+    const current = status(view.state, grid);
+    if (current.link) edit({ ...current, link: current.link });
   }
   function act(action: Action) {
     if (!active || !view || view.composing) return;
@@ -176,11 +214,7 @@ function controller(
       if (action === 'undo' || action === 'redo') {
         const restored = session.history(action === 'undo');
         if (!restored) return;
-        grid = restored;
-        const doc = state.schema.nodeFromJSON(documentJSON(grid));
-        view.updateState(state.apply(state.tr.replaceWith(0, state.doc.content.size, doc.content)));
-        select(Math.min(row, grid.rows.length - 1), Math.min(col, grid.rules.length - 1));
-        fail('');
+        show(restored, row, col);
       } else if (action === 'next') {
         if (next) view.dispatch(state.tr.insertText(next));
       } else {
@@ -249,6 +283,10 @@ function controller(
         handleKeyDown(v, e) {
           if (e.isComposing) return false;
           const key = e.key.toLowerCase();
+          if ((e.ctrlKey || e.metaKey) && key === 'k') {
+            openLink();
+            return true;
+          }
           if ((e.ctrlKey || e.metaKey) && (key === 'z' || key === 'y')) {
             act(e.shiftKey || key === 'y' ? 'redo' : 'undo');
             return true;
@@ -305,6 +343,15 @@ function controller(
   return {
     ready,
     act,
+    openLink,
+    focus: () => view.focus(),
+    saveLink(draft: Draft, value: string, title: (id: string) => string | undefined) {
+      if (!active || draft.grid !== grid) throw Error('Öffne den Link erneut.');
+      const { row, col, link } = draft;
+      const next = applyCellLink(grid, row, col, link, value, title);
+      session.save(next.grid);
+      show(next.grid, row, col, next.offset);
+    },
     paste(value: string) {
       if (view && value) view.dispatch(view.state.tr.insertText(value));
     },
@@ -320,11 +367,13 @@ function controller(
 }
 
 export function VisualTable({
+  book,
   kit,
   session,
   start,
   close,
 }: {
+  book: Book;
   kit: Kit;
   session: TableSession;
   start?: TableStart;
@@ -336,8 +385,23 @@ export function VisualTable({
   const instance = useRef<ReturnType<typeof controller>>();
   const [state, update] = useState<Status>();
   const [error, fail] = useState('');
+  const [editing, edit] = useState<Draft & { titles: Map<string, string> }>();
+  const closeLink = () => {
+    edit(undefined);
+    instance.current?.focus();
+  };
   useLayoutEffect(() => {
-    const editor = controller(kit, host.current!, session, update, fail, start);
+    const editor = controller(
+      kit,
+      host.current!,
+      session,
+      update,
+      fail,
+      (draft) => {
+        edit({ ...draft, titles: book.noteTitles() });
+      },
+      start,
+    );
     instance.current = editor;
     void editor.ready.catch(() => fail(unsupported));
     const root = section.current!;
@@ -427,6 +491,16 @@ export function VisualTable({
             </button>
           ))}
           <button
+            type="button"
+            class="icon"
+            aria-label={state?.link?.target ? 'Link bearbeiten' : 'Link einfügen'}
+            aria-haspopup="dialog"
+            disabled={!state?.link}
+            onClick={() => instance.current?.openLink()}
+          >
+            <Link2 />
+          </button>
+          <button
             class="icon"
             aria-label="Rückgängig"
             disabled={!session.canUndo}
@@ -481,11 +555,22 @@ export function VisualTable({
           e.stopPropagation();
         }}
       />
+      {editing && (
+        <LinkDialog
+          book={book}
+          link={editing.link}
+          close={closeLink}
+          save={(value, noteTitle) => {
+            instance.current!.saveLink(editing, value, (id) =>
+              value === '[[' + id + ']]' ? noteTitle : editing.titles.get(id),
+            );
+            closeLink();
+          }}
+        />
+      )}
       {error && <p role="alert">{error}</p>}
       {locked && (
-        <small>
-          Gestrichelte Zellen enthalten Formatierung oder Links. Bearbeite sie in Markdown.
-        </small>
+        <small>Links mit dem Linksymbol bearbeiten, andere Formatierungen in Markdown.</small>
       )}
     </section>
   );

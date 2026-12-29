@@ -32,11 +32,11 @@ export function tableSession(
   check();
   const originalGrid = parseGrid(original, table);
 
-  const protectedText = new Map(
+  const protectedCells = new Map(
     originalGrid.rows
       .flat()
       .filter((c) => c.locked)
-      .map((c) => [c.raw, c.text]),
+      .map((c) => [c.raw, c]),
   );
 
   function write(next: string, cell = '') {
@@ -103,6 +103,9 @@ export function tableSession(
           'Diese Eingabe ändert die Markdown-Formatierung. Bitte in Markdown bearbeiten.',
         );
       write(next, cell);
+      if (!cell) {
+        for (const row of grid.rows) for (const c of row) if (c.links) protectedCells.set(c.raw, c);
+      }
     },
     history(back: boolean) {
       check();
@@ -116,11 +119,8 @@ export function tableSession(
           const next = text.slice(from, text.length - after.length);
           grid = parseGrid(next);
           for (const cell of grid.rows.flat()) {
-            const label = protectedText.get(cell.raw);
-            if (label !== undefined) {
-              cell.text = label;
-              cell.locked = true;
-            }
+            const original = protectedCells.get(cell.raw);
+            if (original) Object.assign(cell, original);
           }
           view.dispatch(tr);
           if (view.state.doc !== tr.state.doc) throw Error(rejected);

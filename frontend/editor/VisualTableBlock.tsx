@@ -1,3 +1,4 @@
+import type { Book } from '../database';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { VisualTable, type TableStart } from './VisualTable';
 import type { TableSession } from './tableSession';
@@ -12,9 +13,11 @@ type Editing = {
 };
 
 export function VisualTableBlock({
+  book,
   table,
   begin,
 }: {
+  book: Book;
   table: HTMLTableElement;
   begin: () => Pick<Editing, 'session' | 'close'>;
 }) {
@@ -70,6 +73,7 @@ export function VisualTableBlock({
   }, [table, editing]);
   return editing ? (
     <VisualTable
+      book={book}
       kit={editing.kit}
       session={editing.session}
       start={editing.start}

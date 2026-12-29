@@ -56,6 +56,7 @@ for (const name of [
   'daylinks',
   'visual',
   'visualfail',
+  'tablelinks',
   'visualnote',
   'visualtools',
   'visualrestore',

@@ -19,7 +19,7 @@ export function LinkDialog({
   create?: boolean;
   initialFolder?: string;
   book: Book;
-  save: (value: string) => void;
+  save: (value: string, noteTitle?: string) => void;
   close: () => void;
 }) {
   const [notes] = useState(() => book.notes());
@@ -56,12 +56,12 @@ export function LinkDialog({
     fail('');
   }, [kind]);
   const heading = link.target ? 'Link bearbeiten' : 'Link einfügen';
-  function commit(value: string) {
+  function commit(value: string, noteTitle?: string) {
     // Native textarea insertion needs focus outside the modal.
     const element = dialog.current!;
     element.close();
     try {
-      save(value);
+      save(value, noteTitle);
     } catch (error) {
       if (element.isConnected) element.showModal();
       throw error;
@@ -71,7 +71,7 @@ export function LinkDialog({
     const selected = notes.find((n) => n.id === id);
     const target = selected && book.ensureLinkId(selected);
     if (!target) throw Error('Wähle eine Notiz.');
-    commit(noteLink(target));
+    commit(noteLink(target), selected.title);
   }
   function run(action: () => void) {
     try {
@@ -98,10 +98,11 @@ export function LinkDialog({
           const form = new FormData(e.currentTarget);
           run(() => {
             if (kind === 'new') {
-              book.insertLinkedNote(
-                { ...noteDetails(form, book.notes()), body: String(form.get('body') ?? '') },
-                commit,
-              );
+              const note = {
+                ...noteDetails(form, book.notes()),
+                body: String(form.get('body') ?? ''),
+              };
+              book.insertLinkedNote(note, (value) => commit(value, note.title));
             } else if (kind === 'note') {
               if (suggestion && !matches.some((n) => n.title.toLowerCase() === query.toLowerCase()))
                 commit(suggestion.apply);

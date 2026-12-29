@@ -61,6 +61,7 @@ export function linkedNote(notes: Note[], link: NoteTarget) {
 }
 
 function useTableEditors(
+  book: Book,
   article: { current: HTMLElement | null },
   body: string,
   source: () => EditorView | undefined,
@@ -140,6 +141,7 @@ function useTableEditors(
           table.hidden = true;
           render(
             <VisualTable
+              book={book}
               kit={kit}
               session={session}
               close={(focus = true) => {
@@ -179,7 +181,7 @@ type PreviewProps = {
 
 function Preview(props: PreviewProps) {
   const article = useRef<HTMLElement>(null);
-  const displayed = useTableEditors(article, props.body, props.source, props.write);
+  const displayed = useTableEditors(props.book, article, props.body, props.source, props.write);
   return <NoteArticle {...props} body={displayed} article={article} />;
 }
 
