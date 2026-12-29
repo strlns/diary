@@ -4195,3 +4195,23 @@ test('selected note label can be kept or replaced by the current title', async (
   await dialog.getByRole('button', { name: 'Ziel', exact: true }).click();
   await expect(raw).toHaveValue(/^\[\[[a-f0-9-]{36}\]\]$/);
 });
+
+test('empty table headers stay optional and editable', async ({ page }) => {
+  await create(page, 'headers');
+  await button(page, 'Tabelle einfügen').click();
+  const pane = page.locator('.visual-table');
+  await expect(pane.locator('th').first()).toHaveAttribute('data-current', 'true');
+  await page.keyboard.type('Titel');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('columnheader', { name: 'Titel' })).toBeVisible();
+  await page.getByRole('cell').first().click();
+  page.once('dialog', (d) => d.accept());
+  await button(page, 'Kopfzeile entfernen').click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('columnheader')).toHaveCount(0);
+  await page.getByRole('cell').first().focus();
+  await button(page, 'Kopfzeile bearbeiten').click();
+  await page.keyboard.type('Name');
+  await button(page, 'Lesen').click();
+  await expect(page.getByRole('columnheader', { name: 'Name' })).toBeVisible();
+});

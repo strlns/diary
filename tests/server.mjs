@@ -62,6 +62,7 @@ for (const name of [
   'tablelinks',
   'mobiletable',
   'customlabel',
+  'headers',
   'visualnote',
   'visualtools',
   'visualrestore',

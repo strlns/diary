@@ -2379,3 +2379,8 @@ article [data-image]:has(.image-placeholder) {
   position: absolute;
   min-height: 0;
 }
+
+/* GFM requires the separator even when the author leaves the header empty. */
+article table thead:not(:has(th:not(:empty))) {
+  display: none;
+}

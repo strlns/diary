@@ -11,6 +11,7 @@ import {
   Redo2,
   CalendarPlus,
   Trash2,
+  PanelTop,
 } from 'lucide-preact';
 import type { EditorState, Transaction } from '@milkdown/prose/state';
 import type { EditorView } from '@milkdown/prose/view';
@@ -36,7 +37,7 @@ export type TableStart = {
   point?: { left: number; top: number };
 };
 
-type Action = Operation | 'next' | 'undo' | 'redo';
+type Action = Operation | 'header' | 'next' | 'undo' | 'redo';
 type Status = { row: number; col: number; grid: Grid; next?: string; link?: VisualLink };
 type Draft = Status & { link: VisualLink };
 
@@ -215,6 +216,15 @@ function controller(
         const restored = session.history(action === 'undo');
         if (!restored) return;
         show(restored, row, col);
+      } else if (action === 'header') {
+        if (grid.rows[0].some((c) => c.raw.trim())) {
+          if (!confirm('Kopfzeile leeren und beim Lesen ausblenden?')) return;
+          const rows = grid.rows.slice();
+          rows[0] = grid.rules.map(() => ({ raw: '  ', text: '', locked: false, start: 1 }));
+          const next = { ...grid, rows };
+          session.save(next);
+          show(next, 1, col);
+        } else select(0, col);
       } else if (action === 'next') {
         if (next) view.dispatch(state.tr.insertText(next));
       } else {
@@ -535,6 +545,18 @@ export function VisualTable({
             onClick={() => act('redo')}
           >
             <Redo2 />
+          </button>
+          <button
+            type="button"
+            class="icon"
+            aria-label={
+              state?.grid.rows[0].some((c) => c.raw.trim())
+                ? 'Kopfzeile entfernen'
+                : 'Kopfzeile bearbeiten'
+            }
+            onClick={() => act('header')}
+          >
+            <PanelTop />
           </button>
           {state?.next && (
             <button onClick={() => act('next')}>

@@ -1114,7 +1114,7 @@ function controller(
       );
       for (const widget of host.querySelectorAll<HTMLElement>('.preserved-markdown')) {
         if (locations.get(widget)?.()?.from !== at + prefix.length) continue;
-        widget.querySelector<HTMLTableCellElement>('table th')?.focus();
+        widget.querySelector<HTMLTableCellElement>('table th')?.click();
         break;
       }
     } catch (e) {

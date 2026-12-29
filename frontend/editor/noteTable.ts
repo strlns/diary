@@ -145,7 +145,8 @@ export function dateTable(dates: string[]) {
 export function insertTable(view: EditorView, dates?: string[]) {
   const { doc, selection } = view.state;
   const line = doc.lineAt(selection.main.head);
-  const start = line.text ? '\n\n' : '';
+  // A blank header directly after a list can become part of the last item.
+  const start = line.text ? '\n\n' : line.number > 1 && doc.line(line.number - 1).text ? '\n' : '';
   const insert = start + (dates ? dateTable(dates) : emptyTable + '\n');
   const anchor =
     line.to +

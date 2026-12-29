@@ -29,8 +29,9 @@ export function VisualTableBlock({
     table.hidden = !!editing;
     if (editing) return;
     // One Tab stop per table. Once inside, ProseMirror owns cell navigation.
-    for (const cell of table.querySelectorAll('td, th')) {
-      (cell as HTMLTableCellElement).tabIndex = cell === table.rows[0].cells[0] ? 0 : -1;
+    const first = table.querySelector('th:not(:empty)') ? table.rows[0] : table.rows[1];
+    for (const cell of table.querySelectorAll<HTMLTableCellElement>('td, th')) {
+      cell.tabIndex = cell === first.cells[0] ? 0 : -1;
     }
     function target(e: Event) {
       if (!(e.target instanceof Element) || e.target.closest('button,a')) return;
