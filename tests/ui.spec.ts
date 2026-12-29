@@ -2284,6 +2284,10 @@ test('Markdown image dimensions, safe suffix handling and standalone help', asyn
   await button(page, 'Lesen').click();
   const images = page.locator('article img');
   await expect(images).toHaveCount(8);
+  const frame = page.locator('.image-frame').first();
+  await expect(frame).toHaveCSS('width', '320px');
+  await expect(frame).toHaveCSS('height', '100px');
+  await expect(frame.locator('.image-placeholder')).toHaveCount(0);
   for (const [i, width] of [320, 120, 200, 90].entries()) {
     await expect(images.nth(i)).toHaveJSProperty('width', width);
     await expect(images.nth(i)).toHaveJSProperty('height', width / 2);

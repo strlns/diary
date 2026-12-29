@@ -19,6 +19,7 @@ import {
   ChevronDown,
   Download,
   Scaling,
+  ImageIcon,
   Pencil,
   FileSliders,
   Plus,
@@ -226,12 +227,36 @@ export function NoteArticle({
     let active = true;
     const urls = new Map<string, string>();
     const images = new Map(book.images().map((meta) => [meta.id, meta]));
+    // Reserve all slots before the first asynchronous fetch, including later images.
+    for (const slot of slots) {
+      const alt = slot.dataset.imageAlt ?? (slot.textContent || 'Bild');
+      slot.dataset.imageAlt = alt;
+      slot.classList.remove('image-unavailable');
+      const width = Number(slot.dataset.width);
+      const height = Number(slot.dataset.height);
+      const placeholder = document.createElement('span');
+      placeholder.className = 'image-placeholder';
+      placeholder.role = 'img';
+      placeholder.ariaLabel = alt + ' wird geladen';
+      slot.replaceChildren(placeholder);
+      if (width && height) {
+        const spacer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        spacer.classList.add('image-spacer');
+        spacer.setAttribute('width', String(width));
+        spacer.setAttribute('height', String(height));
+        spacer.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+        spacer.setAttribute('aria-hidden', 'true');
+        slot.classList.add('image-frame');
+        slot.append(spacer);
+      }
+      render(<ImageIcon aria-hidden="true" />, placeholder);
+    }
     async function display(token: string, copies: Book['copies']) {
       for (const slot of slots) {
         if (!active) return;
         const id = slot.dataset.image!;
-        const alt = slot.textContent || 'Bild';
-        slot.textContent = alt + ' wird geladen …';
+        const alt = slot.dataset.imageAlt!;
+        const placeholder = slot.firstElementChild!;
         try {
           const meta = images.get(id);
           if (!meta) throw Error();
@@ -247,14 +272,20 @@ export function NoteArticle({
           const width = Number(slot.dataset.width);
           const height = Number(slot.dataset.height);
           if (width) img.width = width;
-          if (height)
-            img.onload = () => {
+          img.onload = () => {
+            if (!active) return;
+            placeholder.remove();
+            if (height) {
               // One width keeps CSS max-width responsive and the intrinsic ratio intact.
               const scaled = (height * img.naturalWidth) / img.naturalHeight;
               img.width = Math.max(1, Math.floor(Math.min(width || 4096, scaled)));
-            };
+            }
+          };
+          img.onerror = () => {
+            if (active) slot.textContent = alt + ' (nicht verfügbar)';
+          };
           img.src = urls.get(id)!;
-          slot.replaceChildren(img);
+          slot.append(img);
           if (resize) {
             const control = document.createElement('span');
             slot.append(control);
