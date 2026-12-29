@@ -4219,3 +4219,22 @@ test('empty table headers stay optional and editable', async ({ page }) => {
   await button(page, 'Lesen').click();
   await expect(page.getByRole('columnheader', { name: 'Name' })).toBeVisible();
 });
+
+test('visual shortcuts format and toggle selected text with Ctrl and Meta', async ({ page }) => {
+  await create(page, 'shortcuts');
+  const editor = page.getByLabel('Visueller Text');
+  await editor.click();
+  await page.keyboard.type('Schreiben');
+  for (const [key, selector] of [
+    ['b', 'strong,b'],
+    ['i', 'em,i'],
+  ]) {
+    await editor.press('ControlOrMeta+a');
+    await editor.press('Control+' + key);
+    await expect(editor.locator(selector)).toHaveText('Schreiben');
+    await editor.press('Meta+' + key);
+    await expect(editor.locator(selector)).toHaveCount(0);
+  }
+  await button(page, 'MD bearbeiten').click();
+  await expect(page.getByLabel('Tagesrückblick', { exact: true })).toHaveValue('Schreiben');
+});

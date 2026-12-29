@@ -1340,6 +1340,13 @@ function VisualDocument({
               disabled={!ready}
               key={action}
               aria-pressed={pressed(action)}
+              aria-keyshortcuts={
+                action === 'bold'
+                  ? 'Control+B Meta+B'
+                  : action === 'italic'
+                    ? 'Control+I Meta+I'
+                    : undefined
+              }
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
                 active.current?.act(action);

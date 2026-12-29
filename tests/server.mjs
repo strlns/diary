@@ -63,6 +63,7 @@ for (const name of [
   'mobiletable',
   'customlabel',
   'headers',
+  'shortcuts',
   'visualnote',
   'visualtools',
   'visualrestore',
