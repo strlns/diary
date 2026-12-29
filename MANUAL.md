@@ -42,6 +42,10 @@ speichert nur die Maße lokal für alle Konten auf diesem Gerät.
   „Kalenderzeichen“ erklärt die eigenen Symbole.
 - Unter „Kalender“ kannst du den Monat, eine Woche oder eine Liste der Tage
   mit Einträgen ansehen. Der Browser merkt sich die letzte Ansicht.
+  Mit „Vorschau“ blendest du in „Monat“ die Kacheltexte ein oder aus.
+  Auf schmalen Bildschirmen sind sie anfangs ausgeblendet. Der Browser
+  merkt sich die Einstellung. Das Notizsymbol neben einem Titel kennzeichnet
+  einen Verweis. Ein Klick in die Kachel wählt den Tag aus.
   Wähle einen Tag für die Vorschau und wechsle mit
   „Im Tagebuch öffnen“ direkt zum Tagesformular.
 - Unter „Felder“ die sechs Startfelder anpassen, sortieren, ergänzen oder
@@ -113,8 +117,13 @@ auf anderen Geräten nach dem erneuten Laden.
   die Option, ersetzt ein stabiler Notizlink die Auswahl in der Ausgangsnotiz.
   Erst beim Speichern verschiebt die App die genaue Auswahl. Der Vorgang
   nutzt keine Zwischenablage. Abbrechen erhält die Markierung im Editor.
-- Öffne die Linkauswahl über das Linksymbol oder tippe `[[` und einen Teil des
-  Titels. Wähle eine Notiz aus oder lege sie direkt aus der Auswahl an.
+- Im Tagebuch und in Notizen öffnet das Linksymbol die Linkauswahl.
+  Suche nach dem Titel oder wähle einen Ordner und dann die gewünschte Notiz.
+  Mit „Neue Notiz“ übernimmst du den Suchtext oder die Markierung als Titel.
+  Ergänze bei Bedarf Ordner und Inhalt. „Anlegen und verlinken“ fügt den
+  Link an der Schreibposition ein oder ersetzt die Markierung. Rückgängig
+  entfernt den eingefügten Link und behält die angelegte Notiz.
+  Im Markdown-Editor für Notizen kannst du auch `[[` und den Titelanfang tippen.
   Neue Notizlinks speichern die Ziel-ID als `[[…]]`. Die Vorschau zeigt den aktuellen Titel.
   Setze den Cursor in einen Link und öffne die Auswahl erneut, um den Titel zu
   aktualisieren oder das Ziel zu wechseln. Alte `[[Titel]]` bleiben lesbar.

@@ -1,3 +1,4 @@
+import { TextPreview } from '../TextPreview';
 import { useState } from 'preact/hooks';
 import {
   CalendarDays,
@@ -5,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Expand,
+  Text,
   List,
   PenLine,
 } from 'lucide-preact';
@@ -49,17 +51,21 @@ function meaning(field: Field, value?: string) {
     (field.kind === 'text' ? 'Text vorhanden' : !value ? 'Offen' : value === 'yes' ? 'Ja' : 'Nein')
   );
 }
-function excerpt(text: string) {
-  return text
-    .replace(/^#{1,6}\s+/gm, '')
-    .replace(/!?\[([^\]]*)\]\([^)]+\)/g, '$1')
-    .replace(/\[\[[a-f\d-]{36}\]\]/gi, 'Notiz')
-    .replace(/\s+/g, ' ')
-    .trim();
+const previewKey = 'diary.layout.calendarPreview';
+function savedPreview() {
+  try {
+    const saved = localStorage.getItem(previewKey);
+    if (saved !== null) return saved === 'true';
+  } catch {
+    /* Storage may be disabled. */
+  }
+  return !matchMedia('(max-width: 780px)').matches;
 }
 
 export function Calendar({ book, month, day, overview, jump, shift, expand, write }: Props) {
   const [selectedMode, setMode] = useState<CalendarMode>(savedMode);
+  const [preview, setPreview] = useState(savedPreview);
+  const titles = book.noteTitles();
   const mode = overview ? selectedMode : 'Monat';
   function choose(next: CalendarMode) {
     setMode(next);
@@ -85,11 +91,7 @@ export function Calendar({ book, month, day, overview, jump, shift, expand, writ
     const key = offset(start, i);
     const markers: string[] = [],
       labels: string[] = [];
-    const raw = entries.get(key) ?? '';
-    const text = excerpt(raw) || (raw ? 'Tagesrückblick' : '');
-    const heading = raw.match(/^#{1,6}[ \t]+([^\n]+)/);
-    const title = heading ? excerpt(heading[1]) : '';
-    const description = heading && title ? excerpt(raw.slice(heading[0].length)) : text;
+    const text = entries.get(key) ?? '';
     const summary: string[] = [];
     for (const field of fields) {
       const value = answers.get(key + '/' + field.id);
@@ -111,8 +113,6 @@ export function Calendar({ book, month, day, overview, jump, shift, expand, writ
       label,
       markers,
       text,
-      title,
-      description,
       summary,
       inside: week || key.startsWith(month),
     };
@@ -143,11 +143,11 @@ export function Calendar({ book, month, day, overview, jump, shift, expand, writ
     </div>
   );
   const grid = (
-    <div class={'grid' + (week ? ' weekly' : '')}>
+    <div class={'grid' + (week ? ' weekly' : overview && !preview ? ' compact-month' : '')}>
       {weekdays.map((d) => (
         <b key={d}>{d}</b>
       ))}
-      {days.map(({ key, label, markers, text, title, description, summary, inside }, i) => (
+      {days.map(({ key, label, markers, text, summary, inside }, i) => (
         <button
           key={key}
           class={'day' + (inside ? '' : ' outside')}
@@ -170,10 +170,9 @@ export function Calendar({ book, month, day, overview, jump, shift, expand, writ
           ) : (
             summary.length > 0 && !markers.length && <i class="field-dot" aria-hidden="true" />
           )}
-          {overview && (
+          {overview && (week || preview) && (
             <span class="day-preview">
-              {title && <strong>{title}</strong>}
-              <span>{description || summary.join(' · ')}</span>
+              <TextPreview source={text} titles={titles} fallback={summary.join(' · ')} />
             </span>
           )}
         </button>
@@ -189,7 +188,7 @@ export function Calendar({ book, month, day, overview, jump, shift, expand, writ
         .map(({ key, text, summary }) => (
           <button key={key} aria-pressed={key === day} onClick={() => jump(key)}>
             <strong>{shortDate.format(date(key))}</strong>
-            <span>{text || summary.join(' · ')}</span>
+            <TextPreview source={text} titles={titles} fallback={summary.join(' · ')} />
           </button>
         ))}
     </div>
@@ -251,6 +250,22 @@ export function Calendar({ book, month, day, overview, jump, shift, expand, writ
     <section class="calendar-page">
       <header class="row wrap">
         <h1 class="grow">Kalender</h1>
+        {mode === 'Monat' && (
+          <button
+            aria-pressed={preview}
+            onClick={() => {
+              setPreview(!preview);
+              try {
+                localStorage.setItem(previewKey, String(!preview));
+              } catch {
+                /* Session only. */
+              }
+            }}
+          >
+            <Text />
+            Vorschau
+          </button>
+        )}
         <div class="options calendar-modes" role="group" aria-label="Kalenderansicht">
           {(Object.keys(modes) as CalendarMode[]).map((name) => {
             const Icon = modes[name];
@@ -276,7 +291,11 @@ export function Calendar({ book, month, day, overview, jump, shift, expand, writ
               {day === today ? ' · Heute' : ''}
             </small>
           </div>
-          {body.trim() && <div class="review-snippet">{excerpt(body.slice(0, 600))}</div>}
+          {body.trim() && (
+            <div class="review-snippet">
+              <TextPreview source={body.slice(0, 600)} titles={titles} />
+            </div>
+          )}
           {fields.map((f) => {
             const value = values.get(f.id);
             return (

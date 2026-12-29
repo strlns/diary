@@ -280,8 +280,38 @@ export class Book {
       this.read<{ body: string }>('SELECT body FROM entries WHERE day=?', [day])[0]?.body ?? ''
     );
   }
+  // The editors synchronously dispatch their normal text change, preserving
+  // undo history. Commit the new target in that same text transaction.
+  private pendingNote?: Pick<Note, 'title' | 'folder' | 'link_id' | 'body'>;
+  insertLinkedNote(note: Pick<Note, 'title' | 'folder' | 'body'>, insert: (link: string) => void) {
+    const link_id = crypto.randomUUID();
+    this.titles = undefined;
+    this.pendingNote = { ...note, link_id };
+    try {
+      insert(noteLink(link_id));
+      if (this.pendingNote) throw Error('Notiz und Link konnten nicht gespeichert werden.');
+    } finally {
+      this.pendingNote = undefined;
+    }
+  }
+  private saveText(body: string, write: () => void | boolean, transactional = false) {
+    const note = this.pendingNote;
+    if (!note || !body.includes(noteLink(note.link_id)))
+      return transactional ? this.transaction(write, body) : this.update(write, body);
+    const ok = this.transaction(() => {
+      this.db.run('INSERT INTO notes(title,folder,body,link_id) VALUES (?,?,?,?)', [
+        note.title,
+        note.folder,
+        note.body,
+        note.link_id,
+      ]);
+      write();
+    }, body);
+    if (ok) this.pendingNote = undefined;
+    return ok;
+  }
   setEntry(day: string, body: string) {
-    return this.update(() => writeEntry(this.db, day, body), body);
+    return this.saveText(body, () => writeEntry(this.db, day, body));
   }
   answers(day: string) {
     return this.read<Answer>('SELECT * FROM answers WHERE day=?', [day]);
@@ -407,6 +437,14 @@ export class Book {
     }
     return ok;
   }
+  private titles?: Map<string, string>;
+  noteTitles() {
+    if (this.titles) return this.titles;
+    const rows = this.read<Pick<Note, 'link_id' | 'title'>>(
+      "SELECT link_id,title FROM notes WHERE link_id <> ''",
+    );
+    return (this.titles = new Map(rows.map((n) => [n.link_id, n.title])));
+  }
   notes() {
     return this.read<Note>('SELECT * FROM notes ORDER BY title COLLATE NOCASE');
   }
@@ -422,12 +460,17 @@ export class Book {
     this.db.run('INSERT OR REPLACE INTO recent_note VALUES (1,?)', [id]);
   }
   saveBody(id: number, body: string) {
-    return this.transaction(() => {
-      this.db.run('UPDATE notes SET body=? WHERE id=?', [body, id]);
-      this.rememberNote(id);
-    }, body);
+    return this.saveText(
+      body,
+      () => {
+        this.db.run('UPDATE notes SET body=? WHERE id=?', [body, id]);
+        this.rememberNote(id);
+      },
+      true,
+    );
   }
   saveNote(title: string, folder: string, body: string, id?: number) {
+    this.titles = undefined;
     let row = id;
     const ok = this.transaction(() => {
       if (id)
@@ -457,6 +500,7 @@ export class Book {
     if (!current) return;
     if (current.link_id) return current.link_id;
     const id = crypto.randomUUID();
+    this.titles = undefined;
     if (this.write('UPDATE notes SET link_id=? WHERE id=?', [id, note.id])) return id;
   }
   saveSelection(
@@ -465,7 +509,7 @@ export class Book {
     source: Note,
     from: number,
     to: number,
-    action: 'link' | 'move' | 'moveLinked',
+    action: 'move' | 'moveLinked',
     target?: Note,
   ) {
     const stored = this.read<{ body: string }>('SELECT body FROM notes WHERE id=?', [source.id])[0];
@@ -476,7 +520,6 @@ export class Book {
     if (target) {
       const current = this.read<Note>('SELECT * FROM notes WHERE id=?', [target.id])[0];
       if (
-        action === 'link' ||
         target.id === source.id ||
         current?.body !== target.body ||
         current.link_id !== target.link_id
@@ -485,8 +528,9 @@ export class Book {
         return;
       }
     }
+    this.titles = undefined;
     const id = target?.link_id || crypto.randomUUID();
-    const selected = action === 'link' ? '' : source.body.slice(from, to);
+    const selected = source.body.slice(from, to);
     let replacement = action === 'move' ? '' : noteLink(id);
     if (action === 'moveLinked') {
       // Line selections often include the newline before the following paragraph.
@@ -579,6 +623,7 @@ export class Book {
     return this.rewriteNote(note);
   }
   private rewriteNote(target: Note, rename?: Pick<Note, 'title' | 'folder'>) {
+    this.titles = undefined;
     const id = target.link_id || crypto.randomUUID();
     const notes = this.notes();
     const ambiguous = notes.some(

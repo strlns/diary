@@ -6,7 +6,7 @@ import { tablesIn, unsupported } from './tableSource';
 import { dateTable } from './noteTable';
 import { DatePopup } from './DatePopup';
 import type { Book } from '../database';
-import { VisualLinkDialog } from './VisualLinkDialog';
+import { LinkDialog } from './LinkDialog';
 import { VisualLinkMenu, trackLinkActivation } from './VisualLinkMenu';
 import { linkId, type NoteTarget } from '../noteLinks';
 import { calendarDate, dayLink, readDate } from '../noteDates';
@@ -1381,7 +1381,7 @@ function VisualDocument({
         />
       )}
       {editingLink && (
-        <VisualLinkDialog
+        <LinkDialog
           link={editingLink.link}
           book={book}
           close={() => {

@@ -281,7 +281,15 @@ test('nested folders and pins survive rename and reload, visual dates stay in pl
   await button(page, 'Speichern').click();
   await button(page, 'Notiz anheften').click();
   const filter = page.getByLabel('Ordner filtern');
+  await expect(filter).toBeHidden();
+  await button(page, 'Archiv').click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  if (!(await filter.isVisible())) await page.getByRole('button', { name: /Liste \(/ }).click();
+  await expect(filter).toBeVisible();
+  await expect(page.locator('.note-index .folder-list')).toBeHidden();
+  await filter.selectOption('fArchiv/2026');
   await filter.selectOption('fArchiv');
+  await page.setViewportSize({ width: 1400, height: 980 });
   await button(page, 'Ordner anheften').click();
   await button(page, 'MD bearbeiten').click();
   await button(page, 'Ordner umbenennen').click();
@@ -293,7 +301,7 @@ test('nested folders and pins survive rename and reload, visual dates stay in pl
   await page.reload();
   await unlock(page);
   await button(page, 'Notizen').click();
-  await filter.selectOption('fUnterwegs');
+  await button(page, 'Unterwegs').click();
   for (const name of ['Notiz', 'Ordner'])
     await expect(button(page, name + ' anheften')).toHaveAttribute('aria-pressed', 'true');
   await button(page, 'Visuell').click();
@@ -518,7 +526,10 @@ for (const user of ['desktop', 'mobile'])
     await page.keyboard.type('[[Zweite');
     await page.getByRole('option', { name: '„Zweite“ anlegen …' }).click();
     await expect(page.getByLabel('Titel')).toHaveValue('Zweite');
-    await button(page, 'Speichern').click();
+    await button(page, 'Anlegen und verlinken').click();
+    await expect(markdown).toContainText(/\[\[[a-f0-9-]{36}\]\]/);
+    if (user === 'mobile') await page.getByRole('button', { name: /Liste \(/ }).click();
+    await page.locator('.note-list button').filter({ hasText: 'Zweite' }).click();
     await button(page, 'MD bearbeiten').click();
     await expect(page.getByText('Rückverweise')).toBeVisible();
     await page.getByLabel('Markdown', { exact: true }).fill('Zweiter Inhalt');
@@ -1050,7 +1061,7 @@ test('Markdown editor retains history across preview and completes local links, 
   await key.press('Enter');
   await expect(lines.last()).toHaveText('');
   await button(page, 'Wikilink').click();
-  await suggestion.filter({ hasText: 'Einkauf' }).click();
+  await page.locator('.link-dialog .note-list button').filter({ hasText: 'Einkauf' }).click();
   await expect(lines.last()).toHaveText(/^\[\[[a-f0-9-]+\]\]$/);
   await key.press('Enter');
   await key.type('1. Test');
@@ -1283,11 +1294,12 @@ test('note links retain their target, refresh their label and respect deletion',
   await button(page, 'Speichern').click();
   await add('Quelle');
   const filter = page.getByLabel('Ordner filtern');
-  await filter.selectOption({ label: 'Ohne Ordner' });
+  await button(page, 'Ohne Ordner').click();
+  await expect(button(page, 'Ohne Ordner')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.note-list button')).toHaveText(['Quelle']);
   await page.locator('.note-list button').click();
   await expect(filter.locator('option:checked')).toHaveText('Ohne Ordner');
-  await filter.selectOption({ label: 'Alle Ordner' });
+  await button(page, 'Alle Ordner').click();
   await button(page, 'MD bearbeiten').click();
   await editor.fill('[[Ziel]]\n\n`[[Ziel]]`');
   await button(page, 'Tagebuch').click();
@@ -1320,7 +1332,9 @@ test('note links retain their target, refresh their label and respect deletion',
   await editor.press('ArrowRight');
   await editor.press('ArrowRight');
   await button(page, 'Wikilink').click();
-  await expect(page.locator('.cm-completionLabel').first()).toHaveText('Neuer Titel');
+  await expect(page.locator('.link-dialog .note-list button[aria-pressed=true]')).toContainText(
+    'Neuer Titel',
+  );
   await page.keyboard.press('Enter');
   await expect(lines.first()).toHaveText(idLink!);
   await page.locator('.note-list button').filter({ hasText: 'Neuer Titel' }).click();
@@ -1725,8 +1739,9 @@ test('move three Markdown lines only on confirmation and preserve the source on 
   await expect(page.getByLabel('Titel')).toBeFocused();
   await expect(folder.locator('option:checked')).toHaveText('Reise');
   await expect(page.locator('.selection-preview p')).toHaveText(
-    'Inhalt zu Beginn: ## Abschnitt - Käse 🧀 - Brot',
+    'Inhalt zu Beginn: Abschnitt Käse 🧀 Brot',
   );
+  await expect(page.locator('.selection-preview strong')).toHaveText('Abschnitt');
   await expect(leaveLink).not.toBeChecked();
   await leaveLink.check();
   await button(page, 'Abbrechen').click();
@@ -2703,7 +2718,7 @@ test('visual diary tools reuse link, date, image and note workflows', async ({ p
   await button(page, 'Link einfügen').click();
   await page.getByLabel('Notiz oder Kalendertag').fill('Zielnotiz');
   await visible
-    .locator('.visual-links')
+    .locator('.link-dialog')
     .getByRole('button', { name: 'Zielnotiz', exact: true })
     .click();
   const link = /\[\[([\da-f-]+)\]\]/.exec(await exported())?.[0];
@@ -3463,4 +3478,117 @@ test.describe('mobile visual editor', () => {
       390,
     );
   });
+});
+
+test('inline note creation and calendar previews share current titles and line breaks', async ({
+  page,
+}, info) => {
+  await create(page, 'inlinepreview');
+  await button(page, 'MD bearbeiten').click();
+  const raw = page.locator('#journal-markdown');
+  await raw.fill('# Unterwegs\n\nErste Zeile\n\nZweite Zeile  \nPlan');
+  await raw.evaluate((el: HTMLTextAreaElement) =>
+    el.setSelectionRange(el.value.length - 4, el.value.length),
+  );
+  await button(page, 'Link einfügen').click();
+  const dialog = page.locator('.link-dialog');
+  await dialog.getByRole('button', { name: 'Neue Notiz' }).click();
+  await expect(dialog.getByLabel('Titel')).toHaveValue('Plan');
+  await dialog.getByRole('combobox', { name: 'Ordner', exact: true }).selectOption('new');
+  await dialog.getByLabel('Ordnername').fill('Reisen/Europa');
+  await dialog.getByLabel('Inhalt').fill('Am Bahnhof');
+  await dialog.getByText('Anlegen und verlinken').click();
+  await expect(raw).toHaveValue(/\n\[\[[\da-f-]{36}\]\]$/);
+  const source = await raw.inputValue();
+  const id = source.slice(-38, -2);
+  const extended =
+    source + `\n[Abfahrt](diary-note:${id})\n[Web](https://example.org) und \`[[Code]]\``;
+  await raw.fill(extended);
+  await expect(page.locator('.entry-list .preview-icon')).toHaveCount(2);
+  await button(page, 'Notizen').click();
+  await expect(page.locator('.note-sheet')).toContainText('Am Bahnhof');
+  await button(page, 'Metadaten bearbeiten').click();
+  await page.getByLabel('Titel').fill('Fahrplan');
+  await button(page, 'Speichern').click();
+  await button(page, 'Kalender').click();
+  const tile = page.locator('.day[aria-pressed=true]');
+  await expect(tile.locator('strong')).toHaveText('Unterwegs');
+  await expect(tile.locator('.preview-icon')).toHaveCount(2);
+  await expect(tile.locator('.text-preview')).toContainText('Fahrplan');
+  expect(await page.locator('.review-snippet').textContent()).toBe(
+    'Unterwegs\nErste Zeile\nZweite Zeile\nFahrplan\nAbfahrt\nWeb und [[Code]]',
+  );
+  await page.screenshot({ path: info.outputPath('preview.png') });
+  await button(page, 'Vorschau').click();
+  await expect(tile.locator('.day-preview')).toHaveCount(0);
+  await expect(tile.locator('i')).toBeVisible();
+  for (const name of ['Woche', 'Liste']) {
+    await button(page, name).click();
+    await expect(page.locator('.overview section:first-child .preview-icon')).toHaveCount(2);
+  }
+  await button(page, 'Monat').click();
+  await expect(button(page, 'Vorschau')).toHaveAttribute('aria-pressed', 'false');
+  await button(page, 'Im Tagebuch öffnen').click();
+  await button(page, 'MD bearbeiten').click();
+  await raw.press('Control+End');
+  await raw.press('End');
+  await button(page, 'Link einfügen').click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Reisen', exact: true }).click();
+  await expect(dialog.locator('.note-list')).toContainText('Fahrplan');
+  await page.screenshot({ path: info.outputPath('picker.png') });
+  const kind = dialog.getByLabel('Zieltyp');
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const search = dialog.getByRole('searchbox');
+    await expect(search).toBeVisible();
+    await page.screenshot({ path: info.outputPath('search-' + width + '.png') });
+    await kind.selectOption('day');
+    const date = dialog.getByLabel('Kalendertag', { exact: true });
+    await date.fill('2026-12-29');
+    await expect(date).toBeInViewport({ ratio: 1 });
+    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath('day-' + width + '.png') });
+    await kind.selectOption('note');
+  }
+  await dialog.getByRole('button', { name: 'Neue Notiz' }).click();
+  await dialog.getByLabel('Titel').fill('fahrplan');
+  await dialog.getByText('Anlegen und verlinken').click();
+  await expect(dialog.getByRole('alert')).toContainText('schon');
+  await page.keyboard.press('Escape');
+  await expect(raw).toHaveValue(extended);
+});
+
+test('inline note creation in visual diary and both note editors', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await create(page, 'inlinevisual');
+  const dialog = page.locator('.link-dialog');
+  async function add(title: string, tool = 'Link einfügen') {
+    await button(page, tool).click();
+    await dialog.getByLabel('Notiz oder Kalendertag').fill(title);
+    await dialog.getByRole('button', { name: 'Neue Notiz' }).click();
+    await expect(dialog.getByLabel('Titel')).toHaveValue(title);
+    await dialog.getByLabel('Inhalt').fill('Text');
+    await page.screenshot({ path: info.outputPath(title + '.png') });
+    await dialog.getByText('Anlegen und verlinken').click();
+    await expect(dialog).toHaveCount(0);
+  }
+  await page.getByLabel('Visueller Text').click();
+  await add('Reise');
+  await expect(page.locator('.visual-document [data-wiki]')).toHaveText('Reise');
+  await button(page, 'Notizen').click();
+  await page.getByLabel('Visueller Text').click();
+  await add('Berg');
+  await expect(page.locator('.visual-document [data-wiki]')).toHaveText('Berg');
+  await button(page, 'MD bearbeiten').click();
+  const editor = page.getByLabel('Markdown', { exact: true });
+  await editor.press('Control+End');
+  await editor.press('Enter');
+  await add('See', 'Wikilink');
+  await expect(page.locator('.cm-line').last()).toHaveText(/^\[\[[\da-f-]{36}\]\]$/);
+  await synced(page);
+  await page.reload();
+  await unlock(page);
+  await button(page, 'Notizen').click();
+  await expect(page.locator('.note-list button')).toHaveCount(3);
 });

@@ -191,7 +191,7 @@ main > .field-panel {
 .day.outside {
   color: color-mix(in srgb, var(--soft) 72%, transparent);
 }
-.day[aria-current] span:first-child {
+.day[aria-current] > span:first-child {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -267,7 +267,7 @@ main > .field-panel {
 .entry-list strong {
   color: var(--ink);
 }
-.entry-list span,
+.entry-list .text-preview,
 .day-preview > * {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -393,12 +393,12 @@ main > .field-panel {
   border-left: 1px solid var(--edge);
 }
 .visual-tools select {
-  background: transparent;
+  background-color: transparent;
   border: 0;
-  width: 82px;
+  width: 92px;
   flex: none;
   min-height: 34px;
-  padding: 3px;
+  padding: 3px 32px 3px 3px;
   color: var(--soft);
   font-size: 0.92rem;
 }
@@ -482,7 +482,7 @@ main > .field-panel {
 .overview .day:focus-visible {
   outline: 2px solid var(--contrast);
 }
-.overview .day[aria-current] span:first-child {
+.overview .day[aria-current] > span:first-child {
   color: var(--accent);
 }
 .overview .day small {
@@ -671,9 +671,7 @@ main > .field-panel {
     font-size: 0.74rem;
     gap: 4px;
   }
-  .calendar-page header h1 {
-    flex-basis: 100%;
-  }
+
   .calendar-modes {
     width: 100%;
   }
@@ -699,8 +697,10 @@ main > .field-panel {
     align-items: center;
     padding: 5px 0;
   }
-  .grid:not(.weekly) .day-preview {
-    display: none;
+  .overview .grid:not(.weekly) .day-preview {
+    width: 100%;
+    padding: 0 2px;
+    text-align: left;
   }
   .overview .grid:not(.weekly) .day i {
     display: block;
@@ -791,7 +791,7 @@ main:has(.journal.large) > footer {
     grid-template-columns: var(--rail) minmax(0, 1fr);
   }
   .notes {
-    --rail: clamp(270px, var(--register-size, clamp(278px, 23vw, 340px)), min(45%, 500px));
+    --rail: clamp(270px, var(--register-size, clamp(278px, 29vw, 430px)), min(45%, 500px));
     grid-template-columns: var(--rail) minmax(0, 1fr);
   }
   .resize-handle {
@@ -866,9 +866,31 @@ main:has(.journal.large) > footer {
   .paper-content textarea#journal-markdown {
     resize: none;
   }
-  .paper-content :is(.visual-warning, .visual-bar):has(.visual-links, .date-insert, .date-copy),
+  .paper-content :is(.visual-warning, .visual-bar):has(.date-insert, .date-copy),
   .paper-content .visual-warning {
     max-height: 70%;
     overflow: auto;
   }
+}
+
+.text-preview {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.text-preview strong {
+  font-weight: 700;
+}
+.text-preview .preview-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.13em;
+  margin-left: 0.15em;
+  color: var(--accent);
+}
+.overview .compact-month .day {
+  min-height: 66px;
+}
+.overview .compact-month .day i {
+  display: block;
 }

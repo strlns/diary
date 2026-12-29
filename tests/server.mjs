@@ -15,6 +15,8 @@ for (const name of [
   'layout',
   'journalhints',
   'calendarview',
+  'inlinepreview',
+  'inlinevisual',
   'desktop',
   'mobile',
   'alice',

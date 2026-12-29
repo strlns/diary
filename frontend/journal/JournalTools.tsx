@@ -1,3 +1,6 @@
+import type { VisualLink } from '../editor/VisualEditor';
+import { LinkDialog } from '../editor/LinkDialog';
+import type { Book } from '../database';
 import { selectedDay } from '../noteDates';
 import { DateInsert } from '../editor/DateInsert';
 import { useState } from 'preact/hooks';
@@ -30,11 +33,20 @@ const tools = [
   ['Liste', List, '- '],
   ['Nummerierte Liste', ListOrdered, '1. '],
   ['Aufgabenliste', ListChecks, '- [ ] '],
-  ['Link einfügen', Link2, '[', '](https://)'],
+  ['Link einfügen', Link2, '['],
   ['Tabelle einfügen', Table2, '| ', ' | Spalte |\n| --- | --- |\n|  |  |\n'],
 ] as const;
 
-export function JournalTools({ input }: { input: RefObject<HTMLTextAreaElement> }) {
+export function JournalTools({
+  input,
+  book,
+  linkAt,
+}: {
+  book: Book;
+  linkAt: (doc: string, from: number, to: number) => VisualLink | undefined;
+  input: RefObject<HTMLTextAreaElement>;
+}) {
+  const [link, setLink] = useState<VisualLink & { original: string }>();
   const [calendar, setCalendar] = useState<{ from: number; to: number; label: string }>();
   function insert(prefix: string, suffix?: string) {
     const el = input.current!;
@@ -43,6 +55,11 @@ export function JournalTools({ input }: { input: RefObject<HTMLTextAreaElement> 
     const label = value.slice(start, end);
     if (prefix === '[' && selectedDay(label)) {
       setCalendar({ from: start, to: end, label });
+      return;
+    }
+    if (prefix === '[') {
+      const target = linkAt(value, start, end);
+      if (target) setLink({ ...target, original: value });
       return;
     }
     const line = value.lastIndexOf('\n', start - 1) + 1;
@@ -101,6 +118,33 @@ export function JournalTools({ input }: { input: RefObject<HTMLTextAreaElement> 
           </button>
         ))}
       </div>
+      {link && (
+        <LinkDialog
+          book={book}
+          link={link}
+          close={() => {
+            setLink(undefined);
+            input.current?.focus();
+          }}
+          save={(text) => {
+            const el = input.current!;
+            if (el.value !== link.original)
+              throw Error('Auswahl geändert. Öffne den Dialog erneut.');
+            el.focus();
+            el.setSelectionRange(link.from, link.to);
+            if (!document.execCommand('insertText', false, text)) {
+              el.setRangeText(text, link.from, link.to, 'end');
+              el.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            if (
+              el.value !==
+              link.original.slice(0, link.from) + text + link.original.slice(link.to)
+            )
+              throw Error('Link konnte nicht gespeichert werden.');
+            setLink(undefined);
+          }}
+        />
+      )}
       {calendar && (
         <DateInsert
           table={false}

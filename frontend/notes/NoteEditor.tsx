@@ -1,3 +1,6 @@
+import { LinkDialog } from '../editor/LinkDialog';
+import type { VisualLink } from '../editor/VisualEditor';
+import { sourceLink } from '../editor/sourceLink';
 import { afterVisualBlock } from '../editor/visualSource';
 import type { ComponentChildren } from 'preact';
 import type { AccountProfile } from '../Profile';
@@ -53,7 +56,7 @@ import { syntaxTree } from '@codemirror/language';
 import { GFM } from '@lezer/markdown';
 import type { Book, Note } from '../database';
 import { suggestions } from '../editor/noteCompletion';
-import { legacyWiki, type LinkDraft } from '../noteLinks';
+import { legacyWiki } from '../noteLinks';
 import { EditorHelp } from '../editor/EditorHelp';
 import { DateCopy, datePlan } from '../editor/DateCopy';
 import { DateInsert } from '../editor/DateInsert';
@@ -239,28 +242,22 @@ type Props = {
   note: Note;
   notes: Note[];
   preview: boolean;
-  createLinked: (draft: LinkDraft) => void;
   move: (from: number, to: number) => void;
 };
-export function NoteEditor({
-  book,
-  note,
-  notes,
-  preview,
-  createLinked,
-  move,
-  account,
-  children,
-  write,
-}: Props) {
+export function NoteEditor({ book, note, notes, preview, move, account, children, write }: Props) {
+  const [link, setLink] = useState<{
+    link: VisualLink;
+    doc: EditorState['doc'];
+    create?: boolean;
+  }>();
   const [settings, configure] = useState(false);
   const [dragging, drag] = useState(false);
   const [plan, setPlan] = useState<ReturnType<typeof datePlan>>();
   const [movable, setMovable] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView>();
-  const latest = useRef({ notes, createLinked, tabMode: account.value.tabMode });
-  latest.current = { notes, createLinked, tabMode: account.value.tabMode };
+  const latest = useRef({ notes, tabMode: account.value.tabMode });
+  latest.current = { notes, tabMode: account.value.tabMode };
   const picker = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const insertion = useRef<number>();
@@ -350,7 +347,12 @@ export function NoteEditor({
             suggestions(
               () => latest.current.notes,
               (n) => book.ensureLinkId(n),
-              (d) => latest.current.createLinked(d),
+              ({ from, to, title }) =>
+                setLink({
+                  doc: view.state.doc,
+                  link: { from, to, label: title, target: '' },
+                  create: true,
+                }),
               () => picker.current,
             ),
           ],
@@ -424,6 +426,11 @@ export function NoteEditor({
     wasPreview.current = preview;
   }, [preview]);
 
+  function linkDialog(view: EditorView) {
+    const link = sourceLink(view.state);
+    if (link) setLink({ link, doc: view.state.doc });
+    return !!link;
+  }
   function openPicker(view: EditorView) {
     picker.current = true;
     return startCompletion(view);
@@ -517,6 +524,34 @@ export function NoteEditor({
         error,
         insert: (files, pos, guard) => insertImage(files, pos, true, guard),
       })}
+      {link && (
+        <LinkDialog
+          book={book}
+          link={link.link}
+          create={link.create}
+          initialFolder={note.folder}
+          close={() => {
+            setLink(undefined);
+            editor.current?.focus();
+          }}
+          save={(insert) => {
+            const view = editor.current!;
+            if (view.state.doc !== link.doc)
+              throw Error('Die Notiz hat sich geändert. Öffne den Dialog erneut.');
+            const { from, to } = link.link;
+            if (view.state.sliceDoc(from, to) !== insert) {
+              view.dispatch({
+                changes: { from, to, insert },
+                selection: { anchor: from + insert.length },
+                scrollIntoView: true,
+              });
+              if (view.state.doc === link.doc) throw Error('Link konnte nicht gespeichert werden.');
+            }
+            setLink(undefined);
+            view.focus();
+          }}
+        />
+      )}
       <div class="composer" hidden={preview}>
         <div class={'editor-bar' + (movable ? ' has-selection' : '')}>
           {movable && (
@@ -536,7 +571,7 @@ export function NoteEditor({
             </button>
           )}
           <div class="tools" role="group" aria-label="Markdown-Werkzeuge">
-            {tool('Wikilink', Link2, openPicker)}
+            {tool('Wikilink', Link2, linkDialog)}
             <button
               class="icon"
               aria-label="Datum einfügen"

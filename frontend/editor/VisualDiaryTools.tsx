@@ -1,17 +1,15 @@
 import { selectedDay } from '../noteDates';
-import { VisualLinkDialog } from './VisualLinkDialog';
+import { LinkDialog } from './LinkDialog';
 import type { VisualLink } from './VisualEditor';
 import { useState } from 'preact/hooks';
 import { CalendarDays, ImagePlus, Link2, Scissors } from 'lucide-preact';
 import { syntaxTree } from '@codemirror/language';
 import type { EditorView } from '@codemirror/view';
-import type { Book, Note } from '../database';
+import type { Book } from '../database';
 import { message } from '../common';
 import { DateCopy, datePlan } from './DateCopy';
 import { DateInsert } from './DateInsert';
 import { EditorHelp } from './EditorHelp';
-import { linkChoices } from './noteCompletion';
-import type { LinkDraft } from '../noteLinks';
 import { dateTable } from './noteTable';
 import { afterVisualBlock, type VisualBlock } from './visualSource';
 
@@ -29,7 +27,6 @@ export function VisualDiaryTools({
   selectedLink,
   close,
   chooseImage,
-  create,
   move,
 }: {
   view: EditorView;
@@ -40,19 +37,12 @@ export function VisualDiaryTools({
   selectedLink: () => VisualLink | undefined;
   close: () => void;
   chooseImage?: (block: VisualBlock) => void;
-  create?: (draft: LinkDraft) => void;
   move?: (from: number, to: number) => void;
 }) {
   const [editing, edit] = useState<{ link: VisualLink; doc: EditorView['state']['doc'] }>();
-  const [link, setLink] = useState<Picker>();
   const [calendar, setCalendar] = useState<Picker>();
-  const [query, search] = useState('');
   const [error, fail] = useState('');
   const doc = view.state.doc;
-  const closeLink = () => {
-    setLink(undefined);
-    focus();
-  };
   const closeCalendar = () => {
     setCalendar(undefined);
     focus();
@@ -99,16 +89,6 @@ export function VisualDiaryTools({
       fail(message(e));
     }
   }
-  const options =
-    link?.range &&
-    linkChoices(
-      book.notes(),
-      (n: Note) => book.ensureLinkId(n),
-      create,
-      link.range.from,
-      link.range.to,
-      query,
-    ).options;
   return (
     <div class="visual-diary-tools">
       <div class="row wrap">
@@ -116,13 +96,12 @@ export function VisualDiaryTools({
           type="button"
           class="icon"
           aria-label="Link einfügen"
-          aria-expanded={!!link}
+          aria-expanded={!!editing}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() =>
             run(() => {
               const selected = selectedLink();
               if (selected) {
-                setLink(undefined);
                 setCalendar(undefined);
                 edit({ link: selected, doc: view.state.doc });
                 return;
@@ -131,13 +110,7 @@ export function VisualDiaryTools({
               setCalendar(undefined);
               const label = doc.sliceString(linkRange.from, linkRange.to);
               const day = selectedDay(label);
-              if (day) {
-                setLink(undefined);
-                edit({ doc, link: { ...linkRange, label, target: 'diary-day:' + day } });
-                return;
-              }
-              search('');
-              setLink(link ? undefined : { doc, range: linkRange });
+              edit({ doc, link: { ...linkRange, label, target: day ? 'diary-day:' + day : '' } });
             })
           }
         >
@@ -151,7 +124,6 @@ export function VisualDiaryTools({
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
             fail('');
-            setLink(undefined);
             setCalendar(calendar ? undefined : { doc, range: inText });
           }}
         >
@@ -188,7 +160,7 @@ export function VisualDiaryTools({
         {chooseImage && <EditorHelp visual />}
       </div>
       {editing && (
-        <VisualLinkDialog
+        <LinkDialog
           link={editing.link}
           book={book}
           close={() => {
@@ -200,53 +172,6 @@ export function VisualDiaryTools({
             edit(undefined);
           }}
         />
-      )}
-      {options && (
-        <div
-          class="stack visual-links"
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') closeLink();
-          }}
-        >
-          <label>
-            Notiz oder Kalendertag
-            <input
-              autoFocus
-              type="search"
-              value={query}
-              maxLength={160}
-              onInput={(e) => search(e.currentTarget.value)}
-            />
-          </label>
-          <div class="list">
-            {options.map((option, i) => (
-              <button
-                type="button"
-                key={i}
-                onClick={() =>
-                  run(() => {
-                    valid(link!);
-                    const range = link!.range!;
-                    if (typeof option.apply === 'function') {
-                      view.dispatch({ selection: { anchor: range.from, head: range.to } });
-                      option.apply(view, option, range.from, range.to);
-                    } else {
-                      change(link!, range, option.apply ?? option.label, close);
-                      return;
-                    }
-                    if (view.state.doc !== link!.doc) close();
-                  })
-                }
-              >
-                {option.label}
-                {option.detail && <small>{option.detail}</small>}
-              </button>
-            ))}
-          </div>
-          <button type="button" onClick={closeLink}>
-            Linkauswahl schließen
-          </button>
-        </div>
       )}
       {calendar && (
         <DateInsert
@@ -277,7 +202,7 @@ export function VisualDiaryTools({
           }}
         />
       )}
-      {!calendar && !link && plan && plan.from >= block.from && plan.to <= block.to && (
+      {!calendar && !editing && plan && plan.from >= block.from && plan.to <= block.to && (
         <DateCopy plan={plan} view={view} clear={() => {}} focus={focus} applied={close} />
       )}
       {error && <p role="alert">{error}</p>}

@@ -388,3 +388,14 @@ Notiz abwechselnd visuell bearbeiten. Nach einem Fokuswechsel bei offener
 Tastatur hochscrollen und loslassen. Die Seite soll nach dem Ausrollen
 stehen bleiben. Mehrmals mit aktiver Textauswahl zwischen beiden Ansichten
 wechseln und prüfen, ob eine leere iOS-Leiste mit Haken zurückbleibt.
+
+## Kalenderauszüge und Notizlinks
+
+Nach dem Build prüft `npx --no-install playwright test -g 'inline note creation'`
+beide Editormodi im Tagebuch und in Notizen. Die Tests legen Notizen mit
+Inhalt an, prüfen Ordnerauswahl, doppelte Titel und Abbruch und öffnen
+den Tresor nach dem Neuladen erneut. In Monatskacheln, Woche, Liste und
+Tagesdetail prüfen sie den Notizverweis. Im Tagesdetail vergleichen sie
+außerdem den Text nach einer Umbenennung samt eigenem Linktext, Zeilenumbrüchen,
+Leerzeilen, Weblink und Inline-Code. Der Schalter „Vorschau“ gilt nur für
+Monatskacheln. Die Tests verwenden Chrome mit Desktop- und Mobilgröße.

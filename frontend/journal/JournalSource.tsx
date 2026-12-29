@@ -1,3 +1,5 @@
+import { sourceLink } from '../editor/sourceLink';
+import type { Book } from '../database';
 import type { RefObject } from 'preact';
 import { useState } from 'preact/hooks';
 import { EditorState } from '@codemirror/state';
@@ -53,11 +55,13 @@ function caret(input: HTMLTextAreaElement) {
 }
 
 export function JournalSource({
+  book,
   raw,
   body,
   save,
   read,
 }: {
+  book: Book;
   raw: RefObject<HTMLTextAreaElement>;
   body: string;
   save: (value: string) => boolean;
@@ -101,7 +105,15 @@ export function JournalSource({
   }
   return (
     <div class="source-paper">
-      <JournalTools input={raw} />
+      <JournalTools
+        book={book}
+        input={raw}
+        linkAt={(doc, anchor, head) =>
+          sourceLink(
+            EditorState.create({ doc, selection: { anchor, head }, extensions: [language] }),
+          )
+        }
+      />
       <textarea
         ref={raw}
         id="journal-markdown"

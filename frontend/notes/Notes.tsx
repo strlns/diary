@@ -1,3 +1,4 @@
+import { TextPreview } from '../TextPreview';
 import { ResizeHandle } from '../ResizeHandle';
 import { useModeSwitch, MarkdownTabs, type MarkdownMode } from '../editor/MarkdownTabs';
 import { VisualEditor } from '../editor/VisualEditor';
@@ -19,7 +20,6 @@ import {
   Download,
   Scaling,
   Pencil,
-  FileText,
   FileSliders,
   Plus,
   Search,
@@ -30,20 +30,22 @@ import type { Book, Note } from '../database';
 import { NoteEditor, type EditorImages } from './NoteEditor';
 import { markdown } from '../markdown';
 import { saveFile } from '../common';
-import type { LinkDraft, NoteTarget } from '../noteLinks';
+import { directory, NoteList, FolderList, titleOrder } from './NoteBrowser';
+import { noteDetails, NoteFields, validPath } from './NoteFields';
+import type { NoteTarget } from '../noteLinks';
 
 type NoteForm = Partial<Note> & {
-  selection?: { action: 'link' | 'move'; source: Note; from: number; to: number };
+  selection?: { source: Note; from: number; to: number };
 };
 
-function selectionForm(source: Note, from: number, to: number, action: 'link' | 'move'): NoteForm {
+function selectionForm(source: Note, from: number, to: number): NoteForm {
   // CodeMirror counts CRLF as a single character in imported Markdown.
   for (const match of source.body.matchAll(/\r\n/g)) {
     if (match.index >= to) break;
     if (match.index < from) from++;
     to++;
   }
-  return { folder: source.folder, selection: { source, from, to, action } };
+  return { folder: source.folder, selection: { source, from, to } };
 }
 
 function lower(text: string) {
@@ -205,10 +207,8 @@ export function NoteArticle({
 }) {
   const local = useRef<HTMLElement>(null);
   const host = article ?? local;
-  const rendered = useMemo(() => {
-    const titles = new Map(book?.notes().map((note) => [note.link_id, note.title]));
-    return markdown(body, (id) => titles.get(id));
-  }, [body, book]);
+  const titles = book?.noteTitles();
+  const rendered = useMemo(() => markdown(body, (id) => titles?.get(id)), [body, titles]);
   useLayoutEffect(() => {
     if (visualPreview)
       host.current
@@ -331,10 +331,9 @@ function VisualNote(
     visualReady: (focus: () => void) => void;
     images: EditorImages;
     move: (from: number, to: number) => void;
-    create: (draft: LinkDraft) => void;
   },
 ) {
-  const { source, write, tabMode, images, move, create } = props;
+  const { source, write, tabMode, images, move } = props;
   const [revision, refresh] = useState(0);
   const [error, fail] = useState('');
   const [resizing, resize] = useState<{ block: VisualBlock; doc: EditorView['state']['doc'] }>();
@@ -474,7 +473,7 @@ function VisualNote(
                 book={props.book}
                 close={reload}
                 chooseImage={chooseImage}
-                create={create}
+
                 move={move}
               />
             )
@@ -502,9 +501,6 @@ function VisualNote(
   );
 }
 
-function validPath(path: string) {
-  return path.split('/').every((part) => part.trim() !== '' && part.trim() === part);
-}
 function PinButton({
   book,
   target,
@@ -577,8 +573,6 @@ function RenameFolder({
   );
 }
 
-const titleOrder = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
-
 export function Notes({
   book,
   focus,
@@ -622,42 +616,16 @@ export function Notes({
     rememberMode(next);
   }
   const [edit, setEdit] = useState<NoteForm>();
-  const moving = edit?.selection?.action === 'move' ? edit.selection : undefined;
+  const moving = edit?.selection;
   const titleField = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
     if (edit) titleField.current?.focus();
   }, [edit]);
   const [targetId, setTargetId] = useState('');
-  const [folderChoice, setFolderChoice] = useState('');
   const [error, fail] = useState('');
   const current = notes.find((n) => n.id === (id ?? recent)) ?? notes[0];
   const pins = book.pins();
-  const matches = notes
-    .filter(
-      (n) =>
-        (folder === undefined ||
-          n.folder === folder ||
-          (folder && n.folder.startsWith(folder + '/'))) &&
-        (!query || lower(n.title + '\n' + n.body).includes(lower(query))),
-    )
-    .sort(
-      (a, b) =>
-        Number(pins.notes.has(b.id)) - Number(pins.notes.has(a.id)) ||
-        titleOrder.compare(a.title, b.title) ||
-        a.id - b.id,
-    );
-  const paths = new Set<string>();
-  for (const { folder: path } of notes) {
-    paths.add(path);
-    for (let i = path.indexOf('/'); i >= 0; i = path.indexOf('/', i + 1))
-      paths.add(path.slice(0, i));
-  }
-  const folders = [...paths]
-    .filter(Boolean)
-    .sort(
-      (a, b) =>
-        Number(pins.folders.has(b)) - Number(pins.folders.has(a)) || titleOrder.compare(a, b),
-    );
+  const { matches, paths, folders } = directory(notes, pins, folder, query, true);
   useEffect(() => {
     if (folder !== undefined && !paths.has(folder)) filter(undefined);
   }, [folder, notes]);
@@ -670,9 +638,7 @@ export function Notes({
         markdown(n.body).targets.some((t) => linkedNote(notes, t)?.id === current.id),
     );
   function beginEdit(note: NoteForm) {
-    const index = folders.indexOf(note.folder ?? '');
     setTargetId('');
-    setFolderChoice(index < 0 ? '' : String(index));
     fail('');
     setEdit(note);
   }
@@ -809,29 +775,23 @@ export function Notes({
               }}
             />
           )}
-          <div class="list note-list">
-            {matches.map((n) => (
-              <button
-                key={n.id}
-                aria-pressed={current?.id === n.id && !edit}
-                onClick={() => select(n.id)}
-              >
-                {pins.notes.has(n.id) ? (
-                  <Pin aria-label="Angeheftet" />
-                ) : current?.id === n.id && !edit ? (
-                  <BookMarked />
-                ) : (
-                  <FileText />
-                )}
-                <span>
-                  {n.title}
-                  {n.folder && <small>{n.folder}</small>}
-                </span>
-              </button>
-            ))}
-            {!matches.length && (
-              <small>{notes.length ? 'Keine Treffer' : 'Noch keine Notizen'}</small>
+          <div class="directory">
+            {folders.length > 0 && (
+              <FolderList
+                folders={folders}
+                pins={pins}
+                folder={folder}
+                filter={filter}
+                unfiled={paths.has('')}
+              />
             )}
+            <NoteList
+              matches={matches}
+              pins={pins}
+              current={edit ? undefined : current?.id}
+              select={(n) => select(n.id)}
+              empty={notes.length ? 'Keine Treffer' : 'Noch keine Notizen'}
+            />
           </div>
         </div>
         {!edit && error && <p role="alert">{error}</p>}
@@ -855,26 +815,18 @@ export function Notes({
             const target =
               moving && targetId ? notes.find((n) => String(n.id) === targetId) : undefined;
             if (moving && targetId && !target) return fail('Bitte wähle das Ziel erneut aus.');
-            const title = target?.title ?? String(form.get('title')).trim();
-            if (!target && (!title || /[[\]]/.test(title)))
-              return fail('Titel ohne eckige Klammern eingeben.');
-            if (!target && notes.some((n) => n.id !== edit.id && lower(n.title) === lower(title)))
-              return fail('Diesen Titel gibt es schon.');
-            const chosenFolder = String(form.get('folder'));
-            const destination = target
-              ? target.folder
-              : chosenFolder === 'new'
-                ? String(form.get('newFolder')).trim()
-                : chosenFolder === ''
-                  ? ''
-                  : (folders[Number(chosenFolder)] ?? '');
-            if (chosenFolder === 'new' && !validPath(destination))
-              return fail('Ordnerpfad ohne leere Abschnitte eingeben.');
+            let details;
+            try {
+              details = target ?? noteDetails(form, notes, edit.id);
+            } catch (error) {
+              return fail((error as Error).message);
+            }
+            const { title, folder: destination } = details;
             const original = notes.find((n) => n.id === edit.id);
             let saved: number | undefined;
             if (edit.selection) {
-              const { source, from, to, action } = edit.selection;
-              const mode = action === 'move' && form.has('leaveLink') ? 'moveLinked' : action;
+              const { source, from, to } = edit.selection;
+              const mode = form.has('leaveLink') ? 'moveLinked' : 'move';
               saved = book.saveSelection(title, destination, source, from, to, mode, target);
             } else if (original) {
               saved = book.renameNote(original, title, destination);
@@ -892,7 +844,13 @@ export function Notes({
               <small>Aus „{moving.source.title}“ · wird beim Speichern verschoben</small>
               <p>
                 Inhalt zu Beginn:{' '}
-                {moving.source.body.slice(moving.from, moving.to).trim().slice(0, 240)}
+                <TextPreview
+                  titles={book.noteTitles()}
+                  source={moving.source.body.slice(
+                    moving.from,
+                    Math.min(moving.to, moving.from + 240),
+                  )}
+                />
                 {moving.to - moving.from > 240 && '…'}
               </p>
             </div>
@@ -918,40 +876,12 @@ export function Notes({
           {moving && targetId ? (
             <small>Der Text wird am Ende der Zielnotiz angefügt.</small>
           ) : (
-            <>
-              <label>
-                Titel
-                <input
-                  name="title"
-                  ref={titleField}
-                  required
-                  maxLength={160}
-                  defaultValue={edit.title}
-                />
-              </label>
-              <label>
-                Ordner
-                <select
-                  name="folder"
-                  value={folderChoice}
-                  onChange={(e) => setFolderChoice(e.currentTarget.value)}
-                >
-                  <option value="">Ohne Ordner</option>
-                  {folders.map((f, i) => (
-                    <option key={f} value={String(i)}>
-                      {f}
-                    </option>
-                  ))}
-                  <option value="new">Neuer Ordner …</option>
-                </select>
-              </label>
-              {folderChoice === 'new' && (
-                <label>
-                  Ordnername
-                  <input name="newFolder" required placeholder="Archiv/2026" maxLength={100} />
-                </label>
-              )}
-            </>
+            <NoteFields
+              folders={folders}
+              title={edit.title}
+              folder={edit.folder}
+              titleField={titleField}
+            />
           )}
           {moving && (
             <label class="row leave-link">
@@ -1015,10 +945,7 @@ export function Notes({
             note={current}
             notes={notes}
             book={book}
-            move={(from, to) => beginEdit(selectionForm(current, from, to, 'move'))}
-            createLinked={({ title, from, to }) =>
-              beginEdit({ ...selectionForm(current, from, to, 'link'), title })
-            }
+            move={(from, to) => beginEdit(selectionForm(current, from, to))}
           >
             {(source, images) => {
               if (!preview) return null;
@@ -1036,10 +963,7 @@ export function Notes({
                   visualReady={tabs.visualReady}
                   {...props}
                   images={images}
-                  move={(from, to) => beginEdit(selectionForm(current, from, to, 'move'))}
-                  create={({ title, from, to }) =>
-                    beginEdit({ ...selectionForm(current, from, to, 'link'), title })
-                  }
+                  move={(from, to) => beginEdit(selectionForm(current, from, to))}
                   tabMode={account.value.tabMode ?? 'cursor'}
                 />
               ) : (

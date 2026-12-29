@@ -189,6 +189,21 @@ textarea {
   width: 100%;
   display: block;
 }
+/* Keep the native menu and center the indicator independently of font metrics. */
+@media (forced-colors: none) {
+  select:not([multiple], [size]) {
+    appearance: none;
+    padding-right: 36px;
+    background-image:
+      linear-gradient(45deg, transparent 39%, currentColor 40% 60%, transparent 61%),
+      linear-gradient(-45deg, transparent 39%, currentColor 40% 60%, transparent 61%);
+    background-size: 6px 6px;
+    background-repeat: no-repeat;
+    background-position:
+      right 18px center,
+      right 12px center;
+  }
+}
 textarea {
   resize: vertical;
   line-height: 1.55;
@@ -930,15 +945,6 @@ footer {
 }
 
 /* Notizen */
-.note-list button {
-  border-radius: 10px;
-  padding: 10px 12px;
-  overflow-wrap: anywhere;
-}
-.note-list small {
-  font-size: 0.79rem;
-  color: var(--soft);
-}
 .note-content {
   position: relative;
   min-width: 0;
@@ -1171,24 +1177,7 @@ main:has(> .notes) header {
   min-width: 0;
 }
 .note-list {
-  display: grid;
-  gap: 3px;
-  overflow-y: auto;
   max-height: 57dvh;
-  padding: 3px;
-}
-.note-list button {
-  border-radius: 6px 12px 12px 6px;
-  border-left: 3px solid var(--line);
-  background: var(--surface);
-  min-height: 48px;
-}
-.note-list button[aria-pressed='true'] {
-  border-color: var(--primary);
-  box-shadow: none;
-}
-.note-list small {
-  margin-top: 1px;
 }
 .notes .note-sheet {
   padding: 18px;
@@ -1442,9 +1431,10 @@ main:has(> .notes) header {
   border-radius: 4px 10px 10px 4px;
 }
 .selection-preview p {
-  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
   overflow: hidden;
-  white-space: nowrap;
   color: var(--ink);
 }
 @media (max-width: 780px), (pointer: coarse) {
@@ -1984,15 +1974,6 @@ article .image-resize {
   z-index: 50;
   overflow-anchor: none;
 }
-.visual-links {
-  padding: 0.65rem;
-  border: 1px solid var(--line);
-  border-radius: 0.6rem;
-}
-.visual-links .list {
-  max-height: 15rem;
-  overflow: auto;
-}
 .visual-image-size {
   margin-top: 0.5rem;
 }
@@ -2047,4 +2028,169 @@ article .image-resize {
     500 0.875rem/1.4 system-ui,
     sans-serif;
   overflow-wrap: anywhere;
+}
+
+.link-dialog {
+  width: min(660px, calc(100vw - 24px));
+  max-width: none;
+  max-height: 90dvh;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.link-dialog::backdrop {
+  background: #070915b8;
+}
+.link-dialog .stack {
+  gap: 12px;
+}
+.link-dialog h2 {
+  font-size: 1.12rem;
+}
+.link-dialog select[aria-label] {
+  flex: none;
+  width: max-content;
+  max-width: 100%;
+}
+.link-dialog label {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.link-dialog input[type='date'] {
+  max-width: 100%;
+  min-height: 46px;
+  line-height: 1.4;
+  padding-block: 6px;
+}
+.link-dialog input[type='search'] {
+  flex-basis: 11rem;
+}
+.link-dialog button[hidden] {
+  display: none;
+}
+.directory {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 0;
+}
+.directory:has(.folder-list) {
+  grid-template-columns: minmax(0, 35%) minmax(0, 1fr);
+}
+.directory .list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 3px;
+  overflow: auto;
+  min-width: 0;
+}
+.directory .folder-list {
+  border-right: 1px solid var(--edge);
+  background: var(--well);
+  max-height: 57dvh;
+}
+.directory .list button {
+  min-height: 36px;
+  flex: none;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 5px;
+  font-size: 0.88rem;
+  gap: 7px;
+  overflow-wrap: anywhere;
+  background: transparent;
+}
+.directory .list button:hover {
+  background: #ffffff0d;
+}
+.directory .list button[aria-pressed='true'] {
+  background: var(--raised);
+  font-weight: 700;
+  box-shadow: inset 3px 0 var(--primary);
+}
+.directory .list button:focus-visible {
+  outline-offset: -2px;
+}
+.directory .list svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.directory .note-list span {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 2px 8px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.directory .note-list small {
+  color: var(--soft);
+  font-size: 0.77rem;
+  margin: 0;
+}
+.link-dialog .directory {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow: hidden;
+}
+.link-dialog .directory .list {
+  max-height: min(48dvh, 420px);
+}
+.note-index {
+  container-type: inline-size;
+}
+@container (width > 364px) {
+  #note-register {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  #note-register .note-folder-filter select,
+  #note-register .note-folder-filter:not(:has(button)) {
+    display: none;
+  }
+  #note-register .directory {
+    grid-column: 1/-1;
+  }
+}
+@container (max-width: 364px) {
+  #note-register .directory {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #note-register .folder-list {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .directory .list button {
+    min-height: 44px;
+  }
+}
+@media (max-width: 540px) {
+  .link-dialog {
+    padding: 12px;
+  }
+  .link-dialog h2 {
+    flex-basis: 8rem;
+  }
+  .link-dialog .directory {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .link-dialog .directory .folder-list {
+    height: auto;
+    flex-direction: row;
+    border: 0;
+    border-bottom: 1px solid var(--edge);
+  }
+  .link-dialog .folder-list button {
+    width: auto;
+    max-width: 80%;
+  }
+  .link-dialog .directory .note-list {
+    max-height: 36dvh;
+  }
 }

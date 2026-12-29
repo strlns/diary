@@ -95,6 +95,7 @@ export function JournalMarkdown({
       <div class="paper-content">
         {mode === 'source' && (
           <JournalSource
+            book={book}
             raw={raw}
             body={body}
             save={(value) => book.setEntry(day, value)}
