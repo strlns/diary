@@ -107,15 +107,42 @@ test('gradient, typography and Markdown survive mode changes and reload', async 
   const headings = [1, 2, 3, 4, 5, 6].map((n) => '#'.repeat(n) + ' Ebene ' + n).join('\n\n');
   await expect(markdown).toBeFocused();
   await markdown.fill(headings);
-  for (const mode of ['Visuell', 'Lesen']) {
-    await button(page, mode).click();
-    if (mode === 'Visuell')
-      await expect(page.getByRole('textbox', { name: 'Visueller Text' })).toBeFocused();
-    for (let n = 1; n <= 6; n++) {
-      await expect(page.locator('.note-sheet article h' + n)).toHaveCSS(
-        'font-family',
-        /Source Serif/,
-      );
+  for (const family of ['Source Serif', 'Space Grotesk']) {
+    if (family === 'Space Grotesk') {
+      await button(page, 'Profil und Farben').click();
+      await page.getByLabel('Markdown-Überschriften mit Serifen').uncheck();
+      await button(page, 'Speichern').click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+    for (const width of [375, 1400]) {
+      await page.setViewportSize({ width, height: 812 });
+      let visualSizes: number[] | undefined;
+      for (const mode of ['Visuell', 'Lesen']) {
+        await button(page, mode).click();
+        if (mode === 'Visuell')
+          await expect(page.getByRole('textbox', { name: 'Visueller Text' })).toBeFocused();
+        const levels = page.locator('.note-sheet article :is(h1,h2,h3,h4,h5,h6)');
+        await expect(levels).toHaveCount(6);
+        const metrics = await levels.evaluateAll((headings) =>
+          headings.map((heading) => {
+            const style = getComputedStyle(heading);
+            return {
+              family: style.fontFamily,
+              size: parseFloat(style.fontSize),
+              gap: parseFloat(style.marginBottom),
+            };
+          }),
+        );
+        const sizes = metrics.map((m) => m.size);
+        for (const [i, level] of metrics.entries()) {
+          expect(level.family).toContain(family);
+          if (i) expect(level.size).toBeLessThan(sizes[i - 1]);
+          expect(level.size).toBeGreaterThanOrEqual(16);
+          if (i < 3) expect(level.gap).toBeLessThan(level.size);
+        }
+        if (mode === 'Visuell') visualSizes = sizes;
+        else expect(sizes).toEqual(visualSizes);
+      }
     }
   }
   await button(page, 'MD bearbeiten').click();
