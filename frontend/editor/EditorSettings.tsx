@@ -16,6 +16,18 @@ export function EditorPreferenceFields({
     <>
       <fieldset disabled={busy}>
         <legend>Lesen und Schreiben</legend>
+        <label class="row">
+          <input
+            type="checkbox"
+            checked={draft.autoLists ?? true}
+            onChange={(e) => set({ ...draft, autoLists: e.currentTarget.checked })}
+          />
+          Listen in „Visuell“ beim Tippen beginnen
+        </label>
+        <small>
+          Am Absatzanfang mit <code>-</code>, <code>*</code> oder <code>1.</code> und einem
+          Leerzeichen beginnen.
+        </small>
         <label>
           Schrift für Einträge und Notizen
           <select
@@ -54,6 +66,19 @@ export function EditorPreferenceFields({
             onChange={(e) => set({ ...draft, accentBold: e.currentTarget.checked })}
           />
           Fettschrift in Akzentfarbe
+        </label>
+        <label>
+          Einfügen in „Visuell“
+          <select
+            value={draft.pasteMode ?? 'ask'}
+            onChange={(e) =>
+              set({ ...draft, pasteMode: e.currentTarget.value as Profile['pasteMode'] })
+            }
+          >
+            <option value="ask">Beim nächsten Mal fragen</option>
+            <option value="formatted">Mit Formatierung</option>
+            <option value="plain">Ohne Formatierung</option>
+          </select>
         </label>
         <label>
           Standardeditor
@@ -128,6 +153,7 @@ export function EditorSettings({ account, close }: { account: AccountProfile; cl
   }
   return (
     <dialog
+      closedby="any"
       ref={dialog}
       class="preferences"
       aria-label="Editor-Einstellungen"

@@ -1,0 +1,79 @@
+import { linkLabel } from '../noteLinks';
+
+// Template contents stay inert. Only text and explicitly mapped structures leave the template.
+export function formattedPaste(html: string) {
+  if (!html || html.length > 1000000 || html.includes('\0')) return '';
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const root = template.content;
+  root
+    .querySelectorAll(
+      'script,style,svg,math,noscript,iframe,object,embed,template,head,title,[hidden]',
+    )
+    .forEach((n) => n.remove());
+  function children(node: Node): string {
+    return Array.from(node.childNodes, render).join('');
+  }
+  function render(node: Node): string {
+    if (node.nodeType === Node.TEXT_NODE)
+      return linkLabel((node.textContent ?? '').replace(/\s+/g, ' ')).replace(/([#+.-])/g, '\\$1');
+    if (node.nodeType !== Node.ELEMENT_NODE) return '';
+    const el = node as HTMLElement;
+    const tag = el.localName;
+    if (tag === 'pre' || tag === 'code') {
+      const text = el.textContent ?? '';
+      const fence = '`'.repeat(
+        Math.max(tag === 'pre' ? 3 : 1, ...(text.match(/`+/g) ?? []).map((s) => s.length + 1)),
+      );
+      return tag === 'pre'
+        ? '\n\n' + fence + '\n' + text.replace(/\n$/, '') + '\n' + fence + '\n\n'
+        : fence + ' ' + text.replace(/\n/g, ' ') + ' ' + fence;
+    }
+    if (tag === 'br') return '\\\n';
+    if (tag === 'table') {
+      const rows = Array.from((el as HTMLTableElement).rows, (r) =>
+        Array.from(r.cells, (c) => {
+          if (c.colSpan !== 1 || c.rowSpan !== 1 || c.querySelector('table')) throw Error();
+          return children(c)
+            .trim()
+            .replace(/\s*\n\s*/g, ' ');
+        }),
+      );
+      const width = rows[0]?.length;
+      if (!width || rows.some((r) => r.length !== width)) throw Error();
+      if (!el.querySelector('tr:first-child th')) rows.unshift(Array(width).fill(''));
+      rows.splice(1, 0, Array(width).fill('---'));
+      return '\n\n' + rows.map((row) => '| ' + row.join(' | ') + ' |').join('\n') + '\n\n';
+    }
+    if (tag === 'ol' || tag === 'ul') {
+      let n = Number(el.getAttribute('start')) || 1;
+      return (
+        '\n\n' +
+        Array.from(el.children)
+          .filter((li) => li.localName === 'li')
+          .map((li) => {
+            const prefix = tag === 'ol' ? n++ + '. ' : '- ';
+            return (
+              prefix +
+              children(li)
+                .trim()
+                .replace(/\n\s*\n/g, '\n')
+                .replaceAll('\n', '\n' + ' '.repeat(prefix.length))
+            );
+          })
+          .join('\n') +
+        '\n\n'
+      );
+    }
+    const body = children(el),
+      trim = body.trim();
+    if (!trim) return body;
+    if (/^h[1-6]$/.test(tag)) return '\n\n' + '#'.repeat(Number(tag[1])) + ' ' + trim + '\n\n';
+    if (['p', 'div', 'section', 'article', 'header', 'footer', 'main'].includes(tag))
+      return '\n\n' + trim + '\n\n';
+    if (tag === 'blockquote') return '\n\n> ' + trim.replaceAll('\n', '\n> ') + '\n\n';
+    const mark = tag === 'strong' || tag === 'b' ? '**' : tag === 'i' || tag === 'em' ? '*' : '';
+    return mark ? body.replace(trim, () => mark + trim + mark) : body;
+  }
+  return children(root).trim();
+}

@@ -90,6 +90,7 @@ export function LinkDialog({
   }
   return (
     <dialog
+      closedby="any"
       ref={dialog}
       class="link-dialog"
       aria-label={heading}

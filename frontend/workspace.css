@@ -39,9 +39,8 @@
     clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%);
   }
   aside .brand {
-    font-size: 1.9rem;
     margin: 0 0 16px;
-    padding: 27px 10px;
+    padding: 8px 0 14px;
     border-bottom: 1px solid var(--edge);
   }
   .workspace nav button,
@@ -192,11 +191,18 @@ main > .field-panel {
   color: color-mix(in srgb, var(--soft) 72%, transparent);
 }
 .day[aria-current] > span:first-child {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  position: relative;
 }
-.day[aria-current] {
-  border-color: var(--accent);
+.day[aria-current] > span:first-child::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(50% + 0.47em);
+  width: 1.25em;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
 }
 .day[aria-pressed='true'],
 .day[aria-pressed='true']:hover:not(:disabled) {
@@ -205,7 +211,7 @@ main > .field-panel {
   font-weight: 700;
   color: var(--ink);
 }
-.day[aria-pressed='true']:not([aria-current]) {
+.day[aria-pressed='true'] {
   border-color: var(--line);
 }
 .calendar .dates,
@@ -263,6 +269,10 @@ main > .field-panel {
 }
 .entry-list button + button {
   border-top: 1px solid var(--edge);
+}
+.entry-list [aria-current='date'] strong {
+  text-decoration: underline 3px var(--accent);
+  text-underline-offset: 3px;
 }
 .entry-list strong {
   color: var(--ink);
@@ -427,7 +437,7 @@ main > .field-panel {
   box-shadow: var(--relief);
 }
 .journal-tools button:is(:nth-child(3), :nth-child(8), :nth-child(11), :nth-child(13)),
-.visual-tools button:is(:nth-of-type(6), :nth-of-type(11)) {
+.visual-tools button:is([data-action='bullet'], [data-action='rule']) {
   margin-left: 10px;
   position: relative;
   &::before {
@@ -567,6 +577,12 @@ main > .field-panel {
   }
 }
 @media (max-width: 940px) {
+  .workspace aside .brand {
+    padding: 0;
+  }
+  .workspace .brand svg:not(.landscape) {
+    width: 68px;
+  }
   .workspace aside {
     display: grid;
     grid-template-columns: 1fr auto auto auto;
@@ -660,13 +676,6 @@ main > .field-panel {
   .workspace aside {
     padding: 5px 6px;
   }
-  .workspace aside .brand {
-    font-size: 1.4rem;
-    gap: 5px;
-  }
-  .workspace .brand svg {
-    width: 24px;
-  }
   .status {
     font-size: 0.74rem;
     gap: 4px;
@@ -719,15 +728,13 @@ main > .field-panel {
   }
 }
 @media (max-width: 365px) {
-  .workspace .brand svg {
-    display: none;
+  .workspace .brand svg:not(.landscape) {
+    width: 56px;
   }
   .workspace aside {
     gap: 1px;
   }
-  .workspace .brand {
-    font-size: 1.25rem;
-  }
+
   .status {
     max-width: 110px;
   }
@@ -753,7 +760,7 @@ main > .field-panel {
 }
 .journal.large > .journal-rail,
 .journal.large > .resize-handle,
-.large .entry > :not(.heading, .journal-markdown),
+.large .entry > :not(.heading, .journal-markdown, .backlinks),
 .large .journal-markdown > .resize-handle,
 main:has(.journal.large) > footer {
   display: none;
@@ -893,4 +900,78 @@ main:has(.journal.large) > footer {
 }
 .overview .compact-month .day i {
   display: block;
+}
+.grid:not(.weekly) {
+  grid-template-columns: 1.4rem repeat(7, minmax(0, 1fr));
+}
+.grid .week-number {
+  text-align: center;
+  align-self: center;
+  font-size: 0.72rem;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+.workspace .year-day {
+  width: 58px;
+  height: 58px;
+  flex: none;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.workspace button.link-tool {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.workspace button.link-tool:hover {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+.gallery .panel {
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  align-content: start;
+}
+.gallery button,
+.backlinks button {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  max-width: 100%;
+}
+.picture {
+  aspect-ratio: 4/3;
+  background: var(--surface);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+@media (max-width: 600px) {
+  .heading-year {
+    position: absolute;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .workspace .year-day {
+    width: 48px;
+    height: 48px;
+  }
+  .workspace nav button {
+    min-width: 0;
+    font-size: clamp(0.65rem, 2.95vw, 0.75rem);
+  }
+  .workspace nav button:last-child {
+    flex: 1.2;
+  }
+  .workspace .heading {
+    gap: 4px;
+  }
 }

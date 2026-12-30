@@ -1,3 +1,4 @@
+import { Backlinks, linkedNote } from '../References';
 import { TextPreview } from '../TextPreview';
 import { ResizeHandle } from '../ResizeHandle';
 import { useModeSwitch, MarkdownTabs, type MarkdownMode } from '../editor/MarkdownTabs';
@@ -6,6 +7,7 @@ import { afterVisualBlock, standaloneImage, type VisualBlock } from '../editor/v
 import { VisualDiaryTools } from '../editor/VisualDiaryTools';
 import { VisualImageSize } from '../editor/VisualImageSize';
 import { VisualTable } from '../editor/VisualTable';
+import type { ImagePlacement } from '../editor/imageInsert';
 import { render } from 'preact';
 import type { EditorView } from '@codemirror/view';
 import { tablesIn, unsupported } from '../editor/tableSource';
@@ -48,17 +50,6 @@ function selectionForm(source: Note, from: number, to: number): NoteForm {
     to++;
   }
   return { folder: source.folder, selection: { source, from, to } };
-}
-
-function lower(text: string) {
-  return text.toLowerCase();
-}
-
-export function linkedNote(notes: Note[], link: NoteTarget) {
-  if ('id' in link) return notes.find((n) => n.link_id === link.id);
-  const exact = notes.find((n) => n.title === link.title);
-  const matches = notes.filter((n) => lower(n.title) === lower(link.title));
-  return exact ?? (matches.length === 1 ? matches[0] : undefined);
 }
 
 function useTableEditors(
@@ -306,7 +297,10 @@ export function NoteArticle({
             );
           }
         } catch {
-          slot.textContent = alt + ' (nicht verfügbar)';
+          if (active) {
+            slot.classList.add('image-unavailable');
+            slot.textContent = alt + ' (nicht verfügbar)';
+          }
         }
       }
     }
@@ -380,7 +374,7 @@ function VisualNote(
   const [error, fail] = useState('');
   const [resizing, resize] = useState<{ block: VisualBlock; doc: EditorView['state']['doc'] }>();
   const input = useRef<HTMLInputElement>(null);
-  const target = useRef<{ at: number; view: EditorView; doc: EditorView['state']['doc'] }>();
+  const target = useRef<ImagePlacement>();
   const live = useRef(true);
   const [over, setOver] = useState(false);
   useLayoutEffect(
@@ -391,9 +385,9 @@ function VisualNote(
   );
   const reload = () => refresh((n) => n + 1);
 
-  function imageTarget(block?: VisualBlock) {
+  function imageTarget() {
     const view = source();
-    const at = view && afterVisualBlock(view, block);
+    const at = view && afterVisualBlock(view);
     if (!view || at === undefined) {
       fail('Hier lässt sich kein Bild einfügen. Verwende MD bearbeiten.');
       return;
@@ -403,17 +397,17 @@ function VisualNote(
   async function addImage(files: File[], placement: ReturnType<typeof imageTarget>) {
     if (!placement || images.busy) return;
     const { view, at, doc } = placement;
-    await images.insert(
+    await images.append(
       files,
       at,
       () => live.current && source() === view && view.state.doc === doc,
     );
     if (live.current && view.state.doc !== doc) reload();
   }
-  function chooseImage(block?: VisualBlock) {
+  function chooseImage(place: ImagePlacement) {
     fail('');
-    target.current = imageTarget(block);
-    if (target.current) input.current?.click();
+    target.current = place;
+    input.current?.click();
   }
   const image = resizing && standaloneImage(resizing.block);
 
@@ -434,16 +428,18 @@ function VisualNote(
       }}
       onDropCapture={(e) => {
         if (e.target instanceof Element && e.target.closest('.visual-table')) return;
-        e.preventDefault();
-        e.stopPropagation();
-        setOver(false);
         const data = e.dataTransfer;
         const files = data?.files.length
           ? Array.from(data.files)
           : Array.from(data?.items ?? [])
               .map((item) => item.getAsFile())
               .filter((f): f is File => !!f);
-        if (files.length) void addImage(files, imageTarget());
+        if (files.length) {
+          e.preventDefault();
+          e.stopPropagation();
+          setOver(false);
+          void addImage(files, imageTarget());
+        }
       }}
     >
       <input
@@ -455,7 +451,7 @@ function VisualNote(
         onChange={(e) => {
           const files = Array.from(e.currentTarget.files ?? []);
           e.currentTarget.value = '';
-          if (files.length) void addImage(files, target.current);
+          if (files.length && target.current) void images.insert(files, target.current);
           target.current = undefined;
         }}
       />
@@ -469,10 +465,11 @@ function VisualNote(
         openDay={props.openDay}
         source={source}
         write={write}
-        tabMode={account.value.tabMode}
+        account={account}
         imageClipboard={{
           accepts: (id) => props.book.images().some((image) => image.id === id),
-          insert: (files) => void addImage(files, imageTarget()),
+          insert: (files, place) => void images.insert(files, place),
+          choose: chooseImage,
         }}
         renderImage={(host, raw, save, table) => {
           render(<InlineVisualImage table={table} props={props} raw={raw} save={save} />, host);
@@ -502,17 +499,18 @@ function VisualNote(
           );
           return () => render(null, host);
         }}
-        tools={(block, selection, focus, selectedLink) => {
+        tools={(block, selection, focus, selectedLink, formatTools, chooseImage) => {
           const view = source();
           return (
             view && (
               <VisualDiaryTools
-                account={account}
                 view={view}
                 block={block}
                 selection={selection}
+                account={account}
                 focus={focus}
                 selectedLink={selectedLink}
+                formatTools={formatTools}
                 book={props.book}
                 close={reload}
                 chooseImage={chooseImage}
@@ -583,7 +581,7 @@ function RenameFolder({
     dialog.current?.showModal();
   }, []);
   return (
-    <dialog ref={dialog} aria-label="Ordner umbenennen" onClose={close}>
+    <dialog closedby="any" ref={dialog} aria-label="Ordner umbenennen" onClose={close}>
       <form
         class="stack"
         onSubmit={(e) => {
@@ -675,14 +673,6 @@ export function Notes({
   useEffect(() => {
     if (folder !== undefined && !paths.has(folder)) filter(undefined);
   }, [folder, notes]);
-  const links =
-    current &&
-    notes.filter(
-      (n) =>
-        n !== current &&
-        /\[\[|diary-note:/.test(n.body) &&
-        markdown(n.body).targets.some((t) => linkedNote(notes, t)?.id === current.id),
-    );
   function beginEdit(note: NoteForm) {
     setTargetId('');
     fail('');
@@ -1038,14 +1028,7 @@ export function Notes({
               );
             }}
           </NoteEditor>
-          {links?.length ? (
-            <div class="row wrap">
-              <small>Rückverweise</small>
-              {links.map((n) => (
-                <button onClick={() => select(n.id)}>{n.title}</button>
-              ))}
-            </div>
-          ) : null}
+          <Backlinks book={book} target={current.id} note={select} openDay={openDay} />{' '}
         </section>
       ) : (
         !edit && (

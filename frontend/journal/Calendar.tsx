@@ -1,3 +1,4 @@
+import { Fragment } from 'preact';
 import { TextPreview } from '../TextPreview';
 import { useState } from 'preact/hooks';
 import {
@@ -11,9 +12,10 @@ import {
   PenLine,
 } from 'lucide-preact';
 import { type Book, type Field, icons, indicator } from '../database';
-import { date, format, iso, longDate, offset } from '../calendarDates';
+import { date, format, iso, longDate, offset, calendarWeek } from '../calendarDates';
 
 type Props = {
+  backlinks: import('preact').ComponentChildren;
   book: Book;
   month: string;
   day: string;
@@ -62,7 +64,17 @@ function savedPreview() {
   return !matchMedia('(max-width: 780px)').matches;
 }
 
-export function Calendar({ book, month, day, overview, jump, shift, expand, write }: Props) {
+export function Calendar({
+  book,
+  month,
+  day,
+  overview,
+  jump,
+  shift,
+  expand,
+  write,
+  backlinks,
+}: Props) {
   const [selectedMode, setMode] = useState<CalendarMode>(savedMode);
   const [preview, setPreview] = useState(savedPreview);
   const titles = book.noteTitles();
@@ -96,7 +108,7 @@ export function Calendar({ book, month, day, overview, jump, shift, expand, writ
     for (const field of fields) {
       const value = answers.get(key + '/' + field.id);
       if (value) summary.push(field.kind === 'text' ? field.name : meaning(field, value));
-      const symbol = indicator(field, value);
+      const symbol = indicator(field, key > today, value);
       if (symbol) {
         markers.push(symbol);
         labels.push(meaning(field, value));
@@ -104,7 +116,7 @@ export function Calendar({ book, month, day, overview, jump, shift, expand, writ
     }
     const label = [
       longDate.format(date(key)),
-      ...(text ? ['Rückblick vorhanden'] : []),
+      ...(text ? ['Tagesnotizen vorhanden'] : []),
       ...labels,
       ...(summary.length && !labels.length ? ['Feldantwort vorhanden'] : []),
     ].join(', ');
@@ -120,7 +132,12 @@ export function Calendar({ book, month, day, overview, jump, shift, expand, writ
   const filled = days.filter((item) => item.inside && (item.text || item.summary.length));
   const move = (n: number) => (week ? jump(offset(day, n * 7)) : shift(n));
   const title = week
-    ? format(start, { day: 'numeric', month: 'short' }) + ' – ' + longDate.format(date(end))
+    ? 'KW ' +
+      calendarWeek(day) +
+      ' · ' +
+      format(start, { day: 'numeric', month: 'short' }) +
+      ' – ' +
+      longDate.format(date(end))
     : format(first, { month: 'long', year: 'numeric' });
   const controls = (
     <div class="row calendar-controls">
@@ -144,38 +161,41 @@ export function Calendar({ book, month, day, overview, jump, shift, expand, writ
   );
   const grid = (
     <div class={'grid' + (week ? ' weekly' : overview && !preview ? ' compact-month' : '')}>
+      {!week && <b class="week-number">KW</b>}
       {weekdays.map((d) => (
         <b key={d}>{d}</b>
       ))}
       {days.map(({ key, label, markers, text, summary, inside }, i) => (
-        <button
-          key={key}
-          class={'day' + (inside ? '' : ' outside')}
-          title={label}
-          aria-label={label}
-          aria-pressed={key === day}
-          aria-current={key === today ? 'date' : undefined}
-          onClick={() => jump(key)}
-        >
-          <span>
-            {week && weekdays[i] + ' '}
-            {date(key).getDate()}
-          </span>
-          <small>
-            {markers.slice(0, 3).join('')}
-            {markers.length > 3 && '+'}
-          </small>
-          {text ? (
-            <i aria-hidden="true" />
-          ) : (
-            summary.length > 0 && !markers.length && <i class="field-dot" aria-hidden="true" />
-          )}
-          {overview && (week || preview) && (
-            <span class="day-preview">
-              <TextPreview source={text} titles={titles} fallback={summary.join(' · ')} />
+        <Fragment key={key}>
+          {!week && i % 7 === 0 && <span class="week-number">{calendarWeek(key)}</span>}
+          <button
+            class={'day' + (inside ? '' : ' outside')}
+            title={label}
+            aria-label={label}
+            aria-pressed={key === day}
+            aria-current={key === today ? 'date' : undefined}
+            onClick={() => jump(key)}
+          >
+            <span>
+              {week && weekdays[i] + ' '}
+              {date(key).getDate()}
             </span>
-          )}
-        </button>
+            <small>
+              {markers.slice(0, 3).join('')}
+              {markers.length > 3 && '+'}
+            </small>
+            {text ? (
+              <i aria-hidden="true" />
+            ) : (
+              summary.length > 0 && !markers.length && <i class="field-dot" aria-hidden="true" />
+            )}
+            {overview && (week || preview) && (
+              <span class="day-preview">
+                <TextPreview source={text} titles={titles} fallback={summary.join(' · ')} />
+              </span>
+            )}
+          </button>
+        </Fragment>
       ))}
     </div>
   );
@@ -186,7 +206,12 @@ export function Calendar({ book, month, day, overview, jump, shift, expand, writ
         .slice()
         .reverse()
         .map(({ key, text, summary }) => (
-          <button key={key} aria-pressed={key === day} onClick={() => jump(key)}>
+          <button
+            key={key}
+            aria-current={key === today ? 'date' : undefined}
+            aria-pressed={key === day}
+            onClick={() => jump(key)}
+          >
             <strong>{shortDate.format(date(key))}</strong>
             <TextPreview source={text} titles={titles} fallback={summary.join(' · ')} />
           </button>
@@ -216,8 +241,8 @@ export function Calendar({ book, month, day, overview, jump, shift, expand, writ
           <details>
             <summary>Kalenderzeichen</summary>
             <p>
-              Der Rahmen markiert heute, die Fläche die Auswahl. Ein Strich steht für einen
-              Rückblick, ein Punkt für Antworten ohne Zeichen und ein + für weitere Zeichen.
+              Heute ist unterstrichen, die Auswahl hinterlegt. Ein Strich am unteren Rand steht für
+              Tagesnotizen, ein Punkt für Antworten ohne Zeichen und ein + für weitere Zeichen.
             </p>
             {fields.flatMap((f) =>
               [f.yes, f.no, f.archived ? '' : f.empty_icon].map(
@@ -287,7 +312,7 @@ export function Calendar({ book, month, day, overview, jump, shift, expand, writ
           <div>
             <h2>{longDate.format(date(day))}</h2>
             <small>
-              {format(day, { weekday: 'long' })}
+              {format(day, { weekday: 'long' })} · KW {calendarWeek(day)}
               {day === today ? ' · Heute' : ''}
             </small>
           </div>
@@ -308,6 +333,7 @@ export function Calendar({ book, month, day, overview, jump, shift, expand, writ
             );
           })}
           {!body.trim() && !values.size && <p>Noch kein Eintrag für diesen Tag.</p>}
+          {backlinks}
           <button onClick={write}>
             <PenLine />
             Im Tagebuch öffnen

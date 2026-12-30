@@ -8,6 +8,7 @@ function Edit({ book, field, done }: { book: Book; field?: Field; done: () => vo
   const [name, setName] = useState(field?.name ?? '');
   const [yes, setYes] = useState(field?.yes ?? '');
   const [no, setNo] = useState(field?.no ?? '');
+  const [futureOnly, setFutureOnly] = useState(!field?.empty_all_days);
   const [empty, setEmpty] = useState(field?.empty_icon ?? '');
 
   return (
@@ -23,6 +24,7 @@ function Edit({ book, field, done }: { book: Book; field?: Field; done: () => vo
               kind,
               yes,
               no: kind === 'choice' ? no : '',
+              empty_all_days: kind === 'choice' && !futureOnly ? 1 : 0,
               empty_icon: kind === 'choice' ? empty : '',
             },
             field?.id,
@@ -64,6 +66,16 @@ function Edit({ book, field, done }: { book: Book; field?: Field; done: () => vo
         {kind === 'choice' && <IconPicker label="Bei Nein" value={no} choose={setNo} />}
         {kind === 'choice' && <IconPicker label="Falls leer" value={empty} choose={setEmpty} />}
       </div>
+      {kind === 'choice' && empty && (
+        <label class="row">
+          <input
+            type="checkbox"
+            checked={futureOnly}
+            onChange={(e) => setFutureOnly(e.currentTarget.checked)}
+          />
+          „Offen“ nur für zukünftige Tage anzeigen
+        </label>
+      )}
       <div class="row">
         <button class="primary" disabled={!name.trim()}>
           Feld speichern

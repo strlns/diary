@@ -44,7 +44,7 @@ privaten Ordner an. Die Wiederherstellung des Nutzer-Backups erfolgt getrennt.
 
 Am 29.12.2026 mit isolierten Konten in Chrome geprüft. Der lokale Scan mit
 axe-core 4.7.0 aus dem npm-Cache lief bei 1400 × 820 und 375 × 820 Pixeln.
-Geprüft wurden Login, Tresoreinrichtung, visueller Tagesrückblick, Lesen,
+Geprüft wurden Login, Tresoreinrichtung, visuelle Tagesnotizen, Lesen,
 Markdown-Notiz, Verschiebedialog, visuelle Notiz und Profil. Die Regeln
 für WCAG 2.0 und 2.1 A/AA sowie Best Practices meldeten zunächst eine
 fehlende Hauptüberschrift beim Login, eine übersprungene Ebene in der
@@ -137,7 +137,7 @@ beschreibt den Umfang und die offenen Prüfungen am Hostingziel.
 
 ## Ordner, Passwörter und Offline-Build
 
-- Die Browserprüfungen benennen einen übergeordneten Ordner bei offenem Editor um, schreiben anschließend weiter und prüfen beide Pins nach erneutem Entsperren. Der Test für Notizlinks prüft auch den aktuellen Titel im Tagesrückblick.
+- Die Browserprüfungen benennen einen übergeordneten Ordner bei offenem Editor um, schreiben anschließend weiter und prüfen beide Pins nach erneutem Entsperren. Der Test für Notizlinks prüft auch den aktuellen Titel in den Tagesnotizen.
 - Die Datumstests prüfen die Grenze zwischen `1.1` und `1.1.`, die Position des visuellen Editors und die Auswahl der zweiten Variante im Markdown-Editor. Bei zwei identischen Kalenderlinks wird mit emuliertem Touch nur das zweite Ziel geändert. Die Textauswahl legt der Test programmatisch an.
 - Die Touch-Tests prüfen das Linkmenü auch bei unterdrücktem `click` auf dem Textlink sowie die Datumsaktion bei einer rückwärts markierten zweiten Datumsangabe weit unten im Text. Sie messen den Leistenrand während des Scrollens, den Seitenwechsel, Ausblenden und Wiedererscheinen sowie den DOM-Treffer vor einem Tap per Bildschirmkoordinaten. Zusätzlich werden internes Scrollen des Markdown-Textfelds und der Seitenwechsel am visuellen Cursor geprüft.
 - Der Test verändert Höhe und Versatz des Visual Viewport in Chrome mit Touch-Emulation, teilweise ohne Ereignis. Die native Tastaturanimation und eine Überdeckung durch das Kopiermenü bleiben auf iPhone und Android zu prüfen. [Geräteprüfung und Quellen](MOBILE-VORSCHLAEGE.md#abnahme-auf-physischen-geräten)
@@ -145,7 +145,7 @@ beschreibt den Umfang und die offenen Prüfungen am Hostingziel.
 - Die Navigationsprüfung folgt einem Kalenderlink aus einer Notiz, prüft die Zurück-Schaltfläche und Browser-Zurück und -Vorwärts und prüft nach erneutem Entsperren, dass der frühere Verlauf keinen alten Notizkontext öffnet.
 - Die Editorprüfung kontrolliert die Tab-Reihenfolge, die Altersgrenze von zwei lokalen Kalendertagen und die gespeicherten Profileinstellungen nach einem Reload.
 - Der Linktest kontrolliert ausgehende Browseranfragen aus der Lese- und visuellen Ansicht auf einen fehlenden Referer, prüft blockierte Fremdbilder und ruft das lokal ausgelieferte Favicon ab.
-- Der Passworttest prüft ein falsches Tresor-Passwort, beide Wechsel, die erneute Anmeldung und den erhaltenen Tagesrückblick. Die Testseite überwacht Anfragen auf das Tresor-Passwort. Der API-Test prüft CSRF und die Mindestlänge beim Login-Passwortwechsel.
+- Der Passworttest prüft ein falsches Tresor-Passwort, beide Wechsel, die erneute Anmeldung und die erhaltenen Tagesnotizen. Die Testseite überwacht Anfragen auf das Tresor-Passwort. Der API-Test prüft CSRF und die Mindestlänge beim Login-Passwortwechsel.
 - Der Testserver setzt 481 Sekunden für den Tresor. `python3 tests/password.py` prüft abweichende Login-Zeitlimits, den Abbruch vor dem Löschen, die Entfernung von Profil, Tresor und Bildordner sowie die Vergabe einer neuen Konto-ID.
 - Der Offline-Build mit leerem npm-Cache und leerem Composer-Verzeichnis erzeugte auf macOS mit Node 24 dieselben Assets. `tests/vendor.test.mjs` verifiziert alle Archive einschließlich der optionalen Plattformpakete. Andere Betriebssysteme wurden nicht ausgeführt.
 
@@ -166,6 +166,19 @@ Ordnerübernahme und den Ausgangstext nach einem Reload. Die Testdatei
 enthält Windows-Zeilenumbrüche und ein Emoji.
 
 ## Bilder und verschachtelte Listen
+
+Der Chrome-Test für die Bild-Zwischenablage prüft das Einfügen am Cursor
+in „Visuell“ und „MD bearbeiten“ sowie den Bild-Button in „Visuell“.
+Beim nativen Ausschneiden liest er PNG und Markdown-Verweis aus der
+Zwischenablage. Bei einem abgelehnten Schreibvorgang bleibt das Bild in der
+Notiz. Der Test kopiert in eine zweite Notiz, fügt separat ein PNG ohne
+Verweis ein und prüft nach dem Neuladen Alternativtext und Anzeigegröße.
+Desktop-Ziehen und Rückgängig werden mit dem Browser-Zeigegerät geprüft.
+Ein gültiger Verweis ohne Anhang erscheint als Platzhalter.
+
+```sh
+npx --no-install playwright test tests/ui.spec.ts -g 'note images insert|visual diary tools'
+```
 
 Die Playwright-Tests verwenden erzeugte JPEG-Daten und das lokale PNG-Icon.
 Sie prüfen Dateidialog, Ablehnung eines falsch benannten SVG, Drag & Drop,
@@ -228,7 +241,7 @@ Ein weiterer PATCH erweitert die Datei auf 8192 Seiten. Bei 390 Pixel Breite
 bleibt eine abgewiesene Eingabe kopierbar. Nach erneutem Laden ist der
 letzte gültige Text vorhanden.
 
-## Größenvergleich für Tagesrückblicke
+## Größenvergleich für Tagesnotizen
 
 `node --test tests/entry.test.mjs tests/crypto.test.mjs` prüft mit
 synthetischen SQLite-Daten unter Node 24 die Containergrenzen, UTF-8,
@@ -253,7 +266,7 @@ auf Mobilgeräten und keine Verringerung des Energieverbrauchs.
 
 `npm run bench` verwendet den letzten Produktionsbuild.
 
-Je Größe drei einzelne Zeichenwechsel im selben Tagesrückblick. Zusätzliche
+Je Größe drei einzelne Zeichenwechsel in denselben Tagesnotizen. Zusätzliche
 synthetische Markdown-Dateien vergrößern die Datenbank. Die Spalten zeigen
 die vollständige Dateigröße mit beiden Formaten, den neuen Request-Body ohne
 HTTP-Header und die Medianzeiten des neuen Verfahrens. Die lokale Zeit beginnt
@@ -339,7 +352,7 @@ Die Tests für Tabellenlinks ändern einzelne gleichlautende Ziele und prüfen
 Web-, Tages- und Notizlinks. Weitere Fälle prüfen optionale Köpfe, Fett und
 Kursiv per Tastenkürzel, Listenpunkte und Zitate sowie unveränderte Codebeispiele.
 Der Bildtest fügt einen Anhang in eine leere Zelle ein und prüft die begrenzte
-Anzeigegröße und den Alternativtext in Notizen und Tagesrückblick. Der Touch-Test
+Anzeigegröße und den Alternativtext in Notizen und Tagesnotizen. Der Touch-Test
 scrollt bis zur vierten Spalte und verkleinert die Ansicht von 390 × 844 auf
 390 × 430 Pixel. Er prüft Fokus, Hinzufügen, Löschen und Rückgängig.
 
@@ -356,6 +369,23 @@ zweiten Animationsframe inklusive Playwright-Laufzeit lag das 95. Perzentil
 auf dem Apple M1 Pro in Chrome bei 49 ms. Zielwert unter 100 ms.
 
 ## Visueller Reiter
+
+Die Chrome-Tests mit isolierten Konten prüfen eine Aufzählung aus
+eingerücktem Klartext bei 390 × 844 Pixeln. Sie prüfen das Entfernen der
+Einrückung beim Umwandeln, das schrittweise Ausrücken, Rückgängig und den
+gespeicherten Stand nach dem Neuladen. Bei einer Teilmarkierung mit weichen
+und harten Markdown-Zeilenumbrüchen bleiben die umliegenden Zeilen außerhalb
+der Liste und Fettformatierung bleibt erhalten.
+
+Für die Listenkürzel sind Aufzählung, Nummerierung, Fortsetzen und Beenden
+mit Enter sowie Rückgängig abgedeckt. Bei 375 × 820 Pixeln prüft der Test
+Link, Zahnrad und Hilfe, die Fokusrückgabe und den im Profil gespeicherten
+Schalter. Der bestehende Werkzeugtest deckt Linkdialog und Datumsauswahl ab.
+Die Mobilgrößen sind in Chrome simuliert.
+
+```sh
+npx --no-install playwright test tests/ui.spec.ts -g 'visual list|visual diary tools|editor preferences persist'
+```
 
 ```sh
 composer build
@@ -381,12 +411,12 @@ eine verschachtelte Aufgabe, die Korrektur von markiertem Text und das Einfügen
 einer lokalen PNG-Datei mit Undo und Redo nach dem Moduswechsel. Der Test
 setzt die Auswahl per DOM und simuliert die Textkomposition über das Chrome
 DevTools Protocol. „empty visual“ prüft den Fokus beim Klick unter die erste
-Zeile im Tagesrückblick und in einer leeren Notiz.
+Zeile in den Tagesnotizen und in einer leeren Notiz.
 
 Auf iOS und Android mit der jeweiligen Bildschirmtastatur
 Text korrigieren, eine Auswahl verschieben, verschachtelte Aufgaben
 bearbeiten, ein Foto einfügen und nach einem Moduswechsel Undo prüfen.
-In Notizen und Tagesrückblick zwischen „Visuell“ und „MD bearbeiten“
+In Notizen und Tagesnotizen zwischen „Visuell“ und „MD bearbeiten“
 wechseln und ohne weiteren Tipp in den Text weiterschreiben. Bei einem
 schnellen Wechsel in ein anderes Feld muss der Fokus dort bleiben.
 
@@ -396,7 +426,7 @@ prüft, dass der Editor die Cursorposition wiederherstellt, die Seite an der
 Leseposition bleibt und der Editor beim Wechsel zu Notizen noch vor dem
 Entfernen aus dem DOM den Fokus abgibt.
 
-Auf einem iPhone in Safari zusätzlich einen langen Tagesrückblick und eine
+Auf einem iPhone in Safari zusätzlich lange Tagesnotizen und eine
 Notiz abwechselnd visuell bearbeiten. Nach einem Fokuswechsel bei offener
 Tastatur hochscrollen und loslassen. Die Seite soll nach dem Ausrollen
 stehen bleiben. Mehrmals mit aktiver Textauswahl zwischen beiden Ansichten
@@ -412,3 +442,26 @@ Tagesdetail prüfen sie den Notizverweis. Im Tagesdetail vergleichen sie
 außerdem den Text nach einer Umbenennung samt eigenem Linktext, Zeilenumbrüchen,
 Leerzeilen, Weblink und Inline-Code. Der Schalter „Vorschau“ gilt nur für
 Monatskacheln. Die Tests verwenden Chrome mit Desktop- und Mobilgröße.
+
+## Tagesnotizen, Bilder und Einfügen
+
+Am 31.12.2026 mit isolierten Konten in Chrome geprüft. „desktop“ und
+„mobile“ prüfen „Offen“ heute und morgen, die Umstellung pro Feld,
+erneutes Entsperren und frühere Antworten. „year day routes“ prüft den
+Unterstrich für heute mit und ohne Auswahl, ISO-Wochen am Jahreswechsel,
+Tag 366 sowie Rückverweise zwischen Notiz, Tagesnotizen und Kalender.
+„workspace history“ prüft Browsernavigation und Sperren. Die URL kann
+Modul, Notiz-UUID oder Jahr und Tagesnummer im Browserverlauf hinterlassen.
+
+„paste choice“ prüft die erste Auswahl, HTML-Struktur, ausbleibende
+Fremdabrufe, Klartext und den Wechsel über das Zahnrad. „empty table alone“
+prüft Löschen, Rückgängig und erneutes Löschen mit anschließendem Neuladen.
+„gallery pages“ öffnet 21 lokale Testbilder auf zwei Seiten und folgt bei
+375 Pixeln Breite dem Link zur Quellnotiz.
+
+Die Mobilprüfungen verwenden Chrome mit verkleinertem Fenster oder
+Touch-Emulation. Die Abnahme auf physischen Geräten steht aus.
+
+„visual list shortcuts“ prüft bei 375 Pixeln Breite Klicks im Dialog,
+Außenklick und Escape, verworfene Einstellungen und den Fokus im Editor.
+Der Ersatz für Browser ohne natives `closedby` wurde nicht auf Altgeräten geprüft.

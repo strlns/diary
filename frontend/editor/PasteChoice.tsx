@@ -1,0 +1,52 @@
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { AccountProfile } from '../Profile';
+import { message } from '../common';
+
+export function PasteChoice({
+  account,
+  finish,
+}: {
+  account: AccountProfile;
+  finish: (formatted?: boolean) => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [busy, block] = useState(false);
+  const [error, fail] = useState('');
+  useLayoutEffect(() => dialog.current!.showModal(), []);
+  async function choose(formatted: boolean) {
+    block(true);
+    try {
+      if (account.ready)
+        await account.save({ ...account.value, pasteMode: formatted ? 'formatted' : 'plain' });
+      if (dialog.current?.isConnected) finish(formatted);
+    } catch (e) {
+      fail(message(e));
+      block(false);
+    }
+  }
+  return (
+    <dialog
+      closedby="any"
+      ref={dialog}
+      aria-label="Einfügen"
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy) finish();
+      }}
+    >
+      <h2>Wie möchtest du künftig einfügen?</h2>
+      {error && <p role="alert">{error}</p>}
+      <div class="row wrap">
+        <button disabled={busy} onClick={() => choose(true)}>
+          Mit Formatierung
+        </button>
+        <button disabled={busy} onClick={() => choose(false)}>
+          Ohne Formatierung
+        </button>
+        <button class="plain" disabled={busy} onClick={() => finish()}>
+          Abbrechen
+        </button>
+      </div>
+    </dialog>
+  );
+}

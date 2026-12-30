@@ -32,24 +32,24 @@ und dessen Anhänge. Das Serverbackup umfasst auch die Profile.
 
 ## Bedienung
 
-Nach der Anmeldung und dem ersten Entsperren öffnet sich der heutige
-Tagesrückblick. Sperrst du den Tresor oder sperrt er sich automatisch,
+Ohne Direktlink öffnen sich die heutigen Tagesnotizen. Sperrst du den Tresor oder sperrt er sich automatisch,
 kehrst du nach dem Entsperren im selben Tab zur letzten Ansicht zurück.
 Das gilt auch für den gewählten Tag, die geöffnete Notiz und den
 Editor-Modus. Der Leseschutz älterer Einträge hat Vorrang. Fehlt die
-Notiz inzwischen, öffnet sich die normale Notizansicht. Die Auswahl
-bleibt nur im Arbeitsspeicher des Tabs und verfällt beim Neuladen,
-bei der Abmeldung oder wenn die Anmeldung abläuft.
+Notiz inzwischen, öffnet sich die normale Notizansicht. Der Editor-Modus bleibt nur bis zum Neuladen oder Abmelden im Tab.
+Die Adresse enthält nach dem `#` die Ansicht und ggf. eine Notiz-UUID oder
+Jahr und Tag im Jahr (`#/tagebuch/2024-060` für den 29. Februar).
+Diese Angaben können im Browserverlauf bleiben.
 
 Das Symbol neben den Tagespfeilen vergrößert die Schreibfläche.
 Auf dem Desktop lässt sich die Breite des Kalenders und der Notizliste
-sowie die Höhe des Tagesrückblicks am Griff ändern. Ziehen oder Pfeiltasten
+sowie die Höhe der Tagesnotizen am Griff ändern. Ziehen oder Pfeiltasten
 ändern die Größe, Doppelklick oder Enter setzen sie zurück. Der Browser
 speichert nur die Maße lokal für alle Konten auf diesem Gerät.
 
 - Im „Tagebuch“ blätterst du mit den Pfeilen am Tagesformular von Tag zu Tag.
   Im kleinen Monatskalender bleibt beim Blättern der ausgewählte Tag erhalten.
-  Der Rahmen markiert heute, die ausgefüllte Kachel die Auswahl.
+  Der Strich unter der Tageszahl markiert heute, die ausgefüllte Kachel die Auswahl.
   „Kalenderzeichen“ erklärt die eigenen Symbole.
 - Unter „Kalender“ kannst du den Monat, eine Woche oder eine Liste der Tage
   mit Einträgen ansehen. Der Browser merkt sich die letzte Ansicht.
@@ -59,15 +59,16 @@ speichert nur die Maße lokal für alle Konten auf diesem Gerät.
   einen Verweis. Ein Klick in die Kachel wählt den Tag aus.
   Wähle einen Tag für die Vorschau und wechsle mit
   „Im Tagebuch öffnen“ direkt zum Tagesformular.
+- „Bilder“ zeigt bis zu 20 Anhänge pro Seite mit Links zu ihren Fundstellen.
 - Unter „Felder“ die sechs Startfelder anpassen, sortieren, ergänzen oder
-  archivieren. „Falls leer“ zeigt bei unbeantworteten aktiven Ja/Nein-Fragen das gewählte Zeichen, auch an Tagen ohne Eintrag. Es wird keine Antwort angelegt. Unter „Alle Emojis“ stehen die lokalen Unicode-18-Daten mit Suche und Kategorien bereit. Die Darstellung hängt von den installierten Schriften ab. „Offen“ entfernt die Antwort, „Nein“ ist eine eigene Antwort.
+  archivieren. „Falls leer“ zeigt bei offenen Ja/Nein-Fragen das gewählte Zeichen standardmäßig erst ab morgen. Die Anzeige für alle Tage kannst du je Feld aktivieren. Diese Auswahl benötigt Tresorschema 8. Es wird keine Antwort angelegt. Unter „Alle Emojis“ stehen die lokalen Unicode-18-Daten mit Suche und Kategorien bereit. Die Darstellung hängt von den installierten Schriften ab. „Offen“ entfernt die Antwort, „Nein“ ist eine eigene Antwort.
   Zeichen drücken die eigene Konfiguration aus. Es gibt keine Gesundheitswertung.
   Archivierte Antworten bleiben am ursprünglichen Tag sichtbar. Umbenennen und
   Symboländerungen gelten rückwirkend. Für Typwechsel ein neues Feld anlegen.
 - „Notizen“ durchsucht Titel und Inhalte lokal. Beim Anlegen und Umbenennen
   lässt sich ein bestehender oder ein neuer Ordner auswählen. Notizlinks
-  behalten ihr Ziel bei einer Umbenennung. Rückverweise erscheinen unter der
-  Notiz. Die Ordnerauswahl kann auch gezielt Notizen ohne Ordner anzeigen.
+  behalten ihr Ziel bei einer Umbenennung. Rückverweise zeigen in Notizen,
+  Tagesnotizen und Kalenderdetails die verlinkenden Notizen und Tage. Die Ordnerauswahl kann auch gezielt Notizen ohne Ordner anzeigen.
   Die Auswahl eines Treffers behält die Filter bei. Rohes HTML erscheint als
   Text, externe Bilder als Beschreibung.
   Externe HTTP(S)-Links werden erst beim Anklicken geöffnet.
@@ -101,7 +102,11 @@ Dateien anschließend nicht mehr öffnen.
 ### Schreiben in Notizen
 
 Das Fragezeichen rechts an der Werkzeugleiste öffnet die Schreibhilfe.
-Notizen und Tagesrückblicke starten in „Visuell“. Unter **Profil und Farben**
+Beim ersten Einfügen in „Visuell“ wählst du mit oder ohne Formatierung.
+Die Wahl lässt sich am Zahnrad und im Profil ändern. Markdown, Codeblöcke
+und Tabellenzellen übernehmen Klartext.
+
+Notizen und Tagesnotizen starten in „Visuell“. Unter **Profil und Farben**
 kannst du „Markdown“ als Standardeditor auswählen. Der Standard steht
 jeweils links, „Lesen“ rechts. Tagebucheinträge, die älter als zwei
 Kalendertage sind, öffnen sich standardmäßig schreibgeschützt. Deaktiviere
@@ -109,7 +114,7 @@ die Option im Profil, wenn du einen älteren Eintrag bearbeiten möchtest.
 Die App merkt sich die zuletzt bearbeitete Notiz-ID im verschlüsselten
 Tresor (Schema 7). Vorherige App-Versionen können diesen Stand nicht mehr öffnen.
 „Visuell“ (Beta) zeigt Notizen in einer durchgehenden Schreibfläche.
-Der Tagesrückblick im Tagebuch bietet ebenfalls „Lesen“, „MD bearbeiten“
+Die Tagesnotizen im Tagebuch bieten ebenfalls „Lesen“, „MD bearbeiten“
 und „Visuell“. Beim Wechsel zwischen „Visuell“ und „MD bearbeiten“ erhält
 die neue Schreibfläche den Fokus. Die App speichert weiterhin Markdown im
 vorhandenen Eintrag.
@@ -246,7 +251,7 @@ direkter Texteingabe geschützt. Für komplexe Formatierungen nutze
 „MD bearbeiten“. Beim Einfügen in Zellen übernimmt die App nur Klartext.
 
 In einer leeren Zelle fügt das Bildsymbol ein verschlüsseltes Bild ein.
-Das gilt auch im Tagesrückblick. Während der Verarbeitung siehst du einen
+Das gilt auch in den Tagesnotizen. Während der Verarbeitung siehst du einen
 Platzhalter. Lass die Tabelle bis zum Einfügen geöffnet. Über das Symbol
 am Bild änderst du Alternativtext und Anzeigegröße. Tabellenbilder sind
 auf 144 × 144 Pixel begrenzt. Auf schmalen Bildschirmen können sie kleiner

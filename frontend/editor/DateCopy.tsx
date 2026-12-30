@@ -161,7 +161,16 @@ export function DateCopy({
           Beibehalten
         </button>
       )}
-      <dialog class="preferences" ref={dialog} aria-label="Zeitraum anpassen">
+      <dialog
+        closedby="any"
+        onCancel={(e) => {
+          e.preventDefault();
+          close();
+        }}
+        class="preferences"
+        ref={dialog}
+        aria-label="Zeitraum anpassen"
+      >
         <h2>{pasted ? 'Daten anpassen' : 'Zeitraum kopieren'}</h2>
         <p>
           {items.length} Daten · {writtenDate(first)} – {writtenDate(last)}

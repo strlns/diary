@@ -91,6 +91,7 @@ export function NoteImport({
   const count = results?.filter((result) => !result.reason).length ?? 0;
   return (
     <dialog
+      closedby="any"
       class="link-dialog note-import"
       aria-label="Markdown-Import"
       ref={dialog}

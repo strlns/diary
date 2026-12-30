@@ -154,3 +154,15 @@ test('Selected dates and linked continuations retain their calendar day', async 
   assert.equal(readDate(last, today).date.getFullYear(), 2031);
   assert.equal(listSuggestion(['- ' + last + ': Test'], today).text, '01.01.: ');
 });
+
+test('ISO weeks and ordinal days include leap days and ignore daylight saving time', async () => {
+  const { calendarWeek, ordinal } = await import('../frontend/calendarDates.ts');
+  assert.equal(ordinal('2024-01-01'), 1);
+  assert.equal(ordinal('2024-02-29'), 60);
+  assert.equal(ordinal('2024-07-01'), 183);
+  assert.equal(ordinal('2024-12-31'), 366);
+  assert.equal(ordinal('2026-12-31'), 365);
+  assert.equal(calendarWeek('2024-12-30'), 1);
+  assert.equal(calendarWeek('2027-01-01'), 53);
+  assert.equal(calendarWeek('2027-01-04'), 1);
+});

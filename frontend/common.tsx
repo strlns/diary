@@ -1,3 +1,4 @@
+import logo from './diary-logo.svg?raw';
 import { linkPrivacy } from './linkPrivacy';
 import { useState } from 'preact/hooks';
 import { Eye, EyeOff, KeyRound, RefreshCw } from 'lucide-preact';
@@ -22,23 +23,9 @@ export function LicenseLinks() {
   );
 }
 
+// Static SVG bundled with the app, never user content.
 export function Brand() {
-  return (
-    <div class="brand">
-      <svg
-        viewBox="0 0 34 32"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.8"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M17 8Q11 3 2 5v21q9-2 15 3 6-5 15-3V5Q23 3 17 8Zm0 0v21" />
-        <path d="M22 6v11l3-2.5 3 2.5V4.5Z" fill="currentColor" stroke="none" />
-      </svg>
-      diary
-    </div>
-  );
+  return <div class="brand" dangerouslySetInnerHTML={{ __html: logo }} />;
 }
 
 export function UpdateNotice({ reload }: { reload: () => void }) {

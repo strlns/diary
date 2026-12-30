@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 const panes = {
   calendar: ['Kalenderbreite', 310, 540],
   register: ['Breite der Notizliste', 270, 500],
-  paper: ['Höhe des Tagesrückblicks', 200, 1400],
+  paper: ['Höhe der Tagesnotizen', 200, 1400],
 } as const;
 
 // Only numeric layout preferences are stored. No account or document identifiers.

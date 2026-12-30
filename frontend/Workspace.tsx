@@ -1,3 +1,4 @@
+import { Gallery } from './Gallery';
 import { format } from './calendarDates';
 import { PasswordChange } from './PasswordChange';
 import { changeLoginPassword } from './api';
@@ -14,6 +15,7 @@ import {
   Download,
   FileText,
   HardDrive,
+  Images,
   LockKeyhole,
   LogOut,
   SlidersHorizontal,
@@ -27,7 +29,8 @@ import type { User } from './api';
 import type { PageState } from './pages';
 import { Sync } from './sync';
 import { Fields } from './journal/Fields';
-import { linkedNote, Notes } from './notes/Notes';
+import { Notes } from './notes/Notes';
+import { linkedNote } from './References';
 import { Journal } from './journal/Journal';
 import {
   backupFile,
@@ -66,6 +69,7 @@ const pages = {
   Tagebuch: BookOpen,
   Notizen: FileText,
   Kalender: CalendarDays,
+  Bilder: Images,
   Felder: SlidersHorizontal,
   Sicherung: HardDrive,
 };
@@ -506,6 +510,7 @@ export function Workspace({
               large={large}
               enlarge={enlarge}
               overview={page === 'Kalender'}
+              chooseNote={(id) => chooseNote(id, account.value.defaultEditor)}
               showCalendar={() => navigate('Kalender')}
               writeDay={() => navigate('Tagebuch')}
               book={book}
@@ -543,13 +548,21 @@ export function Workspace({
               rememberNote={nav.rememberNote}
             />
           )}
+          {page === 'Bilder' && (
+            <Gallery
+              book={book}
+              csrf={csrf}
+              note={(id) => chooseNote(id, account.value.defaultEditor)}
+              openDay={openDay}
+            />
+          )}
           {page === 'Felder' && <Fields book={book} />}
           {page === 'Sicherung' && (
             <section class="panel stack">
               <h2>Verschlüsseltes Backup</h2>
               <p>
-                Enthält alle Notizen, Bildanhänge, Tagesrückblicke, Felder und Antworten. Bewahre
-                die Datei getrennt vom Tresor-Passwort auf.
+                Enthält alle Notizen, Bildanhänge, Tagesnotizen, Felder und Antworten. Bewahre die
+                Datei getrennt vom Tresor-Passwort auf.
               </p>
               {book.images().length > 0 && (
                 <small>

@@ -4,7 +4,7 @@
 
 ## Was die Nutzerin oder der Nutzer erleben soll
 
-In einem langen Tagesrückblick „Montag, 28.12.2026“ markieren. Bei Touch oder Stift erscheint **Mit Tagebuch verlinken** als kontrastreiche Leiste am weiter entfernten sichtbaren Rand. Sie bleibt an genau diese Auswahl gebunden. Mit der Maus erscheint die Aktion direkt an der Auswahl. Der bestätigte Link bewahrt den Text und verweist auf den 28. Dezember 2026.
+In langen Tagesnotizen „Montag, 28.12.2026“ markieren. Bei Touch oder Stift erscheint **Mit Tagebuch verlinken** als kontrastreiche Leiste am weiter entfernten sichtbaren Rand. Sie bleibt an genau diese Auswahl gebunden. Mit der Maus erscheint die Aktion direkt an der Auswahl. Der bestätigte Link bewahrt den Text und verweist auf den 28. Dezember 2026.
 
 **Verbindlich ist die Bewegung.** Schreibvorschläge folgen dem Cursor, die Touch-Leiste dem sichtbaren Rand. Beim Scrollen, Ausrollen, Bewegen der Auswahlgriffe und beim Einblenden der Tastatur die aktuelle Auswahl laufend prüfen. Niemand soll zum Vorschlag scrollen müssen. Die App scrollt beim Anzeigen oder Nachführen auch nicht selbst.
 
@@ -119,7 +119,7 @@ Die lokale Lösung misst synchron pro Frame. [Floating UI](https://floating-ui.c
 
 ### Reihenfolge für die nächste Bearbeitung
 
-1. **Ist-Zustand sichern.** Den gemeldeten Fall mit einer langen, lokalen Testnotiz und einem Tagesrückblick reproduzieren. Jeweils dieselbe Datumsangabe am Anfang und weit unten verwenden. Den letzten Tap absichtlich an einer anderen Stelle setzen. Die zweite Angabe nativ markieren, sobald sie gut sichtbar ist. Vor jedem weiteren Scrollen den Bildschirm und die Geometrie prüfen.
+1. **Ist-Zustand sichern.** Den gemeldeten Fall mit einer langen, lokalen Testnotiz und langen Tagesnotizen reproduzieren. Jeweils dieselbe Datumsangabe am Anfang und weit unten verwenden. Den letzten Tap absichtlich an einer anderen Stelle setzen. Die zweite Angabe nativ markieren, sobald sie gut sichtbar ist. Vor jedem weiteren Scrollen den Bildschirm und die Geometrie prüfen.
 2. **Ursache eingrenzen.** Nur in einer isolierten Testumgebung eine kurzlebige Messansicht für Zeit, Auswahlart, Zahl der Fragmente, Ankerbox, tatsächlich gerenderte Popupbox, Fenster- und Container-Scrollversatz, Viewport-Offsets, Größe, Maßstab, gewählte Seite und Ausblendgrund vorsehen. Keine Textinhalte, Datumswerte, Nutzerkennungen oder DOM-Dumps erfassen. Bei Geräteaufnahmen nur Testdaten verwenden.
 3. **Geräteabnahme** mit den Szenarien unten durchführen. Messwerte, geprüfte Geräte und offene Grenzen in [VALIDATION.md](VALIDATION.md) festhalten. Erst dann den offenen Punkt in [HANDOVER.md](HANDOVER.md) schließen.
 

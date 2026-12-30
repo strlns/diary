@@ -52,5 +52,5 @@ export {
 } from '@milkdown/preset-gfm';
 export { baseKeymap, setBlockType, toggleMark } from '@milkdown/prose/commands';
 export { liftListItem, sinkListItem } from '@milkdown/prose/schema-list';
-export { Fragment } from '@milkdown/prose/model';
+export { Fragment, Slice } from '@milkdown/prose/model';
 export { $nodeSchema, $markSchema, $remark } from '@milkdown/utils';

@@ -22,6 +22,7 @@ import {
 } from './common';
 import { Artwork, ProfileButton, useProfile } from './Profile';
 import { HelpPage } from './editor/EditorHelp';
+import { installDialogFallback } from './dialogs';
 import { installTooltips } from './tooltips';
 import './styles.css';
 import './workspace.css';
@@ -504,6 +505,7 @@ function App() {
   );
 }
 
+installDialogFallback();
 installTooltips();
 const help = location.hash === '#schreibhilfe';
 if (help) document.title = 'Schreibhilfe · diary';

@@ -15,10 +15,13 @@ import { type Book } from '../database';
 import { JournalMarkdown } from './JournalMarkdown';
 import type { NoteTarget } from '../noteLinks';
 
+import { Backlinks } from '../References';
+import { YearDay } from './YearDay';
 import { Calendar } from './Calendar';
-import { iso, offset, date, format } from '../calendarDates';
+import { iso, offset, date, format, calendarWeek } from '../calendarDates';
 
 type Props = {
+  chooseNote: (id: number) => void;
   large: boolean;
   enlarge: (active: boolean) => void;
   overview: boolean;
@@ -43,6 +46,7 @@ type Props = {
 export function Journal({
   large,
   enlarge,
+  chooseNote,
   overview,
   showCalendar,
   writeDay,
@@ -127,8 +131,10 @@ export function Journal({
     return () => window.removeEventListener('keydown', key);
   }, [day, month]);
 
+  const backlinks = <Backlinks book={book} target={day} note={chooseNote} openDay={openDay} />;
   const calendar = (
     <Calendar
+      backlinks={backlinks}
       book={book}
       month={month}
       day={day}
@@ -144,20 +150,22 @@ export function Journal({
     />
   );
   if (overview) return calendar;
-  const toggleLabel = large ? 'Großansicht schließen' : 'Tagesrückblick vergrößern';
+  const toggleLabel = large ? 'Großansicht schließen' : 'Tagesnotizen vergrößern';
   return (
     <div class={large ? 'journal large' : 'journal'}>
       {calendar}
       <ResizeHandle pane="calendar" />
       <section class="entry" key={day}>
         <header class="row heading">
+          <YearDay day={day} />
           <div class="grow">
             <h1 ref={heading} tabIndex={-1}>
-              {format(day, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })}
+              {format(day, { weekday: 'short', day: 'numeric', month: 'long' })}
+              <span class="heading-year"> {day.slice(0, 4)}</span>
             </h1>
             <small>
               {day === today ? 'Heute · ' : ''}
-              <label htmlFor="journal-markdown">Tagesrückblick</label>
+              <label htmlFor="journal-markdown">Tagesnotizen</label> · KW {calendarWeek(day)}
             </small>
           </div>
           <button
@@ -190,6 +198,7 @@ export function Journal({
           initialMode={initialMode}
           rememberMode={rememberMode}
         />
+        {backlinks}
         {config
           .filter((f) => !f.archived)
           .map((f) => {

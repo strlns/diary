@@ -161,6 +161,8 @@ export type Profile = {
   font?: 'sans' | 'serif' | 'mono';
   defaultEditor: 'visual' | 'source';
   readOlderEntries: boolean;
+  pasteMode?: 'ask' | 'plain' | 'formatted';
+  autoLists: boolean;
   tabMode: 'cursor' | 'line';
   scheme: Scheme | 'auto';
   photo: string | null;

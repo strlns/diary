@@ -17,3 +17,13 @@ export const longDate = new Intl.DateTimeFormat('de-DE', { dateStyle: 'long' });
 export function format(value: string, options: Intl.DateTimeFormatOptions) {
   return date(value).toLocaleDateString('de-DE', options);
 }
+
+export function ordinal(day: string) {
+  return 1 + (Date.parse(day) - Date.parse(day.slice(0, 4) + '-01-01')) / 86400000;
+}
+
+export function calendarWeek(day: string) {
+  // The Thursday determines the ISO week-year.
+  const thursday = offset(day, 3 - ((date(day).getDay() + 6) % 7));
+  return Math.ceil(ordinal(thursday) / 7);
+}

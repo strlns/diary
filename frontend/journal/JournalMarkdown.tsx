@@ -124,7 +124,7 @@ export function JournalMarkdown({
             body={body}
             open={openNote}
             openDay={openDay}
-            empty="Kein Tagesrückblick."
+            empty="Keine Tagesnotizen."
           />
         )}
         {mode === 'visual' && (
@@ -137,8 +137,8 @@ export function JournalMarkdown({
               openDay={openDay}
               source={() => source.current}
               write={() => show('source')}
-              tabMode={account.value.tabMode}
-              tools={(block, selection, focus, selectedLink) => {
+              account={account}
+              tools={(block, selection, focus, selectedLink, formatTools) => {
                 const view = source.current;
                 return (
                   view && (
@@ -149,6 +149,7 @@ export function JournalMarkdown({
                       account={account}
                       focus={focus}
                       selectedLink={selectedLink}
+                      formatTools={formatTools}
                       book={book}
                       close={() => refresh((n) => n + 1)}
                     />

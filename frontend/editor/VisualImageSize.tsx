@@ -20,12 +20,9 @@ export function VisualImageSize({
     dialog.current?.showModal();
   }, []);
   return (
-    <dialog ref={dialog} aria-label="Anzeigegröße ändern" onClose={close}>
+    <dialog closedby="any" ref={dialog} aria-label="Anzeigegröße ändern" onClose={close}>
       <form
         class="stack visual-image-size"
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') close();
-        }}
         onSubmit={(e) => {
           e.preventDefault();
           const form = new FormData(e.currentTarget);

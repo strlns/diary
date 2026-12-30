@@ -39,14 +39,7 @@ export function EditorHelp({ visual = false }: { visual?: boolean }) {
       >
         <CircleHelp />
       </button>
-      <dialog
-        ref={dialog}
-        class="editor-help"
-        aria-labelledby={heading}
-        onClick={(e) => {
-          if (e.target === e.currentTarget) dialog.current?.close();
-        }}
-      >
+      <dialog closedby="any" ref={dialog} class="editor-help" aria-labelledby={heading}>
         <div>
           <div class="row">
             <h2 id={heading} class="grow">
@@ -66,19 +59,26 @@ export function EditorHelp({ visual = false }: { visual?: boolean }) {
           </a>
           {visual && (
             <p>
-              Schreibe direkt im Text. Enter beginnt einen Absatz, Umschalt+Enter fügt einen
-              Zeilenumbruch ein. Markiere einen Link vollständig und öffne das Linksymbol, um das
-              Ziel zu ändern. Über das Symbol am Bild kannst du seine Anzeigegröße und seinen
-              Alternativtext ändern. Die Schere verschiebt markierten Text nach Bestätigung in eine
-              neue Notiz. Bei komplexem Markdown oder fehlender Schere kannst du im Markdown-Editor
-              weiterarbeiten.
+              Schreibe direkt im Text. Enter beginnt einen Absatz oder setzt eine Liste fort.
+              Umschalt+Enter fügt einen Zeilenumbruch ein. Markiere einen Link vollständig und öffne
+              das Linksymbol, um das Ziel zu ändern. Über das Symbol am Bild kannst du seine
+              Anzeigegröße und seinen Alternativtext ändern. Die Schere verschiebt markierten Text
+              nach Bestätigung in eine neue Notiz. Bei komplexem Markdown oder fehlender Schere
+              kannst du im Markdown-Editor weiterarbeiten.
+            </p>
+          )}
+          {visual && (
+            <p>
+              Mit <code>-</code>, <code>*</code> oder <code>1.</code> und einem Leerzeichen am
+              Absatzanfang beginnst du eine Liste. In den Editor-Einstellungen am Zahnrad kannst du
+              die Kürzel ausschalten.
             </p>
           )}
           <QuickGuide />
           <EditorTopics />
           <p>
-            Über dein Profilbild kannst du unter „Lesen und Schreiben“ die Schrift für Einträge und
-            Notizen ändern und Serifen für App- und Markdown-Überschriften getrennt einstellen.
+            Am Zahnrad und in deinem Profil kannst du die Schrift für Einträge und Notizen ändern
+            und Serifen für App- und Markdown-Überschriften getrennt einstellen.
           </p>
         </div>
       </dialog>

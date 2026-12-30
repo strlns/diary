@@ -55,7 +55,12 @@ export function IconPicker({
       >
         Alle Emojis
       </button>
-      <dialog ref={dialog} aria-label={'Emoji für ' + label} onClose={() => show(false)}>
+      <dialog
+        closedby="any"
+        ref={dialog}
+        aria-label={'Emoji für ' + label}
+        onClose={() => show(false)}
+      >
         <div class="stack">
           <div class="row">
             <h2 class="grow">{label}</h2>

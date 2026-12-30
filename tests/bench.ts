@@ -48,7 +48,7 @@ test('single character edits on loopback', async ({ page }) => {
 
   for (const additions of [[], [1024], [3072], [3072, 3072]]) {
     for (const kib of additions) await grow(kib);
-    const field = page.getByLabel('Tagesrückblick');
+    const field = page.getByLabel('Tagesnotizen');
     await field.fill('A');
     await saved();
     const before = await bytes();

@@ -20,6 +20,8 @@ export function markdown(source: string, title?: (id: string) => string | undefi
     return {
       html: '<p>Vorschau nicht möglich. Der Markdown-Text bleibt erhalten.</p>',
       targets: [] as NoteTarget[],
+      days: new Set<string>(),
+      images: new Map<string, string>(),
     };
   }
 }
@@ -40,6 +42,8 @@ class DiaryTokenizer extends Tokenizer {
 
 function render(source: string, title?: (id: string) => string | undefined) {
   const targets: NoteTarget[] = [];
+  const days = new Set<string>(),
+    images = new Map<string, string>();
   const linkSource = (raw: string, target: string) =>
     ' data-link-source="' + escape(raw) + '" data-link-target="/' + escape(target) + '"';
   function noteButton(target: NoteTarget, label: string, raw: string, href: string) {
@@ -107,6 +111,7 @@ function render(source: string, title?: (id: string) => string | undefined) {
       image(token: Tokens.Image & { size?: ImageSize }) {
         const id = imageId(token.href);
         if (!id) return escape(token.text);
+        images.set(id, token.text);
         const width = token.size?.width ? ' data-width="' + token.size.width + '"' : '';
         const height = token.size?.height ? ' data-height="' + token.size.height + '"' : '';
         return (
@@ -124,6 +129,7 @@ function render(source: string, title?: (id: string) => string | undefined) {
         if (token.href.startsWith('diary-day:')) {
           const day = token.href.slice('diary-day:'.length);
           if (!calendarDate(day)) return label;
+          days.add(day);
           return (
             '<button type="button" data-day="' +
             day +
@@ -201,5 +207,5 @@ function render(source: string, title?: (id: string) => string | undefined) {
     ALLOW_DATA_ATTR: false,
     ALLOW_ARIA_ATTR: false,
   });
-  return { html, targets };
+  return { html, targets, days, images };
 }

@@ -1,7 +1,7 @@
+import { EditorSettings } from '../editor/EditorSettings';
 import { LinkDialog } from '../editor/LinkDialog';
 import type { VisualLink } from '../editor/VisualEditor';
 import { sourceLink } from '../editor/sourceLink';
-import { afterVisualBlock } from '../editor/visualSource';
 import type { ComponentChildren } from 'preact';
 import type { AccountProfile } from '../Profile';
 import type { Profile } from '../api';
@@ -29,6 +29,8 @@ import {
 } from 'lucide-preact';
 import { EditorView, keymap, highlightActiveLine, type Command } from '@codemirror/view';
 import { EditorState, Prec } from '@codemirror/state';
+import { imageInsert, type ImagePlacement } from '../editor/imageInsert';
+import { standaloneImage } from '../editor/visualSource';
 import {
   isolateHistory,
   history,
@@ -63,8 +65,6 @@ import { DateInsert } from '../editor/DateInsert';
 import { DatePopup } from '../editor/DatePopup';
 import { dateHint, type editorHint } from '../editor/dateHint';
 import { editTable, tableAt, insertTable, fillDates } from '../editor/noteTable';
-
-import { imageInsert } from '../editor/imageInsert';
 
 function wrap(marker: string, end = marker): Command {
   return (view) => {
@@ -160,79 +160,11 @@ function canMove(state: EditorState) {
   );
 }
 
-function EditorSettings({ account, close }: { account: AccountProfile; close: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [mode, setMode] = useState(account.value.tabMode ?? 'cursor');
-  const [busy, block] = useState(false);
-  const [error, fail] = useState('');
-  useLayoutEffect(() => {
-    dialog.current!.showModal();
-  }, []);
-  async function save() {
-    block(true);
-    fail('');
-    try {
-      await account.save({ ...account.value, tabMode: mode });
-      dialog.current?.close();
-    } catch (e) {
-      fail(message(e));
-    } finally {
-      block(false);
-    }
-  }
-  return (
-    <dialog
-      ref={dialog}
-      class="preferences"
-      aria-label="Editor-Einstellungen"
-      onCancel={(e) => {
-        if (busy) e.preventDefault();
-      }}
-      onClose={close}
-    >
-      <h2>Editor-Einstellungen</h2>
-      <fieldset disabled={busy}>
-        <legend>Tabulatortaste</legend>
-        <label class="row leave-link">
-          <input
-            type="radio"
-            name="tabMode"
-            checked={mode === 'cursor'}
-            onChange={() => setMode('cursor')}
-          />
-          Tabulator am Cursor einfügen
-        </label>
-        <label class="row leave-link">
-          <input
-            type="radio"
-            name="tabMode"
-            checked={mode === 'line'}
-            onChange={() => setMode('line')}
-          />
-          Ganze Zeile einrücken
-        </label>
-        <small>
-          Gilt für alle Notizen deines Kontos. In beiden Modi übernimmt Tab Vorschläge, wechselt
-          Tabellenzellen und rückt leere Listenpunkte oder markierte Zeilen ein.
-        </small>
-      </fieldset>
-      {error && <p role="alert">{error}</p>}
-      <div class="row">
-        <button disabled={busy} onClick={() => dialog.current?.close()}>
-          Abbrechen
-        </button>
-        <button class="primary grow" disabled={busy || !account.ready} onClick={save}>
-          Speichern
-        </button>
-      </div>
-    </dialog>
-  );
-}
-
 export type EditorImages = {
   busy: boolean;
   error: string;
-  insert: (files: File[], pos: number, guard: () => boolean) => Promise<void>;
+  insert: (files: File[], place: ImagePlacement) => Promise<void>;
+  append: (files: File[], pos: number, guard: () => boolean) => Promise<void>;
 };
 
 type Props = {
@@ -263,26 +195,37 @@ export function NoteEditor({ book, note, notes, preview, move, account, children
   const picker = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const insertion = useRef<number>();
+  const pendingImage = useRef(false);
   const [processing, processImage] = useState(false);
   const [error, fail] = useState('');
-  async function insertImage(files: File[], pos: number, append = false, guard?: () => boolean) {
+  async function insertImage(
+    files: File[],
+    position: number | ImagePlacement,
+    append = false,
+    guard?: () => boolean,
+  ) {
     const view = editor.current;
     if (!view || (guard && !guard())) return;
-    if (insertion.current !== undefined)
-      return fail('Bitte warte, bis das erste Bild eingefügt ist.');
+    if (pendingImage.current) return fail('Bitte warte, bis das erste Bild eingefügt ist.');
     if (!files.length) return fail('Bitte eine lokale JPEG- oder PNG-Datei ablegen.');
     if (files.length !== 1) return fail('Bitte jeweils ein Bild einfügen.');
     const initial = view.state;
-    insertion.current = pos;
+    pendingImage.current = true;
+    if (typeof position === 'number') insertion.current = position;
     processImage(true);
     fail('');
     try {
       const prepared = await prepareImage(files[0]);
       if (editor.current !== view) return;
+      if (typeof position === 'function') {
+        position(prepared);
+        return;
+      }
       if (guard && (!guard() || initial.doc !== view.state.doc))
         return fail('Bild nicht eingefügt. Die Auswahl hat sich geändert.');
-      const from = insertion.current;
+      const from = insertion.current!;
       const moved = view.state.doc !== initial.doc || !view.state.selection.eq(initial.selection);
+      const before = view.state.doc;
       const prefix = append && from ? '\n\n' : '';
       const insert = prefix + imageMarkdown(prepared.meta.id);
       view.dispatch({
@@ -293,13 +236,13 @@ export function NoteEditor({ book, note, notes, preview, move, account, children
         annotations: imageInsert.of(prepared),
         scrollIntoView: true,
       });
-      if (guard && view.state.doc === initial.doc)
-        return fail('Bild konnte nicht gespeichert werden.');
+      if (view.state.doc === before) return fail('Bild konnte nicht gespeichert werden.');
       if (!moved && view.dom.isConnected && !view.dom.closest('[hidden]')) view.focus();
     } catch (e) {
       fail(message(e));
     } finally {
       insertion.current = undefined;
+      pendingImage.current = false;
       processImage(false);
     }
   }
@@ -490,16 +433,22 @@ export function NoteEditor({ book, note, notes, preview, move, account, children
       }}
       onPasteCapture={(e) => {
         if (preview || !(e.target as Element).closest('.cm-content')) return;
-        const files = Array.from(e.clipboardData?.files ?? []);
+        const data = e.clipboardData;
+        if (!data) return;
+        const files = Array.from(data.files);
         const view = editor.current;
         if (!files.length || !view) return;
+        const text = data.getData('text/plain').trim();
+        const image = standaloneImage({ from: 0, to: text.length, text, locked: false });
+        if (image && book.images().some((meta) => meta.id === image.id)) {
+          e.preventDefault();
+          e.stopPropagation();
+          view.dispatch(view.state.replaceSelection(text));
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
-        const at = afterVisualBlock(view);
-        if (at === undefined)
-          return fail('Am Notizende kann kein eigenständiges Bild eingefügt werden.');
-        const doc = view.state.doc;
-        void insertImage(files, at, true, () => view.state.doc === doc);
+        void insertImage(files, view.state.selection.main.head);
       }}
       onDropCapture={(e) => {
         drag(false);
@@ -524,7 +473,8 @@ export function NoteEditor({ book, note, notes, preview, move, account, children
       {children(() => editor.current, {
         busy: processing,
         error,
-        insert: (files, pos, guard) => insertImage(files, pos, true, guard),
+        insert: (files, place) => insertImage(files, place),
+        append: (files, pos, guard) => insertImage(files, pos, true, guard),
       })}
       {link && (
         <LinkDialog

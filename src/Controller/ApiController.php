@@ -205,7 +205,7 @@ final class ApiController
         $current = $row ? json_decode($row['settings'], true, 8, JSON_THROW_ON_ERROR) : [
             'art' => 'lake', 'scheme' => 'auto', 'photo' => null
         ];
-        $current += ['tabMode' => 'cursor', 'defaultEditor' => 'visual', 'readOlderEntries' => true];
+        $current += ['tabMode' => 'cursor', 'defaultEditor' => 'visual', 'readOlderEntries' => true, 'autoLists' => true];
         $current += ['serifHeadings' => true, 'serifMarkdownHeadings' => false, 'accentBold' => false];
         if ($request->isMethod('GET')) {
             return $this->json(['revision' => $revision] + $current);
@@ -227,6 +227,8 @@ final class ApiController
         $font = $input['font'] ?? $current['font'] ?? 'sans';
         $angle = $input['angle'] ?? $current['angle'] ?? 135;
         $tabMode = $input['tabMode'] ?? $current['tabMode'];
+        $pasteMode = $input['pasteMode'] ?? $current['pasteMode'] ?? 'ask';
+        $autoLists = $input['autoLists'] ?? $current['autoLists'];
         $defaultEditor = $input['defaultEditor'] ?? $current['defaultEditor'];
         $readOlderEntries = $input['readOlderEntries'] ?? $current['readOlderEntries'];
         if (!is_string($color) || !preg_match('/^#[a-fA-F0-9]{6}$/D', $color) ||
@@ -234,7 +236,8 @@ final class ApiController
             !is_bool($serifHeadings) || !is_bool($serifMarkdownHeadings) || !is_bool($accentBold) ||
             !in_array($font, ['sans', 'serif', 'mono'], true) ||
             !is_int($angle) || $angle < 0 || $angle > 360 ||
-            !in_array($tabMode, ['cursor','line'], true) ||
+            !in_array($pasteMode, ['ask', 'plain', 'formatted'], true) ||
+            !in_array($tabMode, ['cursor','line'], true) || !is_bool($autoLists) ||
             !in_array($defaultEditor, ['visual','source'], true) || !is_bool($readOlderEntries) ||
             !in_array($art, ['lake','dawn','aurora','coast','desert','forest','peaks','orbit','photo','color'], true) ||
             !in_array($scheme, ['auto','indigo','berry','amber','mint','ocean','lilac','coral','lime','sand','ice'], true)) {
@@ -260,6 +263,8 @@ final class ApiController
             'scheme',
             'photo',
             'tabMode',
+            'pasteMode',
+            'autoLists',
             'color',
             'gradient',
             'endColor',

@@ -68,6 +68,7 @@ function colorTheme(color = baseColor) {
 const initial: Profile = {
   revision: 0,
   tabMode: 'cursor',
+  autoLists: true,
   defaultEditor: 'visual',
   readOlderEntries: true,
   art: 'lake',
@@ -361,6 +362,7 @@ function Preferences({ account, close }: { account: AccountProfile; close: () =>
   }
   return (
     <dialog
+      closedby="any"
       class="preferences"
       aria-label="Profil und Farben"
       ref={dialog}

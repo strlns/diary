@@ -1,3 +1,5 @@
+import { formattedPaste } from './formattedPaste';
+import { PasteChoice } from './PasteChoice';
 import { visualFocus } from './visualFocus';
 import { openExternalLink } from '../linkPrivacy';
 import { VisualTableBlock } from './VisualTableBlock';
@@ -7,12 +9,14 @@ import { emptyTable } from './noteTable';
 import { clipped, selectionAnchor, type Box } from './popupPlacement';
 import { DatePopup } from './DatePopup';
 import type { Book } from '../database';
+import type { Profile } from '../api';
+import type { AccountProfile } from '../Profile';
 import { LinkDialog } from './LinkDialog';
 import { VisualLinkMenu, trackLinkActivation } from './VisualLinkMenu';
 import { linkId, type NoteTarget } from '../noteLinks';
 import { calendarDate, dayLink, readDate } from '../noteDates';
 import type { MarkdownNode } from '@milkdown/transformer';
-import { imageSize } from '../imageMarkdown';
+import { imageMarkdown, imageSize } from '../imageMarkdown';
 import { dateHintAt } from './dateHint';
 import {
   Bold,
@@ -41,7 +45,8 @@ import type { Node } from '@milkdown/prose/model';
 import type { VisualBlock } from './visualSource';
 import { syntaxTree } from '@codemirror/language';
 import { markdown } from '../markdown';
-import { render, type ComponentChildren } from 'preact';
+import { imageInsert, type ImagePlacement, type PreparedImage } from './imageInsert';
+import { Fragment as ToolbarFragment, render, type ComponentChildren } from 'preact';
 import {
   visualBlocks,
   markdownRuns,
@@ -65,10 +70,12 @@ export type RenderImage = (
 ) => () => void;
 type ImageClipboard = {
   accepts: (id: string) => boolean;
-  insert: (files: File[]) => void;
+  insert: (files: File[], place: ImagePlacement) => void;
+  choose: (place: ImagePlacement) => void;
 };
 const imageReference = (raw: string) =>
   standaloneImage({ text: raw, from: 0, to: raw.length, locked: true });
+const imageDragType = 'application/x-diary-image-move';
 
 export type VisualLink = { from: number; to: number; target: string; label: string };
 
@@ -127,7 +134,7 @@ function controller(
   source: SourceView,
   fail: (message: string, draft?: string) => void,
   selectionChanged: () => void,
-  tabMode: 'cursor' | 'line',
+  preferences: () => Pick<Profile, 'tabMode' | 'autoLists'>,
   book: Book,
   renderMarkdown: RenderMarkdown,
   imageClipboard?: ImageClipboard,
@@ -190,6 +197,7 @@ function controller(
     NodeSelection,
     TextSelection,
     Fragment,
+    Slice,
     $nodeSchema,
     $markSchema,
     $remark,
@@ -204,6 +212,7 @@ function controller(
   let structure = false;
   let wrote = false;
   let editingTable = false;
+  let draggedImage: { doc: Node; node: Node; pos: number } | undefined;
   const check = () => {
     if (!live || !source.dom.isConnected || source.state.doc !== snapshot) throw Error(stale);
   };
@@ -285,6 +294,10 @@ function controller(
           if (suffix) {
             next.value = String(next.value).slice(suffix.length);
             if (!next.value) children.splice(i + 1, 1);
+            else if (next.position?.start.offset !== undefined) {
+              next.position.start.offset += suffix.length;
+              next.position.start.column += suffix.length;
+            }
           }
         } else walk(node);
       }
@@ -395,6 +408,9 @@ function controller(
             const dom = document.createElement('span');
             dom.className = 'visual-image';
             dom.contentEditable = 'false';
+            const canDrag =
+              !!imageClipboard && matchMedia('(hover: hover) and (pointer: fine)').matches;
+            dom.draggable = canDrag;
             const destroy = renderImage?.(dom, node.attrs.raw, (raw) => {
               const pos = getPos();
               if (pos === undefined || view.state.doc.nodeAt(pos) !== node || !imageReference(raw))
@@ -411,7 +427,7 @@ function controller(
                 throw Error('Anzeigegröße konnte nicht gespeichert werden.');
               view.focus();
             });
-            dom.addEventListener('mousedown', (e) => {
+            dom.addEventListener(canDrag ? 'click' : 'mousedown', (e) => {
               if (e.button !== 0 || !(e.target instanceof HTMLImageElement)) return;
               const pos = getPos();
               if (pos === undefined) return;
@@ -419,6 +435,28 @@ function controller(
               view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
               view.focus();
             });
+            if (canDrag) {
+              dom.addEventListener('dragstart', (e) => {
+                const pos = getPos();
+                if (
+                  !(e.target instanceof Element) ||
+                  e.target.closest('button') ||
+                  pos === undefined ||
+                  !e.dataTransfer ||
+                  editingTable
+                ) {
+                  e.preventDefault();
+                  return;
+                }
+                draggedImage = { doc: view.state.doc, node, pos };
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData(imageDragType, 'move');
+                e.stopPropagation();
+              });
+              dom.addEventListener('dragend', () => {
+                draggedImage = undefined;
+              });
+            }
             return {
               dom,
               destroy,
@@ -523,8 +561,9 @@ function controller(
             if (leave) return false;
             if (act(e.shiftKey ? 'outdent' : 'indent')) return true;
             if (e.shiftKey) return false;
-            const from = tabMode === 'line' ? v.state.selection.$from.start() : undefined;
-            v.dispatch(v.state.tr.insertText(tabMode === 'line' ? '  ' : '	', from));
+            const line = preferences().tabMode === 'line';
+            const from = line ? v.state.selection.$from.start() : undefined;
+            v.dispatch(v.state.tr.insertText(line ? '  ' : '\t', from));
             return true;
           }
           if (e.metaKey || e.ctrlKey || e.altKey) return false;
@@ -573,6 +612,25 @@ function controller(
             }
           }
           return baseKeymap[e.key]?.(v.state, v.dispatch, v) ?? false;
+        },
+        handleTextInput(v, from, to, text) {
+          if (text !== ' ' || v.composing || from !== to || preferences().autoLists === false)
+            return false;
+          const { state } = v;
+          const $from = state.doc.resolve(from);
+          if ($from.depth !== 1 || $from.parent.type !== state.schema.nodes.paragraph) return false;
+          const block = $from.parent;
+          const marker = block.firstChild?.text;
+          if (
+            block.childCount !== 1 ||
+            block.firstChild?.marks.length ||
+            !marker ||
+            $from.parentOffset !== marker.length ||
+            !/^(?:[-*]|1\.)$/.test(marker)
+          )
+            return false;
+          const key = marker === '1.' ? toggleOrderedListCommand.key : toggleBulletListCommand.key;
+          return runListCommand(key, state.tr.delete($from.start(), from));
         },
         handleDOMEvents: {
           copy: (v, e) => copyImage(v, e, false),
@@ -695,7 +753,7 @@ function controller(
   const serialize = (doc: Node) =>
     editor.ctx.get(serializerCtx)(serializable(doc)).replace(/\n+$/, '');
 
-  function write(next: string, typing: boolean) {
+  function write(next: string, typing: boolean, image?: PreparedImage) {
     check();
     if (next === current) return;
     let left = 0,
@@ -712,12 +770,15 @@ function controller(
     source.dispatch({
       changes: { from, to: current.length - right, insert },
       selection: { anchor: from + insert.length },
-      annotations: typing
-        ? [
-            SourceTransaction.userEvent.of('input.type'),
-            ...(!wrote ? [isolateHistory.of('before')] : []),
-          ]
-        : isolateHistory.of('full'),
+      annotations: [
+        ...(typing
+          ? [
+              SourceTransaction.userEvent.of('input.type'),
+              ...(!wrote ? [isolateHistory.of('before')] : []),
+            ]
+          : [isolateHistory.of('full')]),
+        ...(image ? [imageInsert.of(image)] : []),
+      ],
     });
     if (source.state.doc === snapshot)
       throw Error('Änderung nicht gespeichert. Bitte prüfe den Speicherplatz.');
@@ -731,18 +792,63 @@ function controller(
     if (
       !imageClipboard ||
       !(selection instanceof NodeSelection) ||
-      !event.clipboardData ||
       !['diary_image', 'preserved_markdown'].includes(selection.node.type.name) ||
       !imageReference(selection.node.attrs.raw)
     )
       return false;
     event.preventDefault();
-    event.clipboardData.setData('text/plain', selection.node.attrs.raw);
-    if (cut) view.dispatch(view.state.tr.deleteSelection().scrollIntoView());
+    const raw = selection.node.attrs.raw;
+    const node = view.nodeDOM(selection.from);
+    const img =
+      node instanceof Element && node.querySelector<HTMLImageElement>('img[src^="blob:"]');
+    const doc = view.state.doc;
+    try {
+      if (!img) throw Error('Das Bild ist noch nicht verfügbar.');
+      if (!navigator.clipboard?.write || typeof ClipboardItem !== 'function')
+        throw Error('Dieser Browser kann keine Bilddaten in die Zwischenablage kopieren.');
+      const item = new ClipboardItem({
+        'image/png': imageAsPng(img),
+        'text/plain': new Blob([raw], { type: 'text/plain' }),
+      });
+      void navigator.clipboard.write([item]).then(
+        () => {
+          if (!cut || !live) return;
+          if (doc !== view.state.doc || !selection.eq(view.state.selection)) {
+            fail('Das Bild wurde kopiert. Zum Ausschneiden wähle es erneut aus.');
+            return;
+          }
+          view.dispatch(view.state.tr.deleteSelection().setMeta('paste', true).scrollIntoView());
+        },
+        () => {
+          if (live) fail('Die Bilddaten konnten nicht in die Zwischenablage kopiert werden.');
+        },
+      );
+    } catch (e) {
+      fail(e instanceof Error ? e.message : 'Das Bild konnte nicht kopiert werden.');
+    }
     return true;
   }
 
-  function dispatch(tr: Transaction) {
+  async function imageAsPng(img: HTMLImageElement) {
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    try {
+      const context = canvas.getContext('2d');
+      if (!context) throw Error('Das Bild konnte nicht als PNG gelesen werden.');
+      context.drawImage(img, 0, 0);
+      return await new Promise<Blob>((resolve, reject) =>
+        canvas.toBlob((blob) =>
+          blob ? resolve(blob) : reject(Error('Das Bild konnte nicht als PNG gelesen werden.')),
+        ),
+      );
+    } finally {
+      canvas.width = canvas.height = 0;
+    }
+  }
+
+  function dispatch(tr: Transaction, image?: PreparedImage) {
     if (!live || !view || editingTable) return;
     let proposed: string | undefined;
     try {
@@ -769,6 +875,7 @@ function controller(
             state.doc.childCount === view.state.doc.childCount &&
             tr.steps[0].toJSON().stepType === 'replace' &&
             !tr.getMeta('paste'),
+          image,
         );
         fail('');
       }
@@ -836,6 +943,111 @@ function controller(
     }
   }
 
+  function bulletList() {
+    const { state } = view!;
+    const command = editor.ctx.get(commandsCtx).get(toggleBulletListCommand.key)();
+    const { selection, schema } = state;
+    if (selection instanceof NodeSelection || selection.empty) return command(state, dispatch);
+
+    const { from, to } = selection;
+    const { paragraph, hardbreak, list_item } = schema.nodes;
+    if (selection.$from.blockRange(selection.$to, (node) => node.firstChild?.type === list_item))
+      return command(state, dispatch);
+
+    const breaks: number[] = [];
+    state.doc.nodesBetween(from, to, (node, pos, parent) => {
+      if (node.type === list_item) return false;
+      if (node.type === hardbreak && parent?.type === paragraph && pos + 1 < to) breaks.push(pos);
+    });
+    // Keep unselected lines of the first and last paragraph outside the list.
+    if (breaks.length && selection instanceof TextSelection) {
+      const { $from, $to } = selection;
+      let before: number | undefined, after: number | undefined;
+      if ($from.parent.type === paragraph)
+        $from.parent.forEach((node, offset) => {
+          if (node.type === hardbreak && offset < $from.parentOffset)
+            before = $from.start() + offset;
+        });
+      if ($to.parent.type === paragraph)
+        $to.parent.forEach((node, offset) => {
+          if (after === undefined && node.type === hardbreak && offset + 1 >= $to.parentOffset)
+            after = $to.start() + offset;
+        });
+      if (before !== undefined) breaks.unshift(before);
+      if (after !== undefined) breaks.push(after);
+    }
+
+    const tr = state.tr;
+    for (const pos of breaks.reverse()) tr.delete(pos, pos + 1).split(pos);
+    if (breaks.length && selection instanceof TextSelection) {
+      const start = tr.mapping.map(from, 1);
+      const end = tr.mapping.map(to, -1);
+      const backwards = selection.anchor > selection.head;
+      tr.setSelection(
+        TextSelection.create(tr.doc, backwards ? end : start, backwards ? start : end),
+      );
+    }
+
+    // Pasted prose can carry layout indentation. Existing list items already
+    // have a hierarchy and do not participate in this normalization.
+    const range = tr.selection;
+    const indents: { start: number; size: number }[] = [];
+    tr.doc.nodesBetween(range.from, range.to, (node, pos) => {
+      if (node.type === list_item) return false;
+      if (node.type !== paragraph || pos + 1 === range.to) return;
+      const text = node.textBetween(0, node.content.size, '', '\0');
+      const size = /^[ \t\u00a0]+/.exec(text)?.[0].length;
+      if (size) indents.push({ start: pos + 1, size });
+      return false;
+    });
+    for (const { start, size } of indents.reverse()) tr.delete(start, start + size);
+    if (!tr.docChanged) return command(state, dispatch);
+    return runListCommand(toggleBulletListCommand.key, tr);
+  }
+
+  function runListCommand(
+    key: typeof toggleBulletListCommand.key | typeof toggleOrderedListCommand.key,
+    tr: Transaction,
+  ) {
+    const command = editor.ctx.get(commandsCtx).get(key)();
+    return command(view!.state.apply(tr), (list) => {
+      for (const step of list.steps) tr.step(step);
+      dispatch(tr.setSelection(list.selection.getBookmark().resolve(tr.doc)).scrollIntoView());
+    });
+  }
+
+  function outdent() {
+    const { state } = view!;
+    const { paragraph, hardbreak, list_item } = state.schema.nodes;
+    if (liftListItem(list_item)(state, dispatch)) return true;
+    const { $from, from, to } = state.selection;
+    const tr = state.tr;
+    state.doc.nodesBetween($from.parent.isTextblock ? $from.start() - 1 : from, to, (node, pos) => {
+      if (node.type === list_item) return false;
+      if (node.type !== paragraph) return;
+      const start = pos + 1;
+      const starts = [0];
+      node.forEach((child, offset) => {
+        if (child.type === hardbreak) starts.push(offset + 1);
+      });
+      for (const [index, offset] of starts.entries()) {
+        if (
+          start + (starts[index + 1] ?? node.content.size + 1) <= from ||
+          start + offset > to ||
+          (from !== to && start + offset === to)
+        )
+          continue;
+        const prefix = node.textBetween(offset, Math.min(offset + 2, node.content.size), '', '\0');
+        const size = /^(?:\t|[ \u00a0]{1,2})/.exec(prefix)?.[0].length;
+        if (size) tr.delete(tr.mapping.map(start + offset), tr.mapping.map(start + offset + size));
+      }
+      return false;
+    });
+    if (!tr.docChanged) return false;
+    dispatch(tr);
+    return true;
+  }
+
   function act(action: Action, level = 2) {
     if (!live || !view || view.composing || editingTable) return false;
     const { state, dispatch } = view;
@@ -888,7 +1100,7 @@ function controller(
         case 'quote':
           return manager.call(toggleBlockquoteCommand.key);
         case 'bullet':
-          return manager.call(toggleBulletListCommand.key);
+          return bulletList();
         case 'ordered':
           return manager.call(toggleOrderedListCommand.key);
         case 'task':
@@ -896,7 +1108,7 @@ function controller(
         case 'indent':
           return sinkListItem(nodes.list_item)(state, dispatch);
         case 'outdent':
-          return liftListItem(nodes.list_item)(state, dispatch);
+          return outdent();
         case 'rule':
           dispatch(state.tr.replaceSelectionWith(nodes.hr.create()));
           return true;
@@ -923,6 +1135,51 @@ function controller(
     )
       view.focus();
   });
+
+  function imagePlacement(): ImagePlacement | undefined {
+    if (!live || !view || view.composing || editingTable) return;
+    const active = view;
+    const { doc, selection } = active.state;
+    const pos = selection.head;
+    const parent = doc.resolve(pos).parent;
+    if (!parent.inlineContent || parent.type.spec.code) {
+      fail('Setze den Cursor in den Text, um ein Bild einzufügen.');
+      return;
+    }
+    return (image) => {
+      if (!live || active.state.doc !== doc || editingTable)
+        throw Error('Bild nicht eingefügt. Die Notiz hat sich geändert.');
+      const { state } = active;
+      const node = state.schema.nodes.diary_image.create({ raw: imageMarkdown(image.meta.id) });
+      const tr = state.tr.insert(pos, node);
+      dispatch(
+        tr.setSelection(TextSelection.create(tr.doc, pos + node.nodeSize)).setMeta('paste', true),
+        image,
+      );
+      if (active.state.doc !== doc) active.focus();
+    };
+  }
+
+  function imageDropPosition(e: DragEvent) {
+    if (
+      !view ||
+      !draggedImage ||
+      editingTable ||
+      draggedImage.doc !== view.state.doc ||
+      !e.dataTransfer?.types.includes(imageDragType)
+    )
+      return;
+    const hit = view.posAtCoords({ left: e.clientX, top: e.clientY });
+    if (
+      !hit ||
+      hit.pos === draggedImage.pos ||
+      hit.pos === draggedImage.pos + draggedImage.node.nodeSize
+    )
+      return;
+    const parent = view.state.doc.resolve(hit.pos).parent;
+    if (parent.inlineContent && !parent.type.spec.code) return hit.pos;
+  }
+
   function sourceRange(visual?: { from: number; to: number }) {
     if (editingTable) return;
     check();
@@ -1146,11 +1403,46 @@ function controller(
       locked: false,
     }),
     focus: () => view?.focus(),
-    paste(text: string) {
-      if (!view || view.composing || !text || text.includes('\0')) return;
+    chooseImage() {
+      const place = imagePlacement();
+      if (place) imageClipboard?.choose(place);
+    },
+    dragImageOver(e: DragEvent) {
+      if (imageDropPosition(e) === undefined) return;
+      e.preventDefault();
+      e.dataTransfer!.dropEffect = 'move';
+    },
+    dropImage(e: DragEvent) {
+      const pos = imageDropPosition(e);
+      const origin = draggedImage;
+      draggedImage = undefined;
+      if (pos === undefined || !origin || !view) return;
+      const tr = view.state.tr.delete(origin.pos, origin.pos + origin.node.nodeSize);
+      const target = tr.mapping.map(pos);
+      tr.insert(target, origin.node);
+      dispatch(tr.setSelection(NodeSelection.create(tr.doc, target)).setMeta('paste', true));
+      view.focus();
+    },
+    paste(
+      data: DataTransfer | null,
+      mode: Profile['pasteMode'],
+      ask: (insert: (formatted: boolean) => void) => void,
+    ) {
+      if (!view || view.composing || !data) return;
+      const text = data.getData('text/plain');
       const raw = text.trim();
       const image = imageReference(raw);
-      if (image && view.state.schema.nodes.diary_image && imageClipboard?.accepts(image.id)) {
+      const files = !imageClipboard
+        ? []
+        : data.files.length
+          ? Array.from(data.files)
+          : Array.from(data.items, (item) => item.getAsFile()).filter((file) => file !== null);
+      if (
+        imageClipboard &&
+        image &&
+        (!files.length || imageClipboard.accepts(image.id)) &&
+        !view.state.selection.$from.parent.type.spec.code
+      ) {
         const { state } = view;
         const node = state.schema.nodes.diary_image.create({ raw });
         view.dispatch(
@@ -1158,8 +1450,38 @@ function controller(
         );
         return;
       }
-      // Feed ordinary text through ProseMirror's schema-aware clipboard path.
-      view.pasteText(text);
+      if (imageClipboard && files.length) {
+        const place = imagePlacement();
+        if (place) imageClipboard.insert(files, place);
+        return;
+      }
+      const html = data.getData('text/html');
+      const { doc, selection } = view.state;
+      const code = selection.$from.parent.type.spec.code;
+      function insert(formatted: boolean) {
+        if (!live || !view || view.state.doc !== doc || !view.state.selection.eq(selection)) return;
+        if (formatted && html && !code) {
+          try {
+            const value = formattedPaste(html);
+            if (value && value.length <= 256000) {
+              const parsed = parse(value);
+              const inline =
+                parsed.childCount === 1 && parsed.firstChild?.type.name === 'paragraph';
+              const slice = new Slice(parsed.content, inline ? 1 : 0, inline ? 1 : 0);
+              const tr = view.state.tr.replaceSelection(slice).setMeta('paste', true);
+              if (sameContent(serializable(tr.doc), parse(serialize(tr.doc)))) {
+                dispatch(tr.scrollIntoView());
+                return;
+              }
+            }
+          } catch {
+            /* Unsupported structures fall back to the clipboard's plain text. */
+          }
+        }
+        if (text && !text.includes('\0')) view.pasteText(text);
+      }
+      if (code || mode === 'plain' || mode === 'formatted') insert(mode === 'formatted');
+      else if (text || html) ask(insert);
     },
     destroy() {
       live = false;
@@ -1193,7 +1515,7 @@ function VisualDocument({
   kit,
   source,
   write,
-  tabMode,
+  account,
   renderMarkdown,
   renderImage,
   imageClipboard,
@@ -1209,7 +1531,7 @@ function VisualDocument({
   kit: Kit;
   source: SourceView;
   write: () => void;
-  tabMode: 'cursor' | 'line';
+  account: AccountProfile;
   renderMarkdown: RenderMarkdown;
   renderImage?: RenderImage;
   imageClipboard?: ImageClipboard;
@@ -1218,9 +1540,14 @@ function VisualDocument({
     selection: { from: number; to: number } | undefined,
     focus: () => void,
     selectedLink: () => VisualLink | undefined,
+    formatTools: (link?: ComponentChildren) => ComponentChildren,
+    chooseImage: () => void,
   ) => ComponentChildren;
 }) {
   const host = useRef<HTMLDivElement>(null);
+  const [pendingPaste, askPaste] = useState<(formatted: boolean) => void>();
+  const preferences = useRef(account.value);
+  preferences.current = account.value;
   const active = useRef<ReturnType<typeof controller>>();
   const [ready, setReady] = useState(false);
   const [failure, setFailure] = useState<{ message: string; draft?: string }>();
@@ -1239,7 +1566,7 @@ function VisualDocument({
       source,
       (message, draft) => setFailure(message ? { message, draft } : undefined),
       () => refresh((n) => n + 1),
-      tabMode,
+      () => preferences.current,
       book,
       renderMarkdown,
       imageClipboard,
@@ -1312,39 +1639,39 @@ function VisualDocument({
       ? (state.storedMarks ?? $from.marks()).some((m) => m.type.name === name)
       : state.doc.rangeHasMark(from, to, state.schema.marks[name]);
   }
-  return (
-    <section class="visual-block-editor" aria-label="Visuelle Bearbeitung">
-      <div class="visual-bar" inert={editingTable}>
-        <div class="row visual-tools" role="group" aria-label="Formatierung">
-          <select
-            aria-label="Absatzformat"
-            title="Absatzformat ändern"
-            disabled={!ready}
-            value={format}
-            onChange={(e) => {
-              const level = Number(e.currentTarget.value);
-              active.current?.act(level ? 'heading' : 'paragraph', level);
-              e.currentTarget.value = format;
-              active.current?.focus();
-            }}
-          >
-            <option value="" disabled>
-              Format
+  function formatTools(link?: ComponentChildren) {
+    return (
+      <div class="row visual-tools" role="group" aria-label="Formatierung">
+        <select
+          aria-label="Absatzformat"
+          title="Absatzformat ändern"
+          disabled={!ready}
+          value={format}
+          onChange={(e) => {
+            const level = Number(e.currentTarget.value);
+            active.current?.act(level ? 'heading' : 'paragraph', level);
+            e.currentTarget.value = format;
+            active.current?.focus();
+          }}
+        >
+          <option value="" disabled>
+            Format
+          </option>
+          <option value="0">Absatz</option>
+          {[1, 2, 3, 4, 5, 6].map((level) => (
+            <option key={level} value={level}>
+              Überschrift {level}
             </option>
-            <option value="0">Absatz</option>
-            {[1, 2, 3, 4, 5, 6].map((level) => (
-              <option key={level} value={level}>
-                Überschrift {level}
-              </option>
-            ))}
-          </select>
-          {actions.map(([action, label, Icon]) => (
+          ))}
+        </select>
+        {actions.map(([action, label, Icon]) => (
+          <ToolbarFragment key={action}>
             <button
               type="button"
               class="icon"
               aria-label={label}
               disabled={!ready}
-              key={action}
+              data-action={action}
               aria-pressed={pressed(action)}
               aria-keyshortcuts={
                 action === 'bold'
@@ -1361,40 +1688,48 @@ function VisualDocument({
             >
               <Icon />
             </button>
-          ))}
-          <button
-            type="button"
-            class="icon"
-            aria-label="Codeblock"
-            disabled={!ready}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => {
-              active.current?.act('codeBlock');
-              active.current?.focus();
-            }}
-          >
-            <FileCode />
-          </button>
-          <button
-            type="button"
-            class="icon"
-            aria-label="Tabelle einfügen"
-            disabled={!ready}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => active.current?.addTable(context)}
-          >
-            <Table2 />
-          </button>
-        </div>
-        {ready &&
-          active.current &&
-          context &&
-          tools?.(
-            context,
-            selection,
-            () => active.current?.focus(),
-            () => active.current?.selectedLink(),
-          )}
+            {action === 'italic' && link}
+          </ToolbarFragment>
+        ))}
+        <button
+          type="button"
+          class="icon"
+          aria-label="Codeblock"
+          disabled={!ready}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            active.current?.act('codeBlock');
+            active.current?.focus();
+          }}
+        >
+          <FileCode />
+        </button>
+        <button
+          type="button"
+          class="icon"
+          aria-label="Tabelle einfügen"
+          disabled={!ready}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => active.current?.addTable(context)}
+        >
+          <Table2 />
+        </button>
+      </div>
+    );
+  }
+  return (
+    <section class="visual-block-editor" aria-label="Visuelle Bearbeitung">
+      <div class="visual-bar" inert={editingTable}>
+        {ready && active.current && context && tools
+          ? tools(
+              context,
+              selection,
+              () => active.current?.focus(),
+              () => active.current?.selectedLink(),
+              formatTools,
+              () => active.current?.chooseImage(),
+            )
+          : formatTools()}
       </div>
       {ready && !editingTable && !linkMenu && !editingLink && active.current?.prose() && (
         <VisualDates
@@ -1404,6 +1739,16 @@ function VisualDocument({
           sourceRange={active.current.sourceRange}
         />
       )}
+      {pendingPaste && (
+        <PasteChoice
+          account={account}
+          finish={(formatted) => {
+            askPaste(undefined);
+            if (formatted !== undefined) pendingPaste(formatted);
+            requestAnimationFrame(() => active.current?.focus());
+          }}
+        />
+      )}
       <article
         class="visual-document"
         ref={host}
@@ -1411,15 +1756,17 @@ function VisualDocument({
           if (e.target instanceof Element && e.target.closest('.visual-table')) return;
           e.preventDefault();
           e.stopPropagation();
-          const files = Array.from(e.clipboardData?.files ?? []);
-          if (files.length && imageClipboard) imageClipboard.insert(files);
-          else active.current?.paste(e.clipboardData?.getData('text/plain') ?? '');
+          active.current?.paste(e.clipboardData, account.value.pasteMode, (insert) =>
+            askPaste(() => insert),
+          );
         }}
         onDropCapture={(e) => {
           if (e.target instanceof Element && e.target.closest('.visual-table')) return;
           e.preventDefault();
           e.stopPropagation();
+          active.current?.dropImage(e);
         }}
+        onDragOverCapture={(e) => active.current?.dragImageOver(e)}
       />
       {linkMenu && (
         <VisualLinkMenu

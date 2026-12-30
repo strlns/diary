@@ -18,7 +18,7 @@ Die Aufnahmen zeigen ein temporäres Tagebuch mit fiktiven Einträgen. Ein Klick
     <td align="center">
       <strong>Tagebuch</strong><br>
       <a href="docs/assets/01-tagebuch.png">
-        <img src="docs/assets/01-tagebuch.png" alt="Tagesrückblick mit Monatsleiste und eigenen Feldern" width="420">
+        <img src="docs/assets/01-tagebuch.png" alt="Tagesnotizen mit Monatsleiste und eigenen Feldern" width="420">
       </a>
     </td>
     <td align="center">
@@ -107,7 +107,7 @@ Die Aufnahmen zeigen ein temporäres Tagebuch mit fiktiven Einträgen. Ein Klick
 | `src/`                           | PHP-Backend mit HTTP-Controllern, Konsolenbefehlen und SQLite-Zugriff.                                                                     |
 | `frontend/`                      | Einstieg über `main.tsx` und `Workspace.tsx`, gemeinsame Module, CSS und Assets.                                                           |
 | `frontend/editor/`               | Visueller Editor, Milkdown, Tabellen und gemeinsame Werkzeuge für Markdown und Visuell.                                                    |
-| `frontend/journal/`              | Kalender, Tagesrückblick und Eingabefelder.                                                                                                |
+| `frontend/journal/`              | Kalender, Tagesnotizen und Eingabefelder.                                                                                                  |
 | `frontend/notes/`                | Notizliste, Leseansicht und Markdown-Editor für Notizen.                                                                                   |
 | `templates/`                     | HTML-Einstieg, Boot-Skript, Manifest und App-Symbole.                                                                                      |
 | `public/`                        | Webroot für die lokale Vorschau. Enthält den PHP-Einstieg und die fertigen Browser-Dateien unter `assets/`.                                |

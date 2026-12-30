@@ -15,6 +15,7 @@ export type Field = {
   yes: string;
   no: string;
   empty_icon: string;
+  empty_all_days?: number;
   archived: number;
 };
 export type Note = { id: number; title: string; body: string; folder: string; link_id: string };
@@ -50,8 +51,11 @@ export const icons: Record<string, string> = {
   ...Object.fromEntries(catalogue.map((e) => [e.icon, e.name])),
   ...favorites,
 };
-export function indicator(field: Field, value?: string) {
-  if (!value?.trim()) return field.kind === 'choice' && !field.archived ? field.empty_icon : '';
+export function indicator(field: Field, future: boolean, value?: string) {
+  if (!value?.trim())
+    return field.kind === 'choice' && !field.archived && (future || field.empty_all_days === 1)
+      ? field.empty_icon
+      : '';
   return field.kind === 'text' || value === 'yes' ? field.yes : field.no;
 }
 
@@ -81,6 +85,7 @@ const migrations = [
    CREATE TABLE pinned_folders(folder TEXT PRIMARY KEY) STRICT;`,
   `CREATE TABLE recent_note(slot INTEGER PRIMARY KEY CHECK(slot=1),
      note INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE) STRICT;`,
+  'ALTER TABLE fields ADD COLUMN empty_all_days INTEGER NOT NULL DEFAULT 0 CHECK(empty_all_days IN (0,1));',
 ];
 function migrate(db: Database, version: number, target = 4) {
   for (let i = version; i < target; i++) {
@@ -247,21 +252,33 @@ export class Book {
   fields() {
     return this.read<Field>('SELECT * FROM fields ORDER BY position,id');
   }
-  saveField(field: Pick<Field, 'name' | 'kind' | 'yes' | 'no' | 'empty_icon'>, id?: number) {
-    const { name, kind, yes, no, empty_icon } = field;
-    if (id)
-      return this.write('UPDATE fields SET name=?,yes=?,no=?,empty_icon=? WHERE id=? AND kind=?', [
-        name.trim(),
-        yes,
-        no,
-        empty_icon,
-        id,
-        kind,
-      ]);
-    return this.write(
-      'INSERT INTO fields(name,kind,yes,no,empty_icon,position) SELECT ?,?,?,?,?,coalesce(max(position),0)+1 FROM fields',
-      [name.trim(), kind, yes, no, empty_icon],
-    );
+  saveField(
+    field: Pick<Field, 'name' | 'kind' | 'yes' | 'no' | 'empty_icon' | 'empty_all_days'>,
+    id?: number,
+  ) {
+    const { name, kind, yes, no, empty_icon, empty_all_days = 0 } = field;
+    return this.transaction(() => {
+      if (id)
+        this.db.run('UPDATE fields SET name=?,yes=?,no=?,empty_icon=? WHERE id=? AND kind=?', [
+          name.trim(),
+          yes,
+          no,
+          empty_icon,
+          id,
+          kind,
+        ]);
+      else
+        this.db.run(
+          'INSERT INTO fields(name,kind,yes,no,empty_icon,position) SELECT ?,?,?,?,?,coalesce(max(position),0)+1 FROM fields',
+          [name.trim(), kind, yes, no, empty_icon],
+        );
+      // Keep old vaults on their current schema until the first opt-out.
+      if (empty_all_days || Number(scalar(this.db, 'PRAGMA user_version')) >= 8) {
+        const fieldId = id ?? Number(scalar(this.db, 'SELECT last_insert_rowid()'));
+        this.ensureSchema(8);
+        this.db.run('UPDATE fields SET empty_all_days=? WHERE id=?', [empty_all_days, fieldId]);
+      }
+    });
   }
   archive(field: Field) {
     this.write('UPDATE fields SET archived=1-archived WHERE id=?', [field.id]);
@@ -319,6 +336,21 @@ export class Book {
   }
   answers(day: string) {
     return this.read<Answer>('SELECT * FROM answers WHERE day=?', [day]);
+  }
+  linkSources(marker: string) {
+    // Limit the text crossing the SQLite bridge before parsing actual Markdown links.
+    const params = [marker, marker === 'diary-note:' ? '[[' : null];
+    const filter = ' WHERE instr(body,?) OR instr(body,?)';
+    return {
+      notes: this.read<Pick<Note, 'id' | 'title' | 'body'>>(
+        'SELECT id,title,body FROM notes' + filter + ' ORDER BY title COLLATE NOCASE',
+        params,
+      ),
+      days: this.read<{ day: string; body: string }>(
+        'SELECT day,body FROM entries' + filter + ' ORDER BY day DESC',
+        params,
+      ),
+    };
   }
   excerpts(start: string, end: string) {
     const rows = this.read<{ day: string; body: string }>(
@@ -467,11 +499,14 @@ export class Book {
     if (Number(scalar(this.db, 'PRAGMA user_version')) < 7) return;
     return this.read<{ note: number }>('SELECT note FROM recent_note WHERE slot=1')[0]?.note;
   }
-  private rememberNote(id: number) {
-    if (this.recentNote() === id) return;
-    for (let i = Number(scalar(this.db, 'PRAGMA user_version')); i < 7; i++) {
+  private ensureSchema(version: number) {
+    for (let i = Number(scalar(this.db, 'PRAGMA user_version')); i < version; i++) {
       this.db.run(migrations[i] + ' PRAGMA user_version=' + (i + 1));
     }
+  }
+  private rememberNote(id: number) {
+    if (this.recentNote() === id) return;
+    this.ensureSchema(7);
     this.db.run('INSERT OR REPLACE INTO recent_note VALUES (1,?)', [id]);
   }
   saveBody(id: number, body: string) {
@@ -617,9 +652,7 @@ export class Book {
   }
   pin(target: string | number, enabled: boolean) {
     return this.transaction(() => {
-      for (let i = Number(scalar(this.db, 'PRAGMA user_version')); i < 6; i++) {
-        this.db.run(migrations[i] + ' PRAGMA user_version=' + (i + 1));
-      }
+      this.ensureSchema(6);
       const note = typeof target === 'number';
       const insert = note
         ? 'INSERT INTO pinned_notes VALUES (?)'
