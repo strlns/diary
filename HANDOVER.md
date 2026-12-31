@@ -62,17 +62,17 @@ Für den Dateiimport bleiben zwei Wege offen.
 - [x] **Entsperren.** Derselbe Tab stellt bei derselben Anmeldung die vorherige Ansicht einschließlich Editor-Modus wieder her. Fehlende Ziele, Logout und Kontowechsel sind geprüft. Direktlinks siehe oben.
 - [x] **Tagfilter geprüft.** Ordner mit Unterordnern, Suche und angeheftete Notizen decken die Navigation innerhalb der Notizen ab. Tags könnten etwa alle Tage und Notizen einer Reise verbinden, auch wenn der Reiseort im Text fehlt. Empfehlung: Die zusätzliche Pflege erst einführen, wenn solche gemeinsamen Suchen regelmäßig vorkommen. Tags dann separat vergeben und weder aus Text noch aus Überschriften ableiten.
 
-## Fortsetzung vom 31.12.2026 – im Code umgesetzt
+## Fortsetzung vom 31.12.2026 – umgesetzt und in Chrome geprüft
 
 - [x] Kalenderlisten ohne Unterstreichung. Im Raster bleibt eine kurze Linie für heute, der Eintragsmarker ist ein separater Punkt.
 - [x] „Neue Notiz“ übernimmt in derselben Ansicht den Ordnerfilter oder den Ordner der zuletzt gewählten, erstellten oder bearbeiteten Notiz. Eigenes Symbol für „Ohne Ordner“.
 - [x] Titel direkt in der Überschrift ändern. Enter und Fokuswechsel speichern, Escape verwirft die Eingabe.
-- [x] Einfügedialog mit Innenabstand. In „Visuell“ werden einzelne Klartextumbrüche, HTML-Umbrüche und Zeilen in vorformatierten Textspannen als feste Umbrüche behandelt. Leerzeilen im Klartext trennen Absätze. Neue feste Umbrüche verwenden zwei Leerzeichen im Markdown.
-- [x] Bilder an den Textanfang ziehen, Einfügemarke und Ziehgriff zur Breitenänderung außerhalb von Tabellen. Geladene Bilder belegen auch innerhalb einer Überschrift Platz im Layout. Der gemeldete Fall nach Neuladen ist noch nicht im Browser nachgestellt.
+- [x] Einfügedialog mit Innenabstand. In „Visuell“ werden einzelne Klartextumbrüche, HTML-Umbrüche und Zeilen in vorformatierten Textspannen als feste Umbrüche behandelt. Leerzeilen im Klartext trennen Absätze. Zwischen Textzeilen verwendet der Editor zwei Leerzeichen. Am Absatzanfang bleibt der Backslash erforderlich.
+- [x] Bilder an den Textanfang ziehen, Einfügemarke und Ziehgriff zur Breitenänderung außerhalb von Tabellen. Geladene Bilder belegen auch innerhalb einer Überschrift Platz im Layout. In Chrome nach dem Neuladen vor dem ersten Buchstaben und zwischen zwei Buchstaben der Überschrift geprüft.
 - [x] Einzeilige Rückverweise mit Überlauf-Tooltip auch in der Galerie. Lange Feldnamen, Importergebnisse, Titel und Auswahlmöglichkeiten werden gekürzt oder umgebrochen.
 - [x] Gemeinsame Seitensteuerung für Galerie (20), Rückverweise (30), Feldverwaltung und Importergebnisse (50), Notizlisten (80). Ordner und Verschiebeziele ab 21 Einträgen durchsuchbar. Die lokale `[[`-Suche priorisiert exakte Titel, Titelanfänge und Teiltreffer vor Ordnern. CodeMirror rendert ein Fenster von 40 Vorschlägen. Alle Treffer bleiben per Tastatur erreichbar. Kein Serverabruf.
 
-Typprüfung und Produktionsbuild über Composer. Für diese Fortsetzung keine Testläufe oder visuelle Abnahme. Die oben verlinkten Chrome-Prüfungen beziehen sich auf frühere Stände.
+[Prüfstand für diese Fortsetzung](VALIDATION.md#kalender-notiztitel-und-zeilenumbrüche). Produktionsbuild, 24 Node-Tests und 83 Playwright-Tests bestanden. Die Einfügetests verwenden simulierte Zwischenablageinhalte. Die Geräteabnahme bleibt offen.
 
 ## Offene Punkte
 

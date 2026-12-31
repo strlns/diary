@@ -12,6 +12,14 @@ const env = {
   DIARY_LOGIN_MAX_SECONDS: '7200',
 };
 for (const name of [
+  'revfolders',
+  'revbreak',
+  'revplain',
+  'revhtml',
+  'revtitle',
+  'revimage',
+  'revlists',
+  'revfields',
   'layout',
   'journalhints',
   'calendarview',

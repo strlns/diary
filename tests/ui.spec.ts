@@ -1502,7 +1502,11 @@ test('note links retain their target, refresh their label and respect deletion',
   await folder.selectOption({ label: 'Neuer Ordner …' });
   await page.getByLabel('Ordnername').fill('Archiv');
   await button(page, 'Speichern').click();
-  await add('Quelle');
+  await button(page, 'Neue Notiz').click();
+  await expect(folder).toHaveValue('fArchiv');
+  await folder.selectOption('');
+  await page.getByLabel('Titel', { exact: true }).fill('Quelle');
+  await button(page, 'Speichern').click();
   const filter = page.getByLabel('Ordner filtern');
   await button(page, 'Ohne Ordner').click();
   await expect(button(page, 'Ohne Ordner')).toHaveAttribute('aria-pressed', 'true');
@@ -1625,7 +1629,7 @@ test('encrypted pictures survive retry, reload, another device and full restore'
   await button(page, 'Lokalen Stand öffnen').click();
   await synced(page);
   expect(puts[1].equals(puts[0])).toBe(true);
-  await button(page, 'Zu den Notizen').click();
+  await expect(page.getByRole('heading', { name: 'Fotos' })).toBeVisible();
   await button(page, 'MD bearbeiten').click();
   const png = await readFile('templates/icon-192.png');
   let release!: () => void;
@@ -1662,7 +1666,7 @@ test('encrypted pictures survive retry, reload, another device and full restore'
   await synced(page);
   expect(puts).toHaveLength(3);
   async function preview(target: Page) {
-    await button(target, 'Zu den Notizen').click();
+    await button(target, 'Notizen').click();
     await button(target, 'Lesen').click();
     await expect(target.locator('article img')).toHaveCount(2);
     await expect(target.locator('article')).toContainText('Text');
@@ -1764,7 +1768,8 @@ test('visual list creates one item per selected line and outdents pasted spaces'
   });
   await button(page, 'Ohne Formatierung').click();
   const paragraphs = editor.locator('p');
-  const lines = () => paragraphs.evaluateAll((nodes) => nodes.map((node) => node.textContent));
+  await expect(paragraphs).toHaveCount(1);
+  const lines = () => paragraphs.evaluate((node) => (node as HTMLElement).innerText.split('\n'));
   await expect.poll(lines).toEqual(['   Mehl', '  Milch', ' Salz']);
   await editor.press('ControlOrMeta+a');
   await button(page, 'Ausrücken').click();
@@ -1785,7 +1790,8 @@ test('visual list creates one item per selected line and outdents pasted spaces'
   await button(page, 'Notizen').click();
   await page.locator('.note-list').getByRole('button', { name: 'Rezept', exact: true }).click();
   await button(page, 'Visuell').click();
-  await expect(paragraphs).toHaveText(['Mehl', 'Milch', 'Salz']);
+  await expect(paragraphs).toHaveCount(1);
+  await expect.poll(lines).toEqual(['Mehl', 'Milch', 'Salz']);
 });
 
 test('visual list shortcuts use the shared editor preferences', async ({ page }) => {
@@ -2099,7 +2105,7 @@ test('move three Markdown lines only on confirmation and preserve the source on 
   await expect(move).toHaveCount(0);
   await key.press('Shift+ArrowDown');
   await move.click();
-  await expect(page.getByLabel('Titel')).toBeFocused();
+  await expect(page.getByLabel('Titel', { exact: true })).toBeFocused();
   await expect(folder.locator('option:checked')).toHaveText('Reise');
   await expect(page.locator('.selection-preview p')).toHaveText(
     'Inhalt zu Beginn: Abschnitt Käse 🧀 Brot',
@@ -2114,13 +2120,13 @@ test('move three Markdown lines only on confirmation and preserve the source on 
   await page.setViewportSize({ width: 360, height: 800 });
   await move.click();
   await expect(leaveLink).not.toBeChecked();
-  await page.getByLabel('Titel').fill('Quelle');
+  await page.getByLabel('Titel', { exact: true }).fill('Quelle');
   await button(page, 'Speichern').click();
   await expect(page.getByRole('alert')).toContainText('schon');
   await button(page, 'Abbrechen').click();
   await expect(editor.locator('.cm-line')).toHaveText(lines);
   await move.click();
-  await page.getByLabel('Titel').fill('Einkauf');
+  await page.getByLabel('Titel', { exact: true }).fill('Einkauf');
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -2145,7 +2151,7 @@ test('move three Markdown lines only on confirmation and preserve the source on 
   for (let i = 0; i < 3; i++) await key.press('Shift+ArrowDown');
   await move.click();
   await leaveLink.check();
-  await page.getByLabel('Titel').fill('Packliste');
+  await page.getByLabel('Titel', { exact: true }).fill('Packliste');
   await button(page, 'Speichern').click();
   await button(page, 'MD bearbeiten').click();
   await expect(editor.locator('.cm-line')).toHaveText([...lines.slice(1, 4), '']);
@@ -3877,6 +3883,8 @@ test('editor preferences persist and old journal days are read-only by default',
   await synced(page);
   await page.reload();
   await unlock(page);
+  await expect(page.getByRole('heading', { name: 'Editorwahl' })).toBeVisible();
+  await button(page, 'Tagebuch').click();
   await date.fill('2026-12-25');
   await expect(button(page, 'MD bearbeiten')).toHaveAttribute('aria-pressed', 'true');
 });
@@ -4755,4 +4763,264 @@ test('gallery pages link to the source note and adapt to mobile', async ({ page 
   await button(page, 'Fotos').click();
   await expect(page.getByRole('heading', { name: 'Fotos' })).toBeVisible();
   await expect(page).toHaveURL(/#\/notizen\/[a-f0-9-]{36}$/);
+});
+
+for (const formatted of [true, false])
+  test(
+    'preserve verse line breaks on paste from ' + (formatted ? 'html' : 'plain'),
+    async ({ page }, info) => {
+      await create(page, formatted ? 'revhtml' : 'revplain');
+      const rich = page.getByRole('textbox', { name: 'Visueller Text' });
+      await rich.focus();
+      await rich.evaluate((host) => {
+        const data = new DataTransfer();
+        data.setData('text/plain', 'Wind\r\nRegen\r\n\r\nSonne\u2028Mond');
+        data.setData(
+          'text/html',
+          '<p><b>Wind</b><br>Regen</p><p><span style="white-space: pre-wrap">Sonne\nMond</span></p>',
+        );
+        host.dispatchEvent(
+          new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+        );
+      });
+      const modal = page.getByRole('dialog', { name: 'Einfügen' });
+      if (!formatted) await page.setViewportSize({ width: 375, height: 812 });
+      await modal.screenshot({ path: info.outputPath('paste.png') });
+      const gap = await modal.evaluate(
+        (dialog) =>
+          dialog.querySelector('.row')!.getBoundingClientRect().top -
+          dialog.querySelector('h2')!.getBoundingClientRect().bottom,
+      );
+      expect(gap).toBeGreaterThanOrEqual(12);
+      expect(gap).toBeLessThan(32);
+      await expect(modal.locator('h2')).toHaveCSS('flex-basis', 'auto');
+      await button(page, formatted ? 'Mit Formatierung' : 'Ohne Formatierung').click();
+      await expect(rich.locator('p')).toHaveText(['WindRegen', 'SonneMond']);
+      await expect(rich.locator('br:not(.ProseMirror-trailingBreak)')).toHaveCount(2);
+      await expect(rich.locator('strong')).toHaveCount(formatted ? 1 : 0);
+      await button(page, 'MD bearbeiten').click();
+      await expect(page.getByLabel('Tagesnotizen', { exact: true })).toHaveValue(
+        (formatted ? '**Wind**' : 'Wind') + '  \nRegen\n\nSonne  \nMond',
+      );
+      await synced(page);
+      await page.reload();
+      await unlock(page);
+      await button(page, 'Visuell').click();
+      await expect(rich.locator('p')).toHaveText(['WindRegen', 'SonneMond']);
+    },
+  );
+
+test('inline title and folder preference', async ({ page }, info) => {
+  await create(page, 'revtitle');
+  await button(page, 'Notizen').click();
+  await button(page, 'Neue Notiz').click();
+  const field = page.getByLabel('Titel', { exact: true });
+  await field.fill('Titel A');
+  const folder = page.getByRole('combobox', { name: 'Ordner', exact: true });
+  await folder.selectOption('new');
+  await page.getByLabel('Ordnername').fill('Reise');
+  await button(page, 'Speichern').click();
+  const title = page.getByRole('textbox', { name: 'Notiztitel' });
+  await expect(title).toHaveText('Titel A');
+  await title.fill('Titel B');
+  await title.press('Escape');
+  await expect(title).toHaveText('Titel A');
+  await title.fill('Titel C');
+  await title.press('Enter');
+  await expect(page.locator('.note-list')).toContainText('Titel C');
+  await page.locator('.note-heading').screenshot({ path: info.outputPath('title.png') });
+  await button(page, 'Neue Notiz').click();
+  await expect(folder).toHaveValue('fReise');
+  await field.fill('Titel D');
+  await button(page, 'Speichern').click();
+  await title.fill('Titel C');
+  await title.press('Enter');
+  await expect(title).toHaveText('Titel D');
+  await expect(page.getByRole('alert')).toContainText('schon');
+  await title.fill('SehrLang'.repeat(20));
+  await button(page, 'MD bearbeiten').click();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(title).toHaveText('SehrLang'.repeat(20));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await synced(page);
+  await page.reload();
+  await unlock(page);
+  await expect(title).toHaveText('SehrLang'.repeat(20));
+});
+
+test('field markers in calendar and list', async ({ page }, info) => {
+  await create(page, 'revfields');
+  await button(page, 'Felder').click();
+  await button(page, 'Neues Feld').click();
+  await page.getByLabel('Bezeichnung').fill('Auswahl');
+  await page.getByLabel('Feldtyp').selectOption('choice');
+  await page.getByRole('combobox', { name: 'Falls leer', exact: true }).selectOption('★');
+  const box = page.getByRole('checkbox', { name: /für alle Tage/ });
+  await expect(box).toHaveCSS('width', '18px');
+  for (const width of [1400, 375]) {
+    await page.setViewportSize({ width, height: 820 });
+    await page
+      .locator('label.checkbox')
+      .screenshot({ path: info.outputPath('check' + width + '.png') });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+  }
+  await button(page, 'Feld speichern').click();
+  await button(page, 'Tagebuch').click();
+  await button(page, 'MD bearbeiten').click();
+  await page.getByLabel('Tagesnotizen', { exact: true }).fill('Heute');
+  await page.setViewportSize({ width: 1400, height: 980 });
+  const day = page.locator('.day[aria-current=date]');
+  await expect(day.locator('small')).toHaveText('★');
+  await expect(day.locator('i')).toHaveCSS('width', '4px');
+  await page.locator('.calendar').screenshot({ path: info.outputPath('grid.png') });
+  await button(page, 'Voriger Tag').click();
+  await expect(page.locator('.day[aria-pressed=true] small')).toHaveText('★');
+  await button(page, 'Heute').click();
+  await button(page, 'Kalender').click();
+  await button(page, 'Liste').click();
+  await expect(page.locator('.entry-list [aria-current=date] strong')).toHaveCSS(
+    'text-decoration-line',
+    'none',
+  );
+});
+
+test('image drop at start, resize, heading layout after reload', async ({ page }, info) => {
+  await create(page, 'revimage');
+  await button(page, 'Notizen').click();
+  await button(page, 'Neue Notiz').click();
+  const long = 'Bildquelle'.repeat(15);
+  await page.getByLabel('Titel', { exact: true }).fill(long);
+  await button(page, 'Speichern').click();
+  await button(page, 'MD bearbeiten').click();
+  const raw = page.getByRole('textbox', { name: 'Markdown', exact: true });
+  await page.getByLabel('Bild auswählen', { exact: true }).setInputFiles('templates/icon-192.png');
+  await expect(raw).toContainText('diary-image:');
+  const ref = (await raw.innerText()).trim();
+  await raw.fill('## Zutaten\n\n' + ref + '{width=120}\n\nEnde');
+  await button(page, 'Visuell').click();
+  const rich = page.getByRole('textbox', { name: 'Visueller Text' });
+  const picture = rich.locator('img[src]').first();
+  const heading = rich.locator('h2');
+  await expect(picture).toHaveJSProperty('width', 120);
+  await picture.dragTo(heading, { targetPosition: { x: 4, y: 9 } });
+  await expect(heading.locator('.visual-image img')).toBeVisible();
+  await picture.hover();
+  const grip = heading.locator('.image-grip');
+  await expect(grip).toBeVisible();
+  const rect = (await grip.boundingBox())!;
+  await page.mouse.move(rect.x + 15, rect.y + 15);
+  await page.mouse.down();
+  await page.mouse.move(rect.x + 75, rect.y + 15, { steps: 5 });
+  await page.mouse.up();
+  await expect(picture).toHaveJSProperty('width', 180);
+  await synced(page);
+  await page.reload();
+  await unlock(page);
+  await expect(picture).toHaveJSProperty('width', 180);
+  await expect(heading).toContainText('Zutaten');
+  await heading.screenshot({ path: info.outputPath('image.png') });
+  expect((await heading.boundingBox())!.height).toBeGreaterThanOrEqual(180);
+  await button(page, 'MD bearbeiten').click();
+  await expect(raw).toContainText('## ' + ref + '{width=180}Zutaten');
+  await raw.fill('## Z' + ref + '{width=200 height=200}utaten\n\nEnde');
+  await synced(page);
+  await page.reload();
+  await unlock(page);
+  await button(page, 'Visuell').click();
+  await expect(picture).toHaveJSProperty('width', 200);
+  expect((await heading.boundingBox())!.height).toBeGreaterThanOrEqual(200);
+  await button(page, 'Bilder').click();
+  const source = button(page, long);
+  await source.hover();
+  await expect(page.locator('.action-tooltip')).toHaveText(long);
+  await page.locator('.gallery .panel').screenshot({ path: info.outputPath('gallery.png') });
+});
+
+test('large directory, import paging and wiki completion', async ({ page }, info) => {
+  await create(page, 'revlists');
+  await button(page, 'Notizen').click();
+  const input = page.getByLabel('Markdown importieren');
+  await input.setInputFiles(
+    Array.from({ length: 85 }, (_, i) => ({
+      name: 'Rezept ' + (i + 1) + '.md',
+      mimeType: 'text/markdown',
+      buffer: Buffer.from('Text'),
+    })),
+  );
+  const dialog = page.getByRole('dialog', { name: 'Markdown-Import' });
+  await dialog.getByRole('button', { name: 'Importieren' }).click();
+  await expect(dialog.locator('li')).toHaveCount(50);
+  await dialog.getByLabel('Nächste Seite').click();
+  await expect(dialog.locator('li')).toHaveCount(35);
+  await dialog.getByRole('button', { name: 'Schließen' }).click();
+  const list = page.locator('.note-list');
+  await expect(list.locator('.note-label')).toHaveCount(80);
+  await list.getByLabel('Nächste Seite').click();
+  await expect(list.locator('.note-label')).toHaveCount(5);
+  await button(page, 'Rezept 85').click();
+  await button(page, 'MD bearbeiten').click();
+  const raw = page.getByRole('textbox', { name: 'Markdown', exact: true });
+  await raw.press('ControlOrMeta+a');
+  await raw.pressSequentially('[[Rezept');
+  const options = page.locator('.cm-completionLabel');
+  await expect(options).toHaveCount(40);
+  await page
+    .locator('.cm-tooltip-autocomplete')
+    .screenshot({ path: info.outputPath('suggestions.png') });
+  for (let i = 0; i < 42; i++) await raw.press('ArrowDown');
+  await expect(page.locator('.cm-tooltip-autocomplete li[aria-selected=true]')).toBeVisible();
+  await raw.pressSequentially(' 82');
+  await expect(options.first()).toHaveText('Rezept 82');
+  await raw.press('Enter');
+  await expect(raw).toHaveText(/^\[\[[\da-f-]{36}\]\]$/);
+  await button(page, 'Lesen').click();
+  await expect(page.locator('article button')).toHaveText('Rezept 82');
+});
+
+test('Shift+Enter at the end of a paragraph', async ({ page }) => {
+  await create(page, 'revbreak');
+  const rich = page.getByRole('textbox', { name: 'Visueller Text' });
+  await rich.focus();
+  await page.keyboard.type('Erste');
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.type('Zweite');
+  await expect(rich.locator('p')).toHaveCount(1);
+  await expect(rich.locator('p br')).toHaveCount(1);
+  await button(page, 'MD bearbeiten').click();
+  await expect(page.getByLabel('Tagesnotizen', { exact: true })).toHaveValue('Erste  \nZweite');
+});
+
+test('search nested folders and reset the new-note default on leaving Notes', async ({
+  page,
+}, info) => {
+  await create(page, 'revfolders');
+  await button(page, 'Notizen').click();
+  await button(page, 'Neue Notiz').click();
+  const title = page.getByLabel('Titel', { exact: true });
+  await title.fill('Notiz mit Ordner');
+  const folder = page.getByRole('combobox', { name: 'Ordner', exact: true });
+  await folder.selectOption('new');
+  const path = Array.from({ length: 22 }, (_, i) => 'O' + (i + 1)).join('/');
+  await page.getByLabel('Ordnername').fill(path);
+  await button(page, 'Speichern').click();
+  const folderList = page.locator('.folder-list');
+  await folderList.getByRole('searchbox').fill('O21');
+  await expect(folderList.locator('button')).toHaveCount(3);
+  await folderList.getByRole('button', { name: path, exact: true }).click();
+  await button(page, 'Neue Notiz').click();
+  await expect(folder).toHaveValue('f' + path);
+  const form = page.locator('.notes form');
+  await form.getByRole('searchbox').fill('O20');
+  await expect(folder.locator('option')).toHaveCount(5);
+  await expect(folder).toHaveValue('f' + path);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await form.screenshot({ path: info.outputPath('folder.png') });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await button(page, 'Abbrechen').click();
+  await button(page, 'Tagebuch').click();
+  await button(page, 'Notizen').click();
+  await button(page, 'Neue Notiz').click();
+  await expect(folder).toHaveValue('');
 });

@@ -17,8 +17,13 @@ export function formattedPaste(html: string) {
   function render(node: Node): string {
     if (node.nodeType === Node.TEXT_NODE) {
       const text = node.textContent ?? '';
-      const preserve = node.parentElement?.closest('[style*="white-space"]') as HTMLElement | null;
-      const lines = preserve?.style.whiteSpace.startsWith('pre') ? text.split(/\r\n?|\n/) : [text];
+      // Read only the whitespace hint. The CSP blocks applying clipboard styles.
+      const style = node.parentElement?.closest('[style*="white-space" i]')?.getAttribute('style');
+      const preserve =
+        /(?:^|;)\s*white-space\s*:\s*(?:pre(?:-wrap|-line)?|break-spaces)\s*(?:!important\s*)?(?:;|$)/i.test(
+          style ?? '',
+        );
+      const lines = preserve ? text.split(/\r\n?|[\n\u2028]/) : [text];
       return lines
         .map((line) => linkLabel(line.replace(/\s+/g, ' ')).replace(/([#+.-])/g, '\\$1'))
         .join('  \n');

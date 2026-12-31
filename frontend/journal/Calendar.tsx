@@ -241,8 +241,8 @@ export function Calendar({
           <details>
             <summary>Kalenderzeichen</summary>
             <p>
-              Heute ist unterstrichen, die Auswahl hinterlegt. Ein Strich am unteren Rand steht für
-              Tagesnotizen, ein Punkt für Antworten ohne Zeichen und ein + für weitere Zeichen.
+              Heute ist unterstrichen, die Auswahl hinterlegt. Ein Punkt steht für Tagesnotizen oder
+              Antworten ohne Zeichen, ein + für weitere Zeichen.
             </p>
             {fields.flatMap((f) =>
               [f.yes, f.no, f.archived ? '' : f.empty_icon].map(

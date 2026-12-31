@@ -371,7 +371,12 @@ function controller(
       ctx.set(rootCtx, host);
       ctx.update(remarkStringifyOptionsCtx, (options) => ({
         ...options,
-        handlers: { ...options.handlers, break: () => '  \n' },
+        handlers: {
+          ...options.handlers,
+          // A whitespace-only line starts a new block instead of a hard break.
+          break: (_node, _parent, _state, { before }) =>
+            !before || before.endsWith('\n') ? '\\\n' : '  \n',
+        },
       }));
       // Keep editing disabled until the source has passed the round-trip check.
       ctx.set(defaultValueCtx, '');
@@ -744,11 +749,20 @@ function controller(
         emptyParagraph(node.child(0))
       )
         return null;
-      // Markdown discards spaces and tabs at paragraph ends. Keep them in the live
-      // view until the next character makes them part of the saved text.
+      // Trailing whitespace and a pending Shift+Enter become representable
+      // in Markdown only once text follows. Keep them in the live view.
       if (kind === 'paragraph' || kind === 'heading') {
-        const spaces = node.lastChild?.text?.match(/[ \t]+$/)?.[0].length ?? 0;
-        if (spaces) return node.cut(0, node.content.size - spaces);
+        let end = node.content.size;
+        for (let i = node.childCount - 1; i >= 0; i--) {
+          const child = node.child(i);
+          if (child.type.name === 'hardbreak') end -= child.nodeSize;
+          else {
+            const spaces = child.text?.match(/[ \t]+$/)?.[0].length ?? 0;
+            end -= spaces;
+            if (spaces !== child.nodeSize) break;
+          }
+        }
+        if (end < node.content.size) return node.cut(0, end);
       }
       if (node.isLeaf || node.isTextblock) return node;
       const children: Node[] = [];

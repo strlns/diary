@@ -465,3 +465,18 @@ Touch-Emulation. Die Abnahme auf physischen Geräten steht aus.
 „visual list shortcuts“ prüft bei 375 Pixeln Breite Klicks im Dialog,
 Außenklick und Escape, verworfene Einstellungen und den Fokus im Editor.
 Der Ersatz für Browser ohne natives `closedby` wurde nicht auf Altgeräten geprüft.
+
+## Kalender, Notiztitel und Zeilenumbrüche
+
+Am 31.12.2026 mit isolierten Konten in Chrome geprüft. Im abschließenden Lauf von
+`npm test` bestanden alle 24 Node-Tests und 83 Playwright-Tests. Der Produktionsbuild,
+ESLint, Prettier, PHPStan, PHP-Formatierung, PHP-Syntax und die lokalen Prüfungen für
+Apache-Paket, SSH-Sitzungen und CLI waren erfolgreich. Die zusätzlichen
+Playwright-Fälle in `tests/ui.spec.ts` erzeugen Screenshots unter `test-results/`.
+
+- „field markers“ prüft die Checkbox mit 375 und 1400 Pixeln Fensterbreite, den Punkt neben dem heutigen Datum mit Tagesnotiz und die Kalenderliste ohne Unterstreichung. „desktop“ und „mobile“ prüfen die Voreinstellung bis heute und das Zuschalten künftiger Tage nach erneutem Entsperren.
+- „preserve verse line breaks“ verwendet eine simulierte Zwischenablage mit CRLF, Unicode-Zeilenwechsel, HTML-`br` und `white-space: pre-wrap`. Beide Modi speichern zwei Zeilen je Absatz und eine Leerzeile zwischen den Absätzen. Der Test vergleicht den Markdown-Quelltext und prüft nach dem Neuladen die Absatzstruktur. Ein direkter Transfer aus Apple Notizen steht aus.
+- „heading on an empty first line“ und „Shift+Enter“ decken den Anfang und das Ende eines Absatzes ab. Der Editor hält einen abschließenden Umbruch bis zur Eingabe von Folgetext in der aktuellen Ansicht.
+- „inline title“ prüft Speichern, Escape, doppelte Titel und einen 160 Zeichen langen Titel bei 375 Pixeln. „search nested folders“ verwendet 22 Ordnerebenen und prüft das Zurücksetzen der Vorbelegung beim Verlassen der Notizen.
+- „image drop at start“ verschiebt ein Bild vor den ersten Buchstaben einer Überschrift, zieht die Breite von 120 auf 180 Pixel und lädt die Notiz erneut. Der zweite Fall setzt einen 200 × 200 Pixel großen Rahmen zwischen zwei Buchstaben der Überschrift. Geprüft werden Zeilenhöhe und Bildbreite sowie ein langer Rückverweis in der Galerie.
+- „large directory“ importiert 85 Notizen und prüft den Seitenwechsel im Importbericht und in der Notizliste. Die Tastaturauswahl geht über die ersten 40 Vorschläge hinaus. Die verfeinerte Suche wird anschließend über das gespeicherte Linkziel geprüft.
