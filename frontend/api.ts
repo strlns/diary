@@ -1,3 +1,4 @@
+import type { HeadingFont, HeadingGap, WritingFont } from './typography';
 import { patch } from './pages';
 import type { Bytes } from './crypto';
 
@@ -155,10 +156,11 @@ export type Profile = {
   gradient?: boolean;
   endColor?: string;
   angle?: number;
-  serifHeadings?: boolean;
-  serifMarkdownHeadings?: boolean;
+  headingFont: HeadingFont;
+  textHeadingFont: HeadingFont;
+  headingGap: HeadingGap;
   accentBold?: boolean;
-  font?: 'sans' | 'serif' | 'mono';
+  font?: WritingFont;
   defaultEditor: 'visual' | 'source';
   readOlderEntries: boolean;
   pasteMode?: 'ask' | 'plain' | 'formatted';

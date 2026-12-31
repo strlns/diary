@@ -35,6 +35,10 @@ async function unlock(page: Page) {
 }
 test('gradient, typography and Markdown survive mode changes and reload', async ({ page }) => {
   await create(page, 'typography');
+  await expect(page.locator('.journal-markdown .visual-document')).toHaveCSS(
+    'font-family',
+    /Atkinson Hyperlegible/,
+  );
   await button(page, 'MD bearbeiten').click();
   const raw = page.getByLabel('Tagesnotizen', { exact: true });
   const body =
@@ -43,21 +47,51 @@ test('gradient, typography and Markdown survive mode changes and reload', async 
   for (const [font, family] of [
     ['serif', 'Source Serif 4'],
     ['sans', 'DM Sans'],
+    ['atkinson', 'Atkinson Hyperlegible'],
+    ['nunito', 'Nunito'],
+    ['lora', 'Lora'],
+    ['alegreya', 'Alegreya'],
+    ['garamond', 'EB Garamond'],
+    ['bitter', 'Bitter'],
+    ['literata', 'Literata'],
+    ['caveat', 'Caveat'],
     ['mono', 'IBM Plex Mono'],
   ]) {
     await button(page, 'Profil und Farben').click();
     if (font === 'serif') {
+      await expect(page.getByLabel('Schrift für Einträge und Notizen')).toHaveValue('atkinson');
       await button(page, 'Verlauf').click();
       await page.getByLabel('Hintergrundfarbe').fill('#112233');
       await page.getByLabel('Endfarbe').fill('#abcdef');
       await button(page, 'Farben tauschen').click();
       await page.getByLabel('Richtung', { exact: true }).press('Home');
       await page.getByLabel('Richtung', { exact: true }).press('ArrowRight');
-      await expect(page.getByLabel('App-Überschriften mit Serifen')).toBeChecked();
-      await expect(page.getByLabel('Markdown-Überschriften mit Serifen')).not.toBeChecked();
+      await expect(page.getByLabel('App-Überschriften')).toHaveValue('serif');
+      await expect(page.getByLabel('Überschriften im Text')).toHaveValue('space');
+      await expect(page.getByLabel('Abstand darunter')).toHaveValue('medium');
     }
-    await page.getByLabel('Schrift für Einträge und Notizen').selectOption(font);
+    const choice = page.getByLabel('Schrift für Einträge und Notizen');
+    await expect(choice.locator('option')).toHaveCount(11);
+    await choice.selectOption(font);
+    await expect(choice).toHaveCSS('font-family', new RegExp(family));
+    const loaded = await page.evaluate(async (family) => {
+      const styles = ['normal 400', 'normal 700', 'italic 400', 'italic 700'];
+      return Promise.all(
+        styles.map(async (style) => {
+          const faces = await document.fonts.load(style + ' 16px "' + family + '"', 'Grüße');
+          return faces.some((face) => face.status === 'loaded');
+        }),
+      );
+    }, family);
+    expect(loaded).toEqual([true, true, true, true]);
     await button(page, 'Speichern').click();
+    if (font === 'sans') {
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await synced(page);
+      await page.reload();
+      await unlock(page);
+      await expect(page.locator('html')).toHaveAttribute('data-font', 'sans');
+    }
     await expect(page.locator('.heading h1')).toHaveCSS('font-family', /Source Serif/);
     for (const mode of ['Visuell', 'Lesen']) {
       await button(page, mode).click();
@@ -78,8 +112,9 @@ test('gradient, typography and Markdown survive mode changes and reload', async 
     await expect(raw).toHaveValue(body);
   }
   await button(page, 'Profil und Farben').click();
-  await page.getByLabel('App-Überschriften mit Serifen').uncheck();
-  await page.getByLabel('Markdown-Überschriften mit Serifen').check();
+  await page.getByLabel('App-Überschriften').selectOption('space');
+  await page.getByLabel('Überschriften im Text').selectOption('serif');
+  await page.getByLabel('Abstand darunter').selectOption('large');
   await button(page, 'Speichern').click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await synced(page);
@@ -110,10 +145,15 @@ test('gradient, typography and Markdown survive mode changes and reload', async 
   const headings = [1, 2, 3, 4, 5, 6].map((n) => '#'.repeat(n) + ' Ebene ' + n).join('\n\n');
   await expect(markdown).toBeFocused();
   await markdown.fill(headings);
-  for (const family of ['Source Serif', 'Space Grotesk']) {
-    if (family === 'Space Grotesk') {
+  for (const [family, font, gap, ratio] of [
+    ['Source Serif', 'serif', 'large', 1.15],
+    ['EB Garamond', 'garamond', 'small', 0.35],
+    ['Space Grotesk', 'space', 'medium', 0.75],
+  ] as const) {
+    if (font !== 'serif') {
       await button(page, 'Profil und Farben').click();
-      await page.getByLabel('Markdown-Überschriften mit Serifen').uncheck();
+      await page.getByLabel('Überschriften im Text').selectOption(font);
+      await page.getByLabel('Abstand darunter').selectOption(gap);
       await button(page, 'Speichern').click();
       await expect(page.getByRole('dialog')).toHaveCount(0);
     }
@@ -141,7 +181,7 @@ test('gradient, typography and Markdown survive mode changes and reload', async 
           expect(level.family).toContain(family);
           if (i) expect(level.size).toBeLessThan(sizes[i - 1]);
           expect(level.size).toBeGreaterThanOrEqual(16);
-          if (i < 3) expect(level.gap).toBeLessThan(level.size);
+          expect(level.gap / level.size).toBeCloseTo(ratio);
         }
         if (mode === 'Visuell') visualSizes = sizes;
         else expect(sizes).toEqual(visualSizes);
@@ -235,6 +275,11 @@ test('visual defaults, desktop layout, full editor and saved appearance', async 
   await expect(page.locator('nav small')).toHaveCount(0);
   await button(page, 'Profil und Farben').click();
   await expect(page.locator('.scenes button')).toHaveCount(8);
+  const columns = page.locator('.profile-columns > div');
+  expect((await columns.last().boundingBox())!.x).toBeGreaterThan(
+    (await columns.first().boundingBox())!.x,
+  );
+  await page.screenshot({ path: info.outputPath('profile-wide.png') });
   await button(page, 'Orbit').click();
   await button(page, 'Weitere Farbschemata').click();
   await button(page, 'Flieder').click();
@@ -1885,7 +1930,7 @@ test('visual list shortcuts use the shared editor preferences', async ({ page })
     await gear.click();
   }
   await expect(settings.getByLabel(listSetting)).toBeChecked();
-  await expect(settings.getByLabel('Markdown-Überschriften mit Serifen')).toBeVisible();
+  await expect(settings.getByLabel('Überschriften im Text')).toBeVisible();
   await expect(
     settings.getByLabel('Tagebucheinträge, die älter als zwei Tage sind, nur lesen'),
   ).toBeChecked();
@@ -2335,6 +2380,9 @@ test('profile artwork, automatic palette, contrast and account isolation', async
     page.request.put('/api/profile', { headers: { 'X-CSRF-Token': csrf }, data });
   for (const invalid of [
     { font: 'other' },
+    { headingFont: 'unknown' },
+    { textHeadingFont: 'unknown' },
+    { headingGap: 'huge' },
     { serifHeadings: 1 },
     { serifMarkdownHeadings: 1 },
     { accentBold: 1 },

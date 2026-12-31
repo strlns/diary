@@ -44,7 +44,7 @@ not be used in advertising or otherwise to promote the sale, use or other
 dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 
-## DM Sans, Source Serif 4, IBM Plex Mono and Space Grotesk SemiBold (Latin)
+## Locally bundled fonts (Latin, SIL Open Font License 1.1)
 
 Source: @fontsource/dm-sans 5.3.0, locally bundled WOFF2 (Latin, Regular, Italic, Bold, Bold Italic).
 
@@ -61,6 +61,39 @@ Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-ThinItalic.ttf: Copyri
 Source: @fontsource/space-grotesk 5.3.1, locally bundled WOFF2.
 
 Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
+
+Source: @fontsource/alegreya 6.0.2, locally bundled WOFF2 (Latin, Regular, Italic, Bold, Bold Italic).
+
+Copyright 2011 The Alegreya Project Authors (https://github.com/huertatipografica/Alegreya)
+
+Source: @fontsource/atkinson-hyperlegible 6.0.1, locally bundled WOFF2 (Latin, Regular, Italic, Bold, Bold Italic).
+
+Copyright 2020 Braille Institute of America, Inc.
+
+Source: @fontsource/caveat 6.0.2, locally bundled WOFF2 (Latin, Regular, Bold).
+
+Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)
+
+Source: @fontsource/lora 6.0.2, locally bundled WOFF2 (Latin, Regular, Italic, Bold, Bold Italic).
+
+Copyright 2011 The Lora Project Authors (https://github.com/cyrealtype/Lora-Cyrillic), with Reserved Font Name "Lora".
+
+Source: @fontsource/nunito 6.0.2, locally bundled WOFF2 (Latin, Regular, Italic, Bold, Bold Italic).
+
+Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
+
+Source: @fontsource/eb-garamond 6.0.2, locally bundled WOFF2 (Latin, Regular, Italic, Bold, Bold Italic).
+
+Copyright 2017 The EB Garamond Project Authors (https://github.com/octaviopardo/EBGaramond12)
+
+Source: @fontsource/bitter 6.0.2, locally bundled WOFF2 (Latin, Regular, Italic, Bold, Bold Italic).
+
+Copyright 2011 The Bitter Project Authors (https://github.com/solmatas/BitterPro)
+with Reserved Font Name "Bitter Pro".
+
+Source: @fontsource/literata 6.0.3, locally bundled WOFF2 (Latin, Regular, Italic, Bold, Bold Italic).
+
+Copyright 2017 The Literata Project Authors (https://github.com/googlefonts/literata)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

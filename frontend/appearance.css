@@ -243,6 +243,9 @@
     height: clamp(44px, 7dvh, 56px);
   }
 }
+.preferences {
+  box-shadow: 0 12px 40px #0004;
+}
 .preferences:has(.scenes) {
   --pad: clamp(14px, 4vw, 24px);
   padding: var(--pad);
@@ -255,16 +258,15 @@
   padding: 12px var(--pad);
   background: var(--surface);
   border-top: 1px solid var(--edge);
+  box-shadow: 0 -4px 10px #0002;
   z-index: 1;
 }
 
 :is(article, .visual-document .ProseMirror) :is(h1, h2, h3, h4, h5, h6) {
-  margin: 0 0 0.75em;
+  margin: 0 0 var(--heading-gap, 0.75em);
   line-height: 1.2;
 }
 article :is(h4, h5, h6) {
-  font-family: 'Space Grotesk', system-ui, sans-serif;
-  font-weight: 600;
   letter-spacing: -0.015em;
 }
 .workspace article h1 {
@@ -285,11 +287,20 @@ article h5 {
 article h6 {
   font-size: 1.08rem;
 }
-[data-serif-headings] :is(h1, h2, h3):not(article *, .visual-block-editor *),
-[data-serif-markdown-headings] article :is(h1, h2, h3, h4, h5, h6) {
-  font-family: 'Source Serif 4', serif;
+:root :is(h1, h2, h3):not(article *, .visual-block-editor *) {
+  font-family: var(--heading-font, 'Source Serif 4', serif);
   font-weight: 700;
   letter-spacing: -0.015em;
+}
+article :is(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--text-heading-font, 'Space Grotesk', sans-serif);
+  font-weight: 700;
+}
+[data-heading-gap='small'] {
+  --heading-gap: 0.35em;
+}
+[data-heading-gap='large'] {
+  --heading-gap: 1.15em;
 }
 article :is(strong, b) {
   color: inherit;
@@ -297,21 +308,31 @@ article :is(strong, b) {
 [data-accent-bold] article :is(strong, b):not(a *, button *, .visual-day-link *) {
   color: var(--accent);
 }
-[data-font='sans'] {
-  --writing-font: 'DM Sans', sans-serif;
+.type-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 12px;
 }
-[data-font='serif'] {
-  --writing-font: 'Source Serif 4', serif;
+.type-settings label {
+  min-width: 0;
+  align-content: end;
 }
-[data-font='mono'] {
-  --writing-font: 'IBM Plex Mono', monospace;
+.type-settings select {
+  min-height: 3.2rem;
+  width: 100%;
+  min-width: 0;
 }
 .preferences select[data-font],
 .workspace article,
 .workspace .entry > label textarea {
-  font-family: var(--writing-font, 'DM Sans', sans-serif);
+  font-family: var(--writing-font, 'Atkinson Hyperlegible', sans-serif);
   font-size: 1.067rem;
   line-height: 1.65;
+}
+[data-font='caveat'] .workspace article,
+[data-font='caveat'] .workspace .entry > label textarea,
+.preferences select[data-font='caveat'] {
+  font-size: 1.33rem;
 }
 article blockquote {
   margin-inline: 0;
@@ -368,5 +389,33 @@ article pre {
   }
   .workspace .heading > .grow {
     flex-basis: 100%;
+  }
+}
+
+@media (min-width: 900px) {
+  .preferences:has(.profile-columns) {
+    width: min(94vw, 1060px);
+  }
+  .preferences:has(.profile-columns) > .row:last-child {
+    justify-content: flex-end;
+  }
+  .preferences:has(.profile-columns) > .row:last-child .primary {
+    flex: 0 0 11rem;
+  }
+  .profile-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(24px, 3vw, 44px);
+  }
+  .profile-columns > div + div {
+    border-left: 1px solid var(--edge);
+    padding-left: clamp(20px, 2vw, 32px);
+  }
+  .profile-columns fieldset {
+    gap: 8px;
+    margin: 16px 0;
+  }
+  .profile-columns label.row {
+    min-height: 34px;
   }
 }

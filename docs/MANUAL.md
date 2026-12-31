@@ -11,11 +11,19 @@ Bei Verläufen schlägt der Browser anhand der Startfarbe ein Farbschema vor.
 Über „…“ erscheinen fünf weitere Paletten. Eine manuelle Auswahl bleibt
 bei einem Bildwechsel erhalten.
 
-Unter „Lesen und Schreiben“ wählst du DM Sans, Source Serif 4 oder IBM Plex Mono
-für Einträge und Notizen. Code bleibt in IBM Plex Mono. App-Überschriften haben standardmäßig
-Serifen. „Markdown-Überschriften mit Serifen“ lässt sich separat einschalten
-und gilt für alle sechs Überschriftenebenen in Notizen und Tagebucheinträgen,
-sowohl beim visuellen Schreiben als auch beim Lesen. Fettschrift hat zunächst
+Unter „Lesen und Schreiben“ wählst du die Schrift für Einträge und Notizen.
+Ohne gespeicherte Auswahl verwendet diary Atkinson Hyperlegible. Daneben
+stehen DM Sans, Nunito, Source Serif 4, Lora, Alegreya, EB Garamond, Bitter,
+Literata, IBM Plex Mono und die Handschrift Caveat zur Wahl. Code bleibt in IBM Plex Mono.
+Für „App-Überschriften“ und „Überschriften im Text“ kannst du die Schrift
+getrennt auswählen. Voreingestellt sind Source Serif 4 für die App und
+Space Grotesk für den Text. „Abstand darunter“ gibt es in drei Stufen
+(Klein, Mittel, Groß). Mittel entspricht dem bisherigen Abstand.
+Die Einstellung gilt für alle sechs Überschriftenebenen in Notizen und
+Tagebucheinträgen beim visuellen Schreiben und Lesen. Sie ändert weder
+den gespeicherten Text noch den Export.
+
+Fettschrift hat zunächst
 die Farbe des umgebenden Texts. Mit „Fettschrift in Akzentfarbe“ verwendet
 sie die Akzentfarbe des aktuellen Farbschemas. Linkfarben und Markdown-Quelltext
 bleiben unverändert. Diese Einstellungen findest du auch am Zahnrad im

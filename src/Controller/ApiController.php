@@ -207,6 +207,12 @@ final class ApiController
         ];
         $current += ['tabMode' => 'cursor', 'defaultEditor' => 'visual', 'readOlderEntries' => true, 'autoLists' => true];
         $current += ['serifHeadings' => true, 'serifMarkdownHeadings' => false, 'accentBold' => false];
+        $current += [
+            'headingFont' => $current['serifHeadings'] ? 'serif' : 'space',
+            'textHeadingFont' => $current['serifMarkdownHeadings'] ? 'serif' : 'space',
+            'headingGap' => 'medium',
+        ];
+        unset($current['serifHeadings'], $current['serifMarkdownHeadings']);
         if ($request->isMethod('GET')) {
             return $this->json(['revision' => $revision] + $current);
         }
@@ -221,10 +227,17 @@ final class ApiController
         $color = $input['color'] ?? $current['color'] ?? '#464984';
         $gradient = $input['gradient'] ?? $current['gradient'] ?? false;
         $endColor = $input['endColor'] ?? $current['endColor'] ?? '#e59ba9';
-        $serifHeadings = $input['serifHeadings'] ?? $current['serifHeadings'];
-        $serifMarkdownHeadings = $input['serifMarkdownHeadings'] ?? $current['serifMarkdownHeadings'];
+        $headingFont = $input['headingFont'] ?? (isset($input['serifHeadings'])
+            ? ($input['serifHeadings'] ? 'serif' : 'space') : $current['headingFont']);
+        $textHeadingFont = $input['textHeadingFont'] ?? (isset($input['serifMarkdownHeadings'])
+            ? ($input['serifMarkdownHeadings'] ? 'serif' : 'space') : $current['textHeadingFont']);
+        $headingGap = $input['headingGap'] ?? $current['headingGap'];
+        $fonts = [
+            'sans', 'serif', 'mono', 'atkinson', 'nunito', 'lora', 'alegreya', 'caveat', 'garamond', 'bitter', 'literata'
+        ];
+        $headingFonts = [...$fonts, 'space'];
         $accentBold = $input['accentBold'] ?? $current['accentBold'];
-        $font = $input['font'] ?? $current['font'] ?? 'sans';
+        $font = $input['font'] ?? $current['font'] ?? 'atkinson';
         $angle = $input['angle'] ?? $current['angle'] ?? 135;
         $tabMode = $input['tabMode'] ?? $current['tabMode'];
         $pasteMode = $input['pasteMode'] ?? $current['pasteMode'] ?? 'ask';
@@ -233,8 +246,10 @@ final class ApiController
         $readOlderEntries = $input['readOlderEntries'] ?? $current['readOlderEntries'];
         if (!is_string($color) || !preg_match('/^#[a-fA-F0-9]{6}$/D', $color) ||
             !is_bool($gradient) || !is_string($endColor) || !preg_match('/^#[a-fA-F0-9]{6}$/D', $endColor) ||
-            !is_bool($serifHeadings) || !is_bool($serifMarkdownHeadings) || !is_bool($accentBold) ||
-            !in_array($font, ['sans', 'serif', 'mono'], true) ||
+            !is_bool($input['serifHeadings'] ?? true) || !is_bool($input['serifMarkdownHeadings'] ?? false) ||
+            !is_bool($accentBold) || !in_array($font, $fonts, true) ||
+            !in_array($headingFont, $headingFonts, true) || !in_array($textHeadingFont, $headingFonts, true) ||
+            !in_array($headingGap, ['small', 'medium', 'large'], true) ||
             !is_int($angle) || $angle < 0 || $angle > 360 ||
             !in_array($pasteMode, ['ask', 'plain', 'formatted'], true) ||
             !in_array($tabMode, ['cursor','line'], true) || !is_bool($autoLists) ||
@@ -270,8 +285,9 @@ final class ApiController
             'endColor',
             'angle',
             'font',
-            'serifHeadings',
-            'serifMarkdownHeadings',
+            'headingFont',
+            'textHeadingFont',
+            'headingGap',
             'accentBold',
             'defaultEditor',
             'readOlderEntries'

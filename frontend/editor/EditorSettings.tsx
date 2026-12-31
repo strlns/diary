@@ -1,5 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Profile } from '../api';
+import {
+  defaultWritingFont,
+  fontFamily,
+  headingFonts,
+  headingGaps,
+  writingFonts,
+} from '../typography';
 import { message } from '../common';
 import type { AccountProfile } from '../Profile';
 
@@ -28,37 +35,52 @@ export function EditorPreferenceFields({
           Am Absatzanfang mit <code>-</code>, <code>*</code> oder <code>1.</code> und einem
           Leerzeichen beginnen.
         </small>
-        <label>
-          Schrift für Einträge und Notizen
-          <select
-            data-font={draft.font ?? 'sans'}
-            value={draft.font ?? 'sans'}
-            onChange={(e) => {
-              const font = e.currentTarget.value;
-              set({ ...draft, font: font === 'mono' || font === 'serif' ? font : 'sans' });
-            }}
-          >
-            <option value="sans">DM Sans</option>
-            <option value="serif">Source Serif 4</option>
-            <option value="mono">IBM Plex Mono</option>
-          </select>
-        </label>
-        <label class="row">
-          <input
-            type="checkbox"
-            checked={draft.serifHeadings ?? true}
-            onChange={(e) => set({ ...draft, serifHeadings: e.currentTarget.checked })}
-          />
-          App-Überschriften mit Serifen
-        </label>
-        <label class="row">
-          <input
-            type="checkbox"
-            checked={draft.serifMarkdownHeadings ?? false}
-            onChange={(e) => set({ ...draft, serifMarkdownHeadings: e.currentTarget.checked })}
-          />
-          Markdown-Überschriften mit Serifen
-        </label>
+        <div class="type-settings">
+          {(
+            [
+              ['font', 'Schrift für Einträge und Notizen', writingFonts],
+              ['headingFont', 'App-Überschriften', headingFonts],
+              ['textHeadingFont', 'Überschriften im Text', headingFonts],
+            ] as const
+          ).map(([field, label, options]) => {
+            const selected = draft[field] ?? defaultWritingFont;
+            return (
+              <label key={field}>
+                {label}
+                <select
+                  data-font={selected}
+                  style={{ '--writing-font': fontFamily(selected) }}
+                  value={selected}
+                  onChange={(e) => {
+                    const font = e.currentTarget.value;
+                    if (Object.hasOwn(options, font)) set({ ...draft, [field]: font });
+                  }}
+                >
+                  {Object.entries(options).map(([id, name]) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            );
+          })}
+          <label>
+            Abstand darunter
+            <select
+              value={draft.headingGap}
+              onChange={(e) =>
+                set({ ...draft, headingGap: e.currentTarget.value as Profile['headingGap'] })
+              }
+            >
+              {Object.entries(headingGaps).map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         <label class="row">
           <input
             type="checkbox"

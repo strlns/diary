@@ -304,15 +304,20 @@ Kalendertasten im Dialog, CSRF, veraltete Revisionen und ungültige Bilder.
 Die Desktop- und Mobilansicht werden in Chrome mit Testkonten geprüft.
 
 Der Test „gradient, typography“ prüft den Farbtausch, den Winkel und die
-Schriftwahl nach dem Neuladen. Für jede Schrift prüft er Fett, Kursiv,
+Schriftwahl nach dem Neuladen. Er wählt alle elf Schriften aus und prüft
+über die Font Loading API, dass passende lokale Schriften bereitstehen.
+Bei Caveat stehen zwei aufrechte Schnitte zur Verfügung. Kursiv kann der
+Browser daraus erzeugen. Für jede Schrift prüft der Test Fett, Kursiv,
 Durchstreichen, Zitate, Inline-Code und Codeblöcke im visuellen Editor
 und in der Leseansicht sowie den unveränderten Markdown-Quelltext.
-Er prüft die getrennten Einstellungen für App- und Markdown-Überschriften
-nach einem Reload und alle sechs Überschriftenebenen in einer Notiz.
+Er prüft die getrennten Einstellungen für App- und Textüberschriften
+nach einem Reload und misst alle drei Abstände für alle sechs Ebenen in
+einer Notiz auf Desktop und Mobilgröße.
 
 Der Test „visual defaults“ prüft den Start ohne Tastaturfokus, das Umschalten
-der Großansicht, die Größenänderung mit Pfeiltasten und die Maße nach dem
-Neuladen. Er speichert eine eigene Hintergrundfarbe und eine zusätzliche
+der Großansicht bei Tagesnotizen und Notizen, die Größenänderung mit
+Pfeiltasten und die Maße nach dem Neuladen. Er prüft das zweispaltige
+Profil und bei 400 Pixeln Fensterhöhe die Position der Werkzeugleisten. Er speichert eine eigene Hintergrundfarbe und eine zusätzliche
 Palette und öffnet anschließend die zuletzt geschriebene Notiz im visuellen
 Editor. „idle timeout“ prüft nach dem Entsperren Tag, sichtbaren Monat,
 Großansicht und Editor-Modus sowie die unabhängige Ansicht im zweiten Tab.

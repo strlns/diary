@@ -1,6 +1,7 @@
 import { EditorPreferenceFields } from './editor/EditorSettings';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Check, ImagePlus, Ellipsis, Pencil, ArrowLeftRight } from 'lucide-preact';
+import { defaultWritingFont, fontFamily } from './typography';
 import { profile, saveProfile, type Profile, type Scheme } from './api';
 import { message } from './common';
 import { resize } from './images';
@@ -67,6 +68,9 @@ function colorTheme(color = baseColor) {
 }
 const initial: Profile = {
   revision: 0,
+  headingFont: 'serif',
+  textHeadingFont: 'space',
+  headingGap: 'medium',
   tabMode: 'cursor',
   autoLists: true,
   defaultEditor: 'visual',
@@ -167,15 +171,22 @@ export function useProfile(csrf?: string) {
   const value = current ?? initial;
   const { url, theme } = useAppearance(value);
   useLayoutEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    document.documentElement.dataset.font = value.font ?? 'sans';
-    document.documentElement.toggleAttribute('data-serif-headings', value.serifHeadings ?? true);
-    document.documentElement.toggleAttribute(
-      'data-serif-markdown-headings',
-      !!value.serifMarkdownHeadings,
-    );
-    document.documentElement.toggleAttribute('data-accent-bold', !!value.accentBold);
-  }, [theme, value.font, value.serifHeadings, value.serifMarkdownHeadings, value.accentBold]);
+    const root = document.documentElement;
+    root.dataset.theme = theme;
+    root.dataset.font = value.font ?? defaultWritingFont;
+    root.style.setProperty('--writing-font', fontFamily(value.font ?? defaultWritingFont));
+    root.style.setProperty('--heading-font', fontFamily(value.headingFont));
+    root.style.setProperty('--text-heading-font', fontFamily(value.textHeadingFont));
+    root.dataset.headingGap = value.headingGap;
+    root.toggleAttribute('data-accent-bold', !!value.accentBold);
+  }, [
+    theme,
+    value.font,
+    value.headingFont,
+    value.textHeadingFont,
+    value.headingGap,
+    value.accentBold,
+  ]);
   async function save(next: Profile) {
     if (!csrf || !current) return;
     const saved = await saveProfile(csrf, next, current);
@@ -373,81 +384,87 @@ function Preferences({ account, close }: { account: AccountProfile; close: () =>
       onClose={close}
     >
       <h2>Profil und Farben</h2>
-      <fieldset disabled={busy}>
-        <legend>Willkommensbild</legend>
-        <div class="scenes">
-          {(Object.keys(scenes) as (keyof typeof scenes)[]).map((art) => (
-            <button
-              key={art}
-              aria-pressed={draft.art === art}
-              onClick={() => set({ ...draft, art })}
-            >
-              <Artwork art={art} />
-              {scenes[art]}
-              {draft.art === art && <Check />}
-            </button>
-          ))}
+      <div class="profile-columns">
+        <div>
+          <fieldset disabled={busy}>
+            <legend>Willkommensbild</legend>
+            <div class="scenes">
+              {(Object.keys(scenes) as (keyof typeof scenes)[]).map((art) => (
+                <button
+                  key={art}
+                  aria-pressed={draft.art === art}
+                  onClick={() => set({ ...draft, art })}
+                >
+                  <Artwork art={art} />
+                  {scenes[art]}
+                  {draft.art === art && <Check />}
+                </button>
+              ))}
+            </div>
+            <ColorPicker draft={draft} set={set} />
+            <div class="row">
+              {draft.photo && (
+                <button
+                  class="photo-choice"
+                  aria-label="Eigenes Bild"
+                  aria-pressed={draft.art === 'photo'}
+                  onClick={() => set({ ...draft, art: 'photo' })}
+                >
+                  <Artwork art="photo" url={url} />
+                  {draft.art === 'photo' && <Check />}
+                </button>
+              )}
+              <label class="file grow">
+                <ImagePlus />
+                Eigenes Bild wählen
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png"
+                  onChange={(e) => {
+                    const file = e.currentTarget.files?.[0];
+                    e.currentTarget.value = '';
+                    if (file) void run(() => upload(file));
+                  }}
+                />
+              </label>
+            </div>
+            <small>
+              JPEG oder PNG bis 16 MiB. Das Bild liegt nach dem Speichern unverschlüsselt im Konto
+              und ist vor dem Entsperren sichtbar.
+            </small>
+            {account.value.photo && draft.art !== 'photo' && (
+              <small>Speichern entfernt dein eigenes Bild aus dem Profil.</small>
+            )}
+          </fieldset>
+          <fieldset disabled={busy}>
+            <legend>Farbschema</legend>
+            <div class="row">
+              <button
+                class="auto-color grow"
+                aria-pressed={draft.scheme === 'auto'}
+                onClick={() => set({ ...draft, scheme: 'auto' })}
+              >
+                {draft.scheme === 'auto' && <Check />}
+                {draft.art === 'color' ? 'Automatisch' : 'Aus Bild wählen'} ·{' '}
+                {{ ...colors, ...moreColors }[auto]}
+              </button>
+              <button
+                class="icon"
+                aria-label="Weitere Farbschemata"
+                aria-expanded={more}
+                onClick={() => expand(!more)}
+              >
+                <Ellipsis />
+              </button>
+            </div>
+            {palette(colors)}
+            {more && palette(moreColors)}
+          </fieldset>
         </div>
-        <ColorPicker draft={draft} set={set} />
-        <div class="row">
-          {draft.photo && (
-            <button
-              class="photo-choice"
-              aria-label="Eigenes Bild"
-              aria-pressed={draft.art === 'photo'}
-              onClick={() => set({ ...draft, art: 'photo' })}
-            >
-              <Artwork art="photo" url={url} />
-              {draft.art === 'photo' && <Check />}
-            </button>
-          )}
-          <label class="file grow">
-            <ImagePlus />
-            Eigenes Bild wählen
-            <input
-              type="file"
-              accept="image/jpeg,image/png"
-              onChange={(e) => {
-                const file = e.currentTarget.files?.[0];
-                e.currentTarget.value = '';
-                if (file) void run(() => upload(file));
-              }}
-            />
-          </label>
+        <div>
+          <EditorPreferenceFields draft={draft} set={set} busy={busy} />
         </div>
-        <small>
-          JPEG oder PNG bis 16 MiB. Das Bild liegt nach dem Speichern unverschlüsselt im Konto und
-          ist vor dem Entsperren sichtbar.
-        </small>
-        {account.value.photo && draft.art !== 'photo' && (
-          <small>Speichern entfernt dein eigenes Bild aus dem Profil.</small>
-        )}
-      </fieldset>
-      <fieldset disabled={busy}>
-        <legend>Farbschema</legend>
-        <div class="row">
-          <button
-            class="auto-color grow"
-            aria-pressed={draft.scheme === 'auto'}
-            onClick={() => set({ ...draft, scheme: 'auto' })}
-          >
-            {draft.scheme === 'auto' && <Check />}
-            {draft.art === 'color' ? 'Automatisch' : 'Aus Bild wählen'} ·{' '}
-            {{ ...colors, ...moreColors }[auto]}
-          </button>
-          <button
-            class="icon"
-            aria-label="Weitere Farbschemata"
-            aria-expanded={more}
-            onClick={() => expand(!more)}
-          >
-            <Ellipsis />
-          </button>
-        </div>
-        {palette(colors)}
-        {more && palette(moreColors)}
-      </fieldset>
-      <EditorPreferenceFields draft={draft} set={set} busy={busy} />
+      </div>
       {error && <p role="alert">{error}</p>}
       <div class="row">
         <button disabled={busy} onClick={() => dialog.current?.close()}>
