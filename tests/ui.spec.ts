@@ -247,6 +247,7 @@ test('visual defaults, desktop layout, full editor and saved appearance', async 
     await button(page, 'Neue Notiz').click();
     await page.getByLabel('Titel', { exact: true }).fill(name);
     await button(page, 'Speichern').click();
+    await button(page, 'Großansicht schließen').click();
     await button(page, 'MD bearbeiten').click();
     await page.getByLabel('Markdown', { exact: true }).fill('Inhalt ' + name);
   }
@@ -264,6 +265,13 @@ test('visual defaults, desktop layout, full editor and saved appearance', async 
   await button(page, 'Notizen').click();
   await expect(visual).toHaveText('Inhalt Ziel');
   await button(page, 'Breite der Notizliste ändern').press('ArrowLeft');
+  const normalWidth = (await visual.boundingBox())!.width;
+  await button(page, 'Notiz vergrößern').click();
+  await expect(page.locator('.note-index')).toBeHidden();
+  expect((await visual.boundingBox())!.width).toBeGreaterThan(normalWidth);
+  await expect(visual).toHaveText('Inhalt Ziel');
+  await button(page, 'Großansicht schließen').click();
+  await expect(page.locator('.note-index')).toBeVisible();
   const note = page.locator('.visual-document');
   const noteHeight = Math.round((await note.boundingBox())!.height + 16);
   await button(page, 'Höhe der Notiz ändern').press('ArrowDown');
@@ -380,6 +388,7 @@ test('nested folders and pins survive rename and reload, visual dates stay in pl
   const path = 'Archiv' + suffix;
   await page.getByLabel('Ordnername').fill(path);
   await button(page, 'Speichern').click();
+  await button(page, 'Großansicht schließen').click();
   await button(page, 'Notiz anheften').click();
   const filter = page.getByLabel('Ordner filtern');
   await expect(filter).toBeHidden();
@@ -663,6 +672,7 @@ for (const user of ['desktop', 'mobile'])
     await button(page, 'Anlegen und verlinken').click();
     await expect(markdown).toContainText(/\[\[[a-f0-9-]{36}\]\]/);
     if (user === 'mobile') await page.getByRole('button', { name: /Liste \(/ }).click();
+    else await button(page, 'Großansicht schließen').click();
     await page.locator('.note-list button').filter({ hasText: 'Zweite' }).click();
     await button(page, 'MD bearbeiten').click();
     await expect(page.getByText('Rückverweise')).toBeVisible();
@@ -864,6 +874,7 @@ test('batch Markdown import reports skipped files and reuses the selected folder
   await button(page, 'Neue Notiz').click();
   await page.getByLabel('Titel').fill('Risotto');
   await button(page, 'Speichern').click();
+  await button(page, 'Großansicht schließen').click();
 
   const input = page.getByLabel('Markdown importieren');
   const dialog = page.getByRole('dialog', { name: 'Markdown-Import' });
@@ -1232,6 +1243,7 @@ test('Markdown editor retains history across preview and completes local links, 
     await button(page, 'Neue Notiz').click();
     await page.getByLabel('Titel').fill(title);
     await button(page, 'Speichern').click();
+    await button(page, 'Großansicht schließen').click();
   }
   await button(page, 'MD bearbeiten').click();
   const editor = page.getByRole('textbox', { name: 'Markdown', exact: true });
@@ -1518,6 +1530,7 @@ test('note links retain their target, refresh their label and respect deletion',
     await button(page, 'Neue Notiz').click();
     await page.getByLabel('Titel').fill(title);
     await button(page, 'Speichern').click();
+    await button(page, 'Großansicht schließen').click();
   }
   await add('Ziel');
   await button(page, 'Metadaten bearbeiten').click();
@@ -1530,6 +1543,7 @@ test('note links retain their target, refresh their label and respect deletion',
   await folder.selectOption('');
   await page.getByLabel('Titel', { exact: true }).fill('Quelle');
   await button(page, 'Speichern').click();
+  await button(page, 'Großansicht schließen').click();
   const filter = page.getByLabel('Ordner filtern');
   await button(page, 'Ohne Ordner').click();
   await expect(button(page, 'Ohne Ordner')).toHaveAttribute('aria-pressed', 'true');
@@ -2774,6 +2788,7 @@ test('calendar links from notes open absolute journal days and return to the sou
     await button(page, 'Neue Notiz').click();
     await page.getByLabel('Titel').fill(name);
     await button(page, 'Speichern').click();
+    await button(page, 'Großansicht schließen').click();
   }
   await button(page, 'MD bearbeiten').click();
   const editor = page.getByRole('textbox', { name: 'Markdown', exact: true });
@@ -3150,6 +3165,7 @@ test('note images insert at the caret and move through the clipboard and desktop
     await button(page, 'Neue Notiz').click();
     await page.getByLabel('Titel', { exact: true }).fill(title);
     await button(page, 'Speichern').click();
+    await button(page, 'Großansicht schließen').click();
     await button(page, 'MD bearbeiten').click();
     await page.getByRole('textbox', { name: 'Markdown', exact: true }).fill(text);
   }
@@ -3313,6 +3329,7 @@ test('visual diary tools reuse link, date, image and note workflows', async ({ p
     await button(page, 'Neue Notiz').click();
     await page.getByLabel('Titel', { exact: true }).fill(title);
     await button(page, 'Speichern').click();
+    await button(page, 'Großansicht schließen').click();
     await button(page, 'MD bearbeiten').click();
     await md.fill(body);
   }
@@ -4878,6 +4895,13 @@ test('year day routes and backlinks across calendar and notes', async ({ page })
   await expect(current.locator('span').first()).toHaveCSS('height', '2px', { pseudo: 'after' });
   await page.evaluate(() => (location.hash = '/tagebuch/2024-366'));
   await expect(page.locator('.year-day')).toContainText('366/366');
+  await expect(page.locator('.heading .year-day + .enlarge')).toBeVisible();
+  await page.setViewportSize({ width: 1680, height: 900 });
+  await button(page, 'Felder').click();
+  const left = (await page.locator('main h1').boundingBox())!.x;
+  await button(page, 'Sicherung').click();
+  expect((await page.locator('main h1').boundingBox())!.x).toBe(left);
+  await button(page, 'Tagebuch').click();
   await expect(page.locator('.grid span.week-number')).toHaveText([
     '48',
     '49',
@@ -4999,6 +5023,7 @@ test('inline title and folder preference', async ({ page }, info) => {
   await folder.selectOption('new');
   await page.getByLabel('Ordnername').fill('Reise');
   await button(page, 'Speichern').click();
+  await button(page, 'Großansicht schließen').click();
   const title = page.getByRole('textbox', { name: 'Notiztitel' });
   await expect(title).toHaveText('Titel A');
   await title.fill('Titel B');
@@ -5184,6 +5209,7 @@ test('search nested folders and reset the new-note default on leaving Notes', as
   const path = Array.from({ length: 22 }, (_, i) => 'O' + (i + 1)).join('/');
   await page.getByLabel('Ordnername').fill(path);
   await button(page, 'Speichern').click();
+  await button(page, 'Großansicht schließen').click();
   const folderList = page.locator('.folder-list');
   await folderList.getByRole('searchbox').fill('O21');
   await expect(folderList.locator('button')).toHaveCount(3);

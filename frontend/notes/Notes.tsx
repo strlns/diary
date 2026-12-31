@@ -20,6 +20,8 @@ import type { AccountProfile } from '../Profile';
 import { decodeImage, loadImage } from '../images';
 import { useEffect, useState, useRef, useLayoutEffect, useMemo } from 'preact/hooks';
 import {
+  Expand,
+  Shrink,
   Pin,
   BookMarked,
   ChevronDown,
@@ -676,6 +678,7 @@ export function Notes({
   const lastFolder = useRef<string>();
   const [renaming, renameFolder] = useState<string>();
   const [folded, fold] = useState(initialFolded ?? false);
+  const [expanded, expand] = useState<number>();
   const [recent] = useState(() => book.recentNote());
   const defaultEditor = account.value.defaultEditor;
   const [mode, showMode] = useState<MarkdownMode>(() => initialMode ?? defaultEditor);
@@ -697,6 +700,7 @@ export function Notes({
   const [targetId, setTargetId] = useState('');
   const [error, fail] = useState('');
   const current = notes.find((n) => n.id === (id ?? recent)) ?? notes[0];
+  const large = !!current && current.id === expanded && !edit;
   const previous = useRef<Note | undefined>(current);
   useLayoutEffect(() => {
     if (
@@ -737,6 +741,7 @@ export function Notes({
     linked = false,
   ) {
     lastFolder.current = destination ?? notes.find((n) => n.id === id)?.folder;
+    expand(undefined);
     fold(true);
     choose(id, next, linked);
     showMode(next);
@@ -749,6 +754,7 @@ export function Notes({
   }
   useEffect(() => {
     if (!focus) return;
+    expand(undefined);
     fold(false);
     const frame = requestAnimationFrame(() =>
       document.querySelector<HTMLInputElement>('#search')?.focus(),
@@ -783,7 +789,7 @@ export function Notes({
   }
 
   return (
-    <div class="notes">
+    <div class={large ? 'notes large' : 'notes'}>
       <section class={'panel stack note-index' + (folded ? ' folded' : '')}>
         <div class="row index-heading">
           <h2>
@@ -903,7 +909,7 @@ export function Notes({
             />
           </div>
         </div>
-        {!edit && error && <p role="alert">{error}</p>}
+        {!edit && !current && error && <p role="alert">{error}</p>}
       </section>
       {importFiles && (
         <NoteImport
@@ -956,7 +962,17 @@ export function Notes({
             } else if (!edit.id) {
               saved = book.saveNote(title, destination, edit.body ?? '');
             }
-            if (saved) select(saved, destination, original ? mode : defaultEditor);
+            if (saved) {
+              select(saved, destination, original ? mode : defaultEditor);
+              if (
+                (original && expanded === saved) ||
+                (!edit.id &&
+                  !moving &&
+                  edit.body === undefined &&
+                  matchMedia('(min-width: 781px)').matches)
+              )
+                expand(saved);
+            }
           }}
         >
           <h2>
@@ -1031,6 +1047,14 @@ export function Notes({
         <section class="panel stack note-sheet" hidden={!!moving} key={current.id}>
           <div class="row wrap note-heading">
             <NoteTitle note={current} book={book} fail={fail} />
+            <button
+              class="icon enlarge-note"
+              aria-label={large ? 'Großansicht schließen' : 'Notiz vergrößern'}
+              aria-pressed={large}
+              onClick={() => expand(large ? undefined : current.id)}
+            >
+              {large ? <Shrink /> : <Expand />}
+            </button>
             <PinButton book={book} target={current.id} pinned={pins.notes.has(current.id)} />
             <button
               class="icon"
@@ -1053,6 +1077,7 @@ export function Notes({
               aria-label="Notiz löschen"
               onClick={() => {
                 if (confirm('„' + current.title + '“ wirklich löschen?')) {
+                  expand(undefined);
                   book.deleteNote(current);
                   showMode(defaultEditor);
                 }
@@ -1061,6 +1086,7 @@ export function Notes({
               <Trash2 />
             </button>
           </div>
+          {!edit && error && <p role="alert">{error}</p>}
           <MarkdownTabs mode={mode} defaultEditor={defaultEditor} change={tabs.select} />
           <NoteEditor
             account={account}

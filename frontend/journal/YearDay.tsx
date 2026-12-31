@@ -11,7 +11,7 @@ export function YearDay({ day }: { day: string }) {
       role="img"
       aria-label={year + ', Tag ' + number + ' von ' + total}
     >
-      <g fill="none" stroke="currentColor" stroke-width="3">
+      <g fill="none" stroke="currentColor" stroke-width="2.5">
         <circle cx="32" cy="32" r="30" opacity=".18" />
         <circle
           cx="32"
@@ -24,10 +24,10 @@ export function YearDay({ day }: { day: string }) {
         />
       </g>
       <g text-anchor="middle" fill="var(--ink)">
-        <text x="32" y="28" font-size="12">
+        <text x="32" y="27" font-size="12" fill="var(--soft)">
           {year}
         </text>
-        <text x="32" y="43" font-size="12" font-weight="600">
+        <text x="32" y="43" font-size="11" font-weight="600">
           {number}/{total}
         </text>
       </g>

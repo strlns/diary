@@ -157,7 +157,6 @@ export function Journal({
       <ResizeHandle pane="calendar" />
       <section class="entry" key={day}>
         <header class="row heading">
-          <YearDay day={day} />
           <div class="grow">
             <h1 ref={heading} tabIndex={-1}>
               {format(day, { weekday: 'short', day: 'numeric', month: 'long' })}
@@ -165,9 +164,10 @@ export function Journal({
             </h1>
             <small>
               {day === today ? 'Heute · ' : ''}
-              <label htmlFor="journal-markdown">Tagesnotizen</label> · KW {calendarWeek(day)}
+              <label htmlFor="journal-markdown">Tagesnotizen</label> · KW&nbsp;{calendarWeek(day)}
             </small>
           </div>
+          <YearDay day={day} />
           <button
             class="icon enlarge"
             aria-label={toggleLabel}

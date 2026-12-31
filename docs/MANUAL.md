@@ -42,6 +42,8 @@ Jahr und Tag im Jahr (`#/tagebuch/2024-060` für den 29. Februar).
 Diese Angaben können im Browserverlauf bleiben.
 
 Das Symbol neben den Tagespfeilen vergrößert die Schreibfläche.
+Bei Notizen blendet das Symbol neben dem Titel die Liste aus oder wieder ein.
+Eine neue leere Notiz öffnet sich am Desktop nach dem Speichern in der Großansicht.
 Am Desktop kannst du die Breite von Kalender und Notizliste sowie die Höhe
 von Tagesnotizen und Notizen getrennt einstellen. Ziehe am jeweiligen Griff
 oder nutze die Pfeiltasten. Doppelklick oder Enter setzt die Größe zurück.
