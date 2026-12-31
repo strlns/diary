@@ -168,15 +168,16 @@ main > .field-panel {
 }
 .day i {
   position: absolute;
-  width: 13px;
-  height: 3px;
-  bottom: 6px;
+  width: 5px;
+  height: 5px;
+  bottom: 4px;
   left: 50%;
   transform: translateX(-50%);
   border-radius: 5px;
   background: var(--primary);
 }
-.calendar small:not(:empty) + i {
+.calendar small:not(:empty) + i,
+.grid .day[aria-current] i {
   left: auto;
   right: 2px;
   top: 3px;
@@ -198,9 +199,9 @@ main > .field-panel {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  top: calc(50% + 0.47em);
-  width: 1.25em;
-  height: 3px;
+  top: calc(50% + 0.54em);
+  width: 1.1em;
+  height: 2px;
   border-radius: 2px;
   background: var(--accent);
 }
@@ -269,10 +270,6 @@ main > .field-panel {
 }
 .entry-list button + button {
   border-top: 1px solid var(--edge);
-}
-.entry-list [aria-current='date'] strong {
-  text-decoration: underline 3px var(--accent);
-  text-underline-offset: 3px;
 }
 .entry-list strong {
   color: var(--ink);

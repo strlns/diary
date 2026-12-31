@@ -1,3 +1,5 @@
+import { usePages } from './lists';
+import { OverflowText } from './OverflowText';
 import { useMemo } from 'preact/hooks';
 import { date, longDate } from './calendarDates';
 import type { Book, Note } from './database';
@@ -25,13 +27,17 @@ export function sources(
 }
 
 export function Origins({ items, note, openDay }: Navigation & { items: Origin[] }) {
+  const { visible, controls } = usePages(items, 30);
   return (
     <>
-      {items.map((item) =>
+      {controls}
+      {visible.map((item) =>
         'day' in item ? (
           <button onClick={() => openDay(item.day)}>{longDate.format(date(item.day))}</button>
         ) : (
-          <button onClick={() => note(item.id)}>{item.title}</button>
+          <button onClick={() => note(item.id)}>
+            <OverflowText text={item.title} />
+          </button>
         ),
       )}
     </>

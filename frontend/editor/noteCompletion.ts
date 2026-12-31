@@ -21,30 +21,36 @@ export function linkChoices(
   allowNew = true,
 ): CompletionResult {
   const query = term.trim().toLowerCase();
-  const rank = (note: Note) => {
+  // Linear ranking keeps every match available to CodeMirror's windowed list.
+  const groups: Note[][] = [[], [], [], [], []];
+  let exact = false;
+  for (const note of available) {
     const title = note.title.toLowerCase();
-    return note.link_id === selected ? 0 : title === query ? 1 : title.startsWith(query) ? 2 : 3;
-  };
-  const options: Completion[] = available
-    .filter((n) => selected || n.title.toLowerCase().includes(query))
-    .sort((a, b) => rank(a) - rank(b))
-    .map((note) => ({
-      label: note.title,
-      detail: note.folder,
-      apply(view, completion, start, end) {
-        const id = ensureId(note);
-        if (!id) return;
-        view.dispatch({
-          ...insertCompletionText(view.state, noteLink(id), start, end),
-          annotations: pickedCompletion.of(completion),
-        });
-      },
-    }));
-  const exact = available.some((n) => n.title.toLowerCase() === query);
+    const equal = title === query;
+    if (equal) exact = true;
+    if (selected && note.link_id === selected) groups[0].push(note);
+    else if (equal) groups[1].push(note);
+    else if (title.startsWith(query)) groups[2].push(note);
+    else if (selected || title.includes(query)) groups[3].push(note);
+    else if (note.folder.toLowerCase().includes(query)) groups[4].push(note);
+  }
+  const options: Completion[] = groups.flat().map((note) => ({
+    label: note.title,
+    detail: note.folder,
+    apply(view, completion, start, end) {
+      const id = ensureId(note);
+      if (!id) return;
+      view.dispatch({
+        ...insertCompletionText(view.state, noteLink(id), start, end),
+        annotations: pickedCompletion.of(completion),
+      });
+    },
+  }));
+
   const day = allowNew && daySuggestion(query);
   if (day) options.splice(exact ? 1 : 0, 0, { ...day, detail: 'Tagebuch' });
   if (allowNew && create && !exact) {
-    options.push({
+    options.splice(options.length > 12 ? 5 : options.length, 0, {
       label: term.trim() ? '„' + term.trim() + '“ anlegen …' : 'Neue Notiz …',
       apply(_view, _completion, start, end) {
         create({ from: start, to: end, title: term.trim() });

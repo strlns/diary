@@ -6,6 +6,7 @@ export {
   defaultValueCtx,
   parserCtx,
   serializerCtx,
+  remarkStringifyOptionsCtx,
   commandsCtx,
 } from '@milkdown/core';
 export { docSchema, textSchema, paragraphAttr, paragraphSchema } from '@milkdown/preset-commonmark';

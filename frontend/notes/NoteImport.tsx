@@ -1,3 +1,4 @@
+import { usePages } from '../lists';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { message } from '../common';
 import type { Book } from '../database';
@@ -38,6 +39,7 @@ export function NoteImport({
   const dialog = useRef<HTMLDialogElement>(null);
   const summary = useRef<HTMLHeadingElement>(null);
   const [results, setResults] = useState<ImportResult[]>();
+  const { visible, controls } = usePages(results ?? []);
   const [busy, setBusy] = useState(false);
   const [error, fail] = useState('');
   useLayoutEffect(() => dialog.current?.showModal(), []);
@@ -108,8 +110,9 @@ export function NoteImport({
           <p>
             {count} importiert · {results.length - count} nicht importiert
           </p>
+          {controls}
           <ul>
-            {results.map(({ name, reason }, index) => (
+            {visible.map(({ name, reason }, index) => (
               <li key={index}>
                 <strong>{name}</strong>
                 <small>{reason ? 'Nicht importiert · ' + reason : 'Importiert'}</small>

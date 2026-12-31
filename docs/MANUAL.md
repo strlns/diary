@@ -89,7 +89,8 @@ speichert nur die Maße lokal für alle Konten auf diesem Gerät.
   Ablaufzeitpunkt. Ist sie abgelaufen, melde dich zuerst an und entsperre
   dann den Tresor einmal.
 
-Notizen sind nach Titel sortiert. Wähle einen Ordner im Filter, um ihn über
+Notizen sind nach Titel sortiert. Ein Klick auf den Titel öffnet ihn zum Bearbeiten. Enter oder ein Klick außerhalb speichert, Escape verwirft die Änderung. Beim Anlegen einer Notiz ist der gefilterte Ordner oder der zuletzt gewählte Notizordner dieser Ansicht voreingestellt.
+Wähle einen Ordner im Filter, um ihn über
 das Stiftsymbol umzubenennen. Alle darin enthaltenen Notizen ziehen gemeinsam
 um. Ein Ordner „Archiv“ kann wie jeder Ordner gezielt angezeigt werden.
 Ein Pfad wie `Archiv/2026/Reisen` legt Unterordner an. Der Filter zeigt
@@ -103,7 +104,7 @@ Dateien anschließend nicht mehr öffnen.
 
 Das Fragezeichen rechts an der Werkzeugleiste öffnet die Schreibhilfe.
 Beim ersten Einfügen in „Visuell“ wählst du mit oder ohne Formatierung.
-Die Wahl lässt sich am Zahnrad und im Profil ändern. Markdown, Codeblöcke
+Die Wahl lässt sich am Zahnrad und im Profil ändern. Im eingefügten Klartext trennt ein Zeilenwechsel zwei Zeilen, eine Leerzeile zwei Absätze. Markdown, Codeblöcke
 und Tabellenzellen übernehmen Klartext.
 
 Notizen und Tagesnotizen starten in „Visuell“. Unter **Profil und Farben**
@@ -272,7 +273,7 @@ verkleinert es auf höchstens 2048 Pixel Kantenlänge. Die Originaldatei selbst
 wird nicht gesichert. In `![Bild](diary-image:UUID)` lässt sich „Bild“ durch
 eine Beschreibung ersetzen. Der Markdown-Export enthält nur den Verweis.
 
-Im visuellen Editor bleiben verschlüsselte Bilder im Absatz. Text vor und nach einem Bild lässt sich direkt bearbeiten. Das Symbol am Bild öffnet Alternativtext und Anzeigegröße. Im Markdown bestimmst du sie beispielsweise mit `![Bild](diary-image:UUID){width=320}`.
+Im visuellen Editor bleiben verschlüsselte Bilder im Absatz. Text vor und nach einem Bild lässt sich direkt bearbeiten. Das Symbol am Bild öffnet Alternativtext und Anzeigegröße. Am Desktop kannst du die Breite außerhalb von Tabellen an der unteren rechten Ecke ziehen. Im Markdown bestimmst du sie beispielsweise mit `![Bild](diary-image:UUID){width=320}`.
 Auch `{height=180}` und `{width=320 height=180}` sind möglich. Beide Maße
 zusammen geben den Rahmen vor. Das Seitenverhältnis bleibt erhalten, die
 verfügbare Breite begrenzt die Anzeige. Erlaubt sind ganze Pixelwerte von

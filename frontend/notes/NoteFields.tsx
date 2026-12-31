@@ -1,3 +1,4 @@
+import { useListSearch } from '../lists';
 import { useState } from 'preact/hooks';
 import type { RefObject } from 'preact';
 import type { Note } from '../database';
@@ -51,13 +52,15 @@ export function NoteFields({
 
 export function NoteFolderFields({ folders, folder }: { folders: string[]; folder?: string }) {
   const [choice, choose] = useState(folder ? 'f' + folder : '');
+  const { input, matches } = useListSearch(folders, 'Ordner suchen', choice.slice(1));
   return (
     <>
+      {input}
       <label>
         Ordner
         <select name="folder" value={choice} onChange={(e) => choose(e.currentTarget.value)}>
           <option value="">Ohne Ordner</option>
-          {folders.map((f) => (
+          {folders.filter(matches).map((f) => (
             <option key={f} value={'f' + f}>
               {f}
             </option>

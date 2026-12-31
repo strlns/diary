@@ -15,8 +15,14 @@ export function formattedPaste(html: string) {
     return Array.from(node.childNodes, render).join('');
   }
   function render(node: Node): string {
-    if (node.nodeType === Node.TEXT_NODE)
-      return linkLabel((node.textContent ?? '').replace(/\s+/g, ' ')).replace(/([#+.-])/g, '\\$1');
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = node.textContent ?? '';
+      const preserve = node.parentElement?.closest('[style*="white-space"]') as HTMLElement | null;
+      const lines = preserve?.style.whiteSpace.startsWith('pre') ? text.split(/\r\n?|\n/) : [text];
+      return lines
+        .map((line) => linkLabel(line.replace(/\s+/g, ' ')).replace(/([#+.-])/g, '\\$1'))
+        .join('  \n');
+    }
     if (node.nodeType !== Node.ELEMENT_NODE) return '';
     const el = node as HTMLElement;
     const tag = el.localName;
@@ -29,7 +35,7 @@ export function formattedPaste(html: string) {
         ? '\n\n' + fence + '\n' + text.replace(/\n$/, '') + '\n' + fence + '\n\n'
         : fence + ' ' + text.replace(/\n/g, ' ') + ' ' + fence;
     }
-    if (tag === 'br') return '\\\n';
+    if (tag === 'br') return '  \n';
     if (tag === 'table') {
       const rows = Array.from((el as HTMLTableElement).rows, (r) =>
         Array.from(r.cells, (c) => {

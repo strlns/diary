@@ -15,3 +15,4 @@
 *.sqlite-*
 *.sqlite.*
 *.sqlite*.attachments/
+/temp-agent-input

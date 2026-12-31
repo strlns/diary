@@ -1,4 +1,5 @@
-import { BookMarked, FileText, Folder, FolderOpen, Folders, Pin } from 'lucide-preact';
+import { usePages, useListSearch } from '../lists';
+import { BookMarked, FileText, Folder, FolderOpen, FolderMinus, Folders, Pin } from 'lucide-preact';
 import type { Book, Note } from '../database';
 import { OverflowText } from '../OverflowText';
 
@@ -57,18 +58,22 @@ export function FolderList({
   pins: Pins;
   unfiled: boolean;
 }) {
+  const { input, matches } = useListSearch(folders, 'Ordner suchen', folder);
   return (
     <div class="folder-list list" aria-label="Ordner">
-      {[undefined, ...(unfiled ? [''] : []), ...folders].map((path) => {
+      {input}
+      {[undefined, ...(unfiled ? [''] : []), ...folders.filter(matches)].map((path) => {
         const active = folder === path;
         const Icon =
           path === undefined
             ? Folders
-            : path && pins.folders.has(path)
-              ? Pin
-              : active
-                ? FolderOpen
-                : Folder;
+            : path === ''
+              ? FolderMinus
+              : pins.folders.has(path)
+                ? Pin
+                : active
+                  ? FolderOpen
+                  : Folder;
         return (
           <button
             type="button"
@@ -98,9 +103,16 @@ export function NoteList({
   select: (note: Note) => void;
   empty: string;
 }) {
+  const { controls, visible } = usePages(
+    matches,
+    80,
+    [current, matches.length, matches[0]?.id, matches.at(-1)?.id].join('/'),
+    matches.findIndex((n) => n.id === current),
+  );
   return (
     <div class="list note-list">
-      {matches.map((n) => (
+      {controls}
+      {visible.map((n) => (
         <button type="button" key={n.id} aria-pressed={current === n.id} onClick={() => select(n)}>
           {pins.notes.has(n.id) ? (
             <Pin aria-label="Angeheftet" />

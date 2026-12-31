@@ -1,3 +1,4 @@
+import { usePages } from './lists';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { Book } from './database';
 import { decodeImage, loadImage, type ImageMeta } from './images';
@@ -42,10 +43,8 @@ function Picture({
 }
 
 export function Gallery({ book, csrf, ...nav }: Navigation & { book: Book; csrf: string }) {
-  const [page, go] = useState(0);
   const images = book.images();
-  const count = Math.ceil(images.length / 20);
-  const current = Math.min(page, Math.max(0, count - 1));
+  const { visible, controls } = usePages(images, 20);
   const refs = useMemo(() => {
     const map = new Map<string, { alt: string; items: Origin[] }>();
     sources(book, 'diary-image:', (origin, links) => {
@@ -57,24 +56,12 @@ export function Gallery({ book, csrf, ...nav }: Navigation & { book: Book; csrf:
     });
     return map;
   }, [book]);
-  if (!count) return <p>Noch keine Bilder.</p>;
+  if (!images.length) return <p>Noch keine Bilder.</p>;
   return (
     <>
-      {count > 1 && (
-        <div class="row">
-          <button disabled={!current} onClick={() => go(current - 1)}>
-            Vorherige Seite
-          </button>
-          <small>
-            {current + 1} / {count}
-          </small>
-          <button disabled={current + 1 === count} onClick={() => go(current + 1)}>
-            Nächste Seite
-          </button>
-        </div>
-      )}
+      {controls}
       <div class="gallery">
-        {images.slice(current * 20, current * 20 + 20).map((meta) => {
+        {visible.map((meta) => {
           const ref = refs.get(meta.id);
           return (
             <section class="panel stack" key={meta.id}>

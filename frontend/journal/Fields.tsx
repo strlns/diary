@@ -1,3 +1,5 @@
+import { usePages } from '../lists';
+import { OverflowText } from '../OverflowText';
 import { Checkbox } from '../Checkbox';
 import { useState } from 'preact/hooks';
 import { Archive, ArchiveRestore, ArrowDown, ArrowUp, Pencil, Plus } from 'lucide-preact';
@@ -86,6 +88,7 @@ export function Fields({ book }: { book: Book }) {
   const [edit, setEdit] = useState<Field | 'new'>();
   const all = book.fields();
   const active = all.filter((f) => !f.archived);
+  const { visible, controls, offset } = usePages([...active, ...all.filter((f) => f.archived)]);
   if (edit)
     return (
       <Edit book={book} field={edit === 'new' ? undefined : edit} done={() => setEdit(undefined)} />
@@ -103,10 +106,13 @@ export function Fields({ book }: { book: Book }) {
         offene Fragen, ohne eine Antwort zu speichern. Archivierte Felder behalten ihre früheren
         Antworten.
       </p>
-      {[...active, ...all.filter((f) => f.archived)].map((f, i) => (
+      {controls}
+      {visible.map((f, i) => (
         <div class="row field" key={f.id}>
           <div class="grow">
-            <b>{f.name}</b>
+            <b>
+              <OverflowText text={f.name} />
+            </b>
             <small>
               {f.archived ? 'Archiviert · ' : ''}
               {f.kind === 'choice' ? 'Ja / Nein' : 'Text'}
@@ -120,16 +126,16 @@ export function Fields({ book }: { book: Book }) {
               <button
                 class="icon"
                 aria-label={f.name + ' nach oben'}
-                disabled={!i}
-                onClick={() => book.swap(f, active[i - 1])}
+                disabled={!(offset + i)}
+                onClick={() => book.swap(f, active[offset + i - 1])}
               >
                 <ArrowUp />
               </button>
               <button
                 class="icon"
                 aria-label={f.name + ' nach unten'}
-                disabled={i === active.length - 1}
-                onClick={() => book.swap(f, active[i + 1])}
+                disabled={offset + i === active.length - 1}
+                onClick={() => book.swap(f, active[offset + i + 1])}
               >
                 <ArrowDown />
               </button>

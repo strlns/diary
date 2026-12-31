@@ -62,26 +62,19 @@ Für den Dateiimport bleiben zwei Wege offen.
 - [x] **Entsperren.** Derselbe Tab stellt bei derselben Anmeldung die vorherige Ansicht einschließlich Editor-Modus wieder her. Fehlende Ziele, Logout und Kontowechsel sind geprüft. Direktlinks siehe oben.
 - [x] **Tagfilter geprüft.** Ordner mit Unterordnern, Suche und angeheftete Notizen decken die Navigation innerhalb der Notizen ab. Tags könnten etwa alle Tage und Notizen einer Reise verbinden, auch wenn der Reiseort im Text fehlt. Empfehlung: Die zusätzliche Pflege erst einführen, wenn solche gemeinsamen Suchen regelmäßig vorkommen. Tags dann separat vergeben und weder aus Text noch aus Überschriften ableiten.
 
+## Fortsetzung vom 31.12.2026 – im Code umgesetzt
+
+- [x] Kalenderlisten ohne Unterstreichung. Im Raster bleibt eine kurze Linie für heute, der Eintragsmarker ist ein separater Punkt.
+- [x] „Neue Notiz“ übernimmt in derselben Ansicht den Ordnerfilter oder den Ordner der zuletzt gewählten, erstellten oder bearbeiteten Notiz. Eigenes Symbol für „Ohne Ordner“.
+- [x] Titel direkt in der Überschrift ändern. Enter und Fokuswechsel speichern, Escape verwirft die Eingabe.
+- [x] Einfügedialog mit Innenabstand. In „Visuell“ werden einzelne Klartextumbrüche, HTML-Umbrüche und Zeilen in vorformatierten Textspannen als feste Umbrüche behandelt. Leerzeilen im Klartext trennen Absätze. Neue feste Umbrüche verwenden zwei Leerzeichen im Markdown.
+- [x] Bilder an den Textanfang ziehen, Einfügemarke und Ziehgriff zur Breitenänderung außerhalb von Tabellen. Geladene Bilder belegen auch innerhalb einer Überschrift Platz im Layout. Der gemeldete Fall nach Neuladen ist noch nicht im Browser nachgestellt.
+- [x] Einzeilige Rückverweise mit Überlauf-Tooltip auch in der Galerie. Lange Feldnamen, Importergebnisse, Titel und Auswahlmöglichkeiten werden gekürzt oder umgebrochen.
+- [x] Gemeinsame Seitensteuerung für Galerie (20), Rückverweise (30), Feldverwaltung und Importergebnisse (50), Notizlisten (80). Ordner und Verschiebeziele ab 21 Einträgen durchsuchbar. Die lokale `[[`-Suche priorisiert exakte Titel, Titelanfänge und Teiltreffer vor Ordnern. CodeMirror rendert ein Fenster von 40 Vorschlägen. Alle Treffer bleiben per Tastatur erreichbar. Kein Serverabruf.
+
+Typprüfung und Produktionsbuild über Composer. Für diese Fortsetzung keine Testläufe oder visuelle Abnahme. Die oben verlinkten Chrome-Prüfungen beziehen sich auf frühere Stände.
+
 ## Offene Punkte
-
-### Gleich umsetzen / fortsetzen
-
-- [ ] Die neue dicke Linie unter dem aktuellen Tag soll NUR im Kalender-Grid angezeigt werden, nicht in Listendarstellungen des Kalenders! Da ist jetzt plötzlich Text mit Linien unterstrichen? Das sieht total schlecht aus, wie Links. Raus damit.
-- [ ] Im Kalender-Grid: die neue dicke Linie unter dem aktuellen Tag kollidiert mit irgendeiner anderen offenbar? Jedenfalls sind da zwei. Vielleicht auch nur, wenn es Einträge gibt? Aber dafür war der Punkt, AFAIK, und der ist auch gut so. Das mit der Linie sieht trotzdem schlecht aus. Mach es dezenter, schöner, keine doppelte Linie
-- [ ] So lange man die Ansicht nicht verlässt, sollte der zuletzt gewählte Notizordner aktiv bleiben beim Anlegen einer neuen Notiz,
-      wenn die letzte bearbeitete oder erstellte Notiz in einem Ordner ist
-- [ ] Minimal anderes Icon für "ohne Ordner"
-- [ ] Einfügen mit Formatierung hat noch Bugs:
-  - der Dialog beim ersten Pasten aus einer anderen App hat keinerlei Spacing auf Desktop und sieht "kaputt" aus
-  - beim Einfügen eines mehrzeiligen Gedichts aus Apple Notizen, das explizit _kein Absätze nutzt für jede Zeile, sondern Umbrüche_,
-    wurde bei "Ohne Formatierung einfügen" aus jeder Zeile ein Absatz. Das ist falsch, egal in welchem Modus (mit oder ohne Formatierung).
-  - Nachdem ich das im visuellen Editor korrigiert habe, also die Absätze durch Zeilenumbrüche ersetzt mit Backspace,Shift,Enter an allen Zeilenbeginnen, wurden an die Zeilenenden Backslashes gesetzt. Ist das normal? Ich dachte, man nimmt für einen festen Zeilenumbruch ohne Absatz zwei Leerzeichen? Wenn beides geht, ist es OK. Der Output des visuellen Editors wäre schöner mit Leerzeichen für den Umbruch, aber das ist nicht dringlich.
-- [ ] Notizentitel könnte man auch inline editierbar machen, zumindestens auf Desktop. UX davon aber dann ordentlich bitte (keine Input Box, keine Layout shifts, es soll aussehen wie in einem Texteditor)
-- [ ] Mit dem Drag&Drop bei Bildern auf Desktop ist es nicht möglich, ganz an den Anfang einer Notiz vor den ersten Buchstaben zu kommen. Niedrige Prio, aber wäre cool, das zu fixen, und vllt sogar einen "Vorschau-Cursor" an der Abwurfstelle einzubauen. Aber nicht zu kompliziert machen.
-  - [ ] Bug damit gefunden: nach einem Page Reload hängt das bewegte Bild jetzt über dem Text und nimmt keinen Platz mehr weg. Siehe Screenshot in `temp-agent-input/bug-dragged-image-after-reload.png`, in `bug-dragged-image-md.png` daneben das Markdown. Diesen Ordner kannst du belassen. Eintrag in der gitignore bleibt. Aufräumen mach ich selbst.
-- [ ] Super cool auf Desktop wäre das Vergrößern/Verkleinern von Bildern mit einem ziehbaren Ding in der unteren rechten Ecke.
-- [ ] Über die gesamte App hinweg den Umgang mit zu langen Texten prüfen. In der Bilder-Ansicht die Rückverweise unter den Bildern z.B. sollten die Komponente für einzeiligen Text mit Tooltip bei Overflow nutzen (wie die Notizenordner).
-- [ ] Ähnliche Prüfung gilt für Listen. Hat die App an allen Stellen bedacht, wie die Darstellung wird, wenn Listen viele Einträge bekommen? Bei großflächigen Listen: Paginierung (nicht zu früh). Bei Komponenten wir der Ordnerauswahl: normalerweise Scrollen mit Suchfunktion. Bei Dingen wie Link-Vorschlägen sind beide Konzepte zu einfach! Was passiert mit den `[[`-Vorschlägen, wenn es viele Notizen gibt? Konzeptionieren und tragfähig umsetzen. Ggf. für asynchrones nachladen und komplexe Funktionalität gemeinsame Komponente bauen, nicht ad hoc überall unterschiedlich machen!
 
 ### Vor Abschluss (nur nach Rückfrage)
 

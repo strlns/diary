@@ -303,6 +303,7 @@ export function NoteEditor({ book, note, notes, preview, move, account, children
           ],
           defaultKeymap: false,
           icons: false,
+          maxRenderedOptions: 40,
           activateOnTypingDelay: 60,
           interactionDelay: 0,
         }),

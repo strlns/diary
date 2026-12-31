@@ -2343,8 +2343,7 @@ article .image-resize {
   content: none;
 }
 
-article [data-image].image-frame,
-article [data-image]:has(.image-placeholder) {
+article [data-image] {
   display: inline-grid;
   max-width: 100%;
   vertical-align: middle;
@@ -2357,7 +2356,7 @@ article [data-image]:has(.image-placeholder) {
   max-height: 100%;
 }
 .image-frame > img {
-  position: absolute;
+  position: static;
   object-fit: contain;
 }
 .image-placeholder {
@@ -2372,7 +2371,7 @@ article [data-image]:has(.image-placeholder) {
   border-radius: 8px;
   overflow: hidden;
 }
-.image-placeholder + img {
+article [data-image]:has(.image-placeholder) > img {
   position: absolute;
   visibility: hidden;
 }
@@ -2450,4 +2449,134 @@ label.checkbox input[type='checkbox'] {
   margin: 0;
   padding: 0;
   accent-color: var(--primary);
+}
+
+dialog.paste-choice {
+  width: fit-content;
+  max-width: calc(100vw - 24px);
+  padding: clamp(16px, 3vw, 26px);
+}
+dialog.paste-choice .stack {
+  gap: 20px;
+}
+dialog.paste-choice .row {
+  gap: 10px;
+}
+.note-title {
+  display: block;
+  min-width: 1ch;
+  min-height: 1lh;
+  overflow-wrap: anywhere;
+  cursor: text;
+  caret-color: var(--accent);
+}
+.note-title:focus {
+  outline: none;
+  box-shadow: 0 2px var(--accent);
+}
+
+.image-drop-caret {
+  position: fixed;
+  pointer-events: none;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  z-index: 20;
+}
+.image-grip {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-image]:hover > .image-grip,
+  [data-image].sizing > .image-grip {
+    display: block;
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    width: 24px;
+    height: 24px;
+    background: linear-gradient(135deg, transparent 47%, var(--well) 48% 58%, var(--accent) 59%);
+    border-radius: 0 0 6px;
+    cursor: nwse-resize;
+    touch-action: none;
+  }
+}
+article [data-image].sizing > svg {
+  display: none;
+}
+article [data-image].sizing > img {
+  width: 100%;
+  max-height: none;
+}
+
+.pages {
+  justify-content: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.pages button {
+  padding: 0.4rem;
+}
+.directory .pages {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+.directory input.list-search {
+  flex: none;
+  position: sticky;
+  top: 0;
+  min-width: 0;
+  width: 100%;
+}
+.note-folder-filter {
+  flex-wrap: wrap;
+}
+@container (width > 364px) {
+  #note-register .note-folder-filter .list-search {
+    display: none;
+  }
+}
+@media (max-width: 540px) {
+  .link-dialog .directory .folder-list:has(.list-search) {
+    flex-direction: column;
+    max-height: 23dvh;
+  }
+  .link-dialog .directory .folder-list:has(.list-search) button {
+    max-width: 100%;
+  }
+}
+.gallery section,
+.gallery button,
+.backlinks button,
+.note-sheet,
+.row > :is(label, select) {
+  min-width: 0;
+}
+.gallery button,
+.backlinks button,
+.note-import li,
+.notice,
+.selection-preview,
+.detail-field,
+.question,
+.drafts {
+  overflow-wrap: anywhere;
+}
+.drafts {
+  max-height: 50dvh;
+  overflow: auto;
+}
+
+.editor .cm-tooltip-autocomplete > ul > li[aria-selected='true'] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.entry label > span,
+.question > span,
+.note-import li,
+.link-dialog label {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

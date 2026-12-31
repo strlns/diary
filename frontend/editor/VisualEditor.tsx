@@ -148,6 +148,7 @@ function controller(
     defaultValueCtx,
     parserCtx,
     serializerCtx,
+    remarkStringifyOptionsCtx,
     commandsCtx,
     docSchema,
     textSchema,
@@ -212,6 +213,11 @@ function controller(
   let structure = false;
   let wrote = false;
   let editingTable = false;
+  let caret: HTMLElement | undefined;
+  function clearCaret() {
+    caret?.remove();
+    caret = undefined;
+  }
   let draggedImage: { doc: Node; node: Node; pos: number } | undefined;
   const check = () => {
     if (!live || !source.dom.isConnected || source.state.doc !== snapshot) throw Error(stale);
@@ -363,6 +369,10 @@ function controller(
   const editor = Editor.make()
     .config((ctx) => {
       ctx.set(rootCtx, host);
+      ctx.update(remarkStringifyOptionsCtx, (options) => ({
+        ...options,
+        handlers: { ...options.handlers, break: () => '  \n' },
+      }));
       // Keep editing disabled until the source has passed the round-trip check.
       ctx.set(defaultValueCtx, '');
       ctx.set(editorViewOptionsCtx, {
@@ -454,6 +464,7 @@ function controller(
                 e.stopPropagation();
               });
               dom.addEventListener('dragend', () => {
+                clearCaret();
                 draggedImage = undefined;
               });
             }
@@ -1169,7 +1180,14 @@ function controller(
       !e.dataTransfer?.types.includes(imageDragType)
     )
       return;
-    const hit = view.posAtCoords({ left: e.clientX, top: e.clientY });
+    const start = TextSelection.atStart(view.state.doc);
+    const first = view.coordsAtPos(start.from);
+    const atStart =
+      start.$from.parent.inlineContent &&
+      (e.clientY < first.top || (e.clientY <= first.bottom && e.clientX <= first.left + 10));
+    const hit = atStart
+      ? { pos: start.from }
+      : view.posAtCoords({ left: e.clientX, top: e.clientY });
     if (
       !hit ||
       hit.pos === draggedImage.pos ||
@@ -1408,11 +1426,23 @@ function controller(
       if (place) imageClipboard?.choose(place);
     },
     dragImageOver(e: DragEvent) {
-      if (imageDropPosition(e) === undefined) return;
+      const pos = imageDropPosition(e);
+      if (pos === undefined || !view) return clearCaret();
+      const bounds = view.coordsAtPos(pos);
+      if (!caret) {
+        caret = document.createElement('span');
+        caret.className = 'image-drop-caret';
+        document.body.append(caret);
+      }
+      caret.style.left = bounds.left + 'px';
+      caret.style.top = bounds.top + 'px';
+      caret.style.height = Math.max(16, bounds.bottom - bounds.top) + 'px';
       e.preventDefault();
       e.dataTransfer!.dropEffect = 'move';
     },
+    clearCaret,
     dropImage(e: DragEvent) {
+      clearCaret();
       const pos = imageDropPosition(e);
       const origin = draggedImage;
       draggedImage = undefined;
@@ -1478,12 +1508,29 @@ function controller(
             /* Unsupported structures fall back to the clipboard's plain text. */
           }
         }
-        if (text && !text.includes('\0')) view.pasteText(text);
+        if (!text || text.includes('\0')) return;
+        const plain = text.replace(/\r\n?|\u2028/g, '\n').replace(/\u2029/g, '\n\n');
+        if (code || !plain.includes('\n')) return view.pasteText(plain);
+        const { schema, tr } = view.state;
+        const paragraphs = plain
+          .replace(/^\n+|\n+$/g, '')
+          .split(/\n(?:[ \t]*\n)+/)
+          .map((part) => {
+            const content: Node[] = [];
+            for (const line of part.split('\n')) {
+              if (content.length) content.push(schema.nodes.hardbreak.create());
+              if (line) content.push(schema.text(line));
+            }
+            return schema.nodes.paragraph.create(null, content);
+          });
+        tr.replaceSelection(new Slice(Fragment.fromArray(paragraphs), 1, 1));
+        dispatch(tr.setMeta('paste', true).scrollIntoView());
       }
       if (code || mode === 'plain' || mode === 'formatted') insert(mode === 'formatted');
       else if (text || html) ask(insert);
     },
     destroy() {
+      clearCaret();
       live = false;
       focus.release();
       void ready
@@ -1766,6 +1813,7 @@ function VisualDocument({
           e.stopPropagation();
           active.current?.dropImage(e);
         }}
+        onDragLeaveCapture={() => active.current?.clearCaret()}
         onDragOverCapture={(e) => active.current?.dragImageOver(e)}
       />
       {linkMenu && (

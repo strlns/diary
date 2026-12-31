@@ -26,6 +26,7 @@ export function PasteChoice({
   }
   return (
     <dialog
+      class="link-dialog paste-choice"
       closedby="any"
       ref={dialog}
       aria-label="Einfügen"
@@ -34,18 +35,20 @@ export function PasteChoice({
         if (!busy) finish();
       }}
     >
-      <h2>Wie möchtest du künftig einfügen?</h2>
-      {error && <p role="alert">{error}</p>}
-      <div class="row wrap">
-        <button disabled={busy} onClick={() => choose(true)}>
-          Mit Formatierung
-        </button>
-        <button disabled={busy} onClick={() => choose(false)}>
-          Ohne Formatierung
-        </button>
-        <button class="plain" disabled={busy} onClick={() => finish()}>
-          Abbrechen
-        </button>
+      <div class="stack">
+        <h2>Wie möchtest du künftig einfügen?</h2>
+        {error && <p role="alert">{error}</p>}
+        <div class="row wrap">
+          <button disabled={busy} onClick={() => choose(true)}>
+            Mit Formatierung
+          </button>
+          <button disabled={busy} onClick={() => choose(false)}>
+            Ohne Formatierung
+          </button>
+          <button class="plain" disabled={busy} onClick={() => finish()}>
+            Abbrechen
+          </button>
+        </div>
       </div>
     </dialog>
   );

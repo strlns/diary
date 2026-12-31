@@ -1,3 +1,7 @@
+import { useListSearch } from '../lists';
+import { imageGrip } from '../editor/imageGrip';
+import { imageMarkdown } from '../imageMarkdown';
+import { NoteTitle } from './NoteTitle';
 import { Backlinks, linkedNote } from '../References';
 import { TextPreview } from '../TextPreview';
 import { ResizeHandle } from '../ResizeHandle';
@@ -189,6 +193,7 @@ export function NoteArticle({
   openDay,
   article,
   resize,
+  dragSize,
   visualPreview,
   inline,
   empty = 'Diese Notiz ist leer.',
@@ -200,6 +205,7 @@ export function NoteArticle({
   openDay: (day: string) => void;
   article?: { current: HTMLElement | null };
   resize?: () => void;
+  dragSize?: (width: number) => void;
   visualPreview?: boolean;
   inline?: boolean;
   empty?: string;
@@ -281,6 +287,7 @@ export function NoteArticle({
           };
           img.src = urls.get(id)!;
           slot.append(img);
+          if (dragSize) imageGrip(slot, img, dragSize);
           if (resize) {
             const control = document.createElement('span');
             slot.append(control);
@@ -309,7 +316,7 @@ export function NoteArticle({
       active = false;
       urls.forEach((url) => URL.revokeObjectURL(url));
     };
-  }, [book, csrf, rendered, resize]);
+  }, [book, csrf, rendered, resize, dragSize]);
   function follow(e: MouseEvent) {
     const target = (e.target as HTMLElement).closest('button')?.dataset;
     if (target?.day) return openDay(target.day);
@@ -350,10 +357,23 @@ export function InlineVisualImage({
   const [resizing, resize] = useState(false);
   const openSize = useRef(() => resize(true)).current;
   const image = standaloneImage({ text: raw, from: 0, to: raw.length, locked: false });
+  const dragSize = useMemo(
+    () =>
+      !image || table
+        ? undefined
+        : (width: number) => {
+            try {
+              save(imageMarkdown(image.id, image.alt, { width }));
+            } catch {
+              openSize();
+            }
+          },
+    [raw, table, save],
+  );
   if (!image) return null;
   return (
     <>
-      <NoteArticle {...props} body={raw} inline resize={openSize} />
+      <NoteArticle {...props} body={raw} inline resize={openSize} dragSize={dragSize} />
       {resizing && (
         <VisualImageSize table={table} image={image} save={save} close={() => resize(false)} />
       )}
@@ -494,6 +514,19 @@ function VisualNote(
               visualPreview
               inline={inline}
               resize={editableImage ? changeSize : undefined}
+              dragSize={
+                editableImage
+                  ? (width) => {
+                      const block = locate(),
+                        view = source();
+                      if (!block || !view || view.state.sliceDoc(block.from, block.to) !== raw)
+                        return;
+                      const insert = imageMarkdown(editableImage.id, editableImage.alt, { width });
+                      view.dispatch({ changes: { from: block.from, to: block.to, insert } });
+                      reload();
+                    }
+                  : undefined
+              }
             />,
             host,
           );
@@ -640,6 +673,7 @@ export function Notes({
   const notes = book.notes();
   const [query, search] = useState('');
   const [folder, filter] = useState<string>();
+  const lastFolder = useRef<string>();
   const [renaming, renameFolder] = useState<string>();
   const [folded, fold] = useState(initialFolded ?? false);
   const [recent] = useState(() => book.recentNote());
@@ -663,6 +697,18 @@ export function Notes({
   const [targetId, setTargetId] = useState('');
   const [error, fail] = useState('');
   const current = notes.find((n) => n.id === (id ?? recent)) ?? notes[0];
+  const previous = useRef<Note | undefined>(current);
+  useLayoutEffect(() => {
+    if (
+      current &&
+      (current.id !== previous.current?.id ||
+        current.body !== previous.current?.body ||
+        current.folder !== previous.current?.folder ||
+        current.title !== previous.current?.title)
+    )
+      lastFolder.current = current.folder;
+    previous.current = current;
+  }, [current]);
   useLayoutEffect(() => {
     rememberNote(current, mode, folded);
   }, [current?.id, current?.link_id, mode, folded]);
@@ -673,12 +719,19 @@ export function Notes({
   useEffect(() => {
     if (folder !== undefined && !paths.has(folder)) filter(undefined);
   }, [folder, notes]);
+  const folderSearch = useListSearch(folders, 'Ordner suchen', folder);
+  const targetSearch = useListSearch(
+    notes.map((n) => n.title),
+    'Zielnotiz suchen',
+    notes.find((n) => String(n.id) === targetId)?.title,
+  );
   function beginEdit(note: NoteForm) {
     setTargetId('');
     fail('');
     setEdit(note);
   }
   function select(id: number, destination?: string, next: MarkdownMode = defaultEditor) {
+    lastFolder.current = destination ?? notes.find((n) => n.id === id)?.folder;
     fold(true);
     choose(id, next);
     showMode(next);
@@ -740,7 +793,10 @@ export function Notes({
             <BookMarked />
             Liste ({matches.length})<ChevronDown />
           </button>
-          <button class="primary" onClick={() => beginEdit({ folder })}>
+          <button
+            class="primary"
+            onClick={() => beginEdit({ folder: folder ?? lastFolder.current })}
+          >
             <Plus />
             Neue Notiz
           </button>
@@ -775,6 +831,7 @@ export function Notes({
           </div>
           {folders.length > 0 && (
             <div class="row note-folder-filter">
+              {folderSearch.input}
               <select
                 aria-label="Ordner filtern"
                 value={folder === undefined ? '' : 'f' + folder}
@@ -784,7 +841,7 @@ export function Notes({
               >
                 <option value="">Alle Ordner</option>
                 {notes.some((n) => !n.folder) && <option value="f">Ohne Ordner</option>}
-                {folders.map((f) => (
+                {folders.filter(folderSearch.matches).map((f) => (
                   <option key={f} value={'f' + f}>
                     {pins.folders.has(f) ? '★ ' : ''}
                     {f}
@@ -813,6 +870,7 @@ export function Notes({
               close={() => renameFolder(undefined)}
               save={(next) => {
                 if (!book.renameFolder(renaming, next)) return false;
+                lastFolder.current = next;
                 filter(next);
                 return true;
               }}
@@ -912,13 +970,14 @@ export function Notes({
               </p>
             </div>
           )}
+          {moving && targetSearch.input}
           {moving && (
             <label>
               Zielnotiz
               <select value={targetId} onChange={(e) => setTargetId(e.currentTarget.value)}>
                 <option value="">Neue Notiz …</option>
                 {notes
-                  .filter((n) => n.id !== moving.source.id)
+                  .filter((n) => n.id !== moving.source.id && targetSearch.matches(n.title))
                   .sort((a, b) => titleOrder.compare(a.title, b.title))
                   .map((n) => (
                     <option key={n.id} value={String(n.id)}>
@@ -963,7 +1022,7 @@ export function Notes({
       {current && (!edit || moving) ? (
         <section class="panel stack note-sheet" hidden={!!moving} key={current.id}>
           <div class="row wrap note-heading">
-            <h2 class="grow">{current.title}</h2>
+            <NoteTitle note={current} book={book} fail={fail} />
             <PinButton book={book} target={current.id} pinned={pins.notes.has(current.id)} />
             <button
               class="icon"

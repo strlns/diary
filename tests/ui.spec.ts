@@ -4685,11 +4685,11 @@ test('year day routes and backlinks across calendar and notes', async ({ page })
   await create(page, 'yearlinks');
   const current = page.locator('.day[aria-current=date]');
   await expect(current).toHaveAttribute('aria-pressed', 'true');
-  await expect(current.locator('span').first()).toHaveCSS('height', '3px', { pseudo: 'after' });
+  await expect(current.locator('span').first()).toHaveCSS('height', '2px', { pseudo: 'after' });
   await page.locator('.day:not(.outside):not([aria-current])').first().click();
   await expect(current).toHaveAttribute('aria-pressed', 'false');
   await expect(current).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
-  await expect(current.locator('span').first()).toHaveCSS('height', '3px', { pseudo: 'after' });
+  await expect(current.locator('span').first()).toHaveCSS('height', '2px', { pseudo: 'after' });
   await page.evaluate(() => (location.hash = '/tagebuch/2024-366'));
   await expect(page.locator('.year-day')).toContainText('366/366');
   await expect(page.locator('.grid span.week-number')).toHaveText([
