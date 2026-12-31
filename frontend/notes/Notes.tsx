@@ -665,7 +665,7 @@ export function Notes({
   csrf: string;
   openDay: (day: string) => void;
   id?: number;
-  choose: (id: number, mode: MarkdownMode) => void;
+  choose: (id: number, mode: MarkdownMode, linked?: boolean) => void;
   initialMode?: MarkdownMode;
   initialFolded?: boolean;
   rememberNote: (note: Note | undefined, mode: MarkdownMode, folded: boolean) => void;
@@ -730,10 +730,15 @@ export function Notes({
     fail('');
     setEdit(note);
   }
-  function select(id: number, destination?: string, next: MarkdownMode = defaultEditor) {
+  function select(
+    id: number,
+    destination?: string,
+    next: MarkdownMode = defaultEditor,
+    linked = false,
+  ) {
     lastFolder.current = destination ?? notes.find((n) => n.id === id)?.folder;
     fold(true);
-    choose(id, next);
+    choose(id, next, linked);
     showMode(next);
     setEdit(undefined);
     fail('');
@@ -753,8 +758,11 @@ export function Notes({
 
   function open(link: NoteTarget) {
     const target = linkedNote(notes, link);
-    if (target) select(target.id);
+    if (target) openLinkedNote(target.id);
     else fail('Die verknüpfte Notiz ist in diesem Tresor nicht vorhanden.');
+  }
+  function openLinkedNote(id: number) {
+    select(id, undefined, defaultEditor, true);
   }
   async function load(files: File[]) {
     if (!files.length) return;
@@ -1087,7 +1095,7 @@ export function Notes({
               );
             }}
           </NoteEditor>
-          <Backlinks book={book} target={current.id} note={select} openDay={openDay} />{' '}
+          <Backlinks book={book} target={current.id} note={openLinkedNote} openDay={openDay} />
         </section>
       ) : (
         !edit && (

@@ -129,13 +129,19 @@ export function Workspace({
       noteMode: next === 'Notizen' ? undefined : current.noteMode,
     });
   }
-  function chooseNote(id: number, mode: MarkdownMode) {
+  function chooseNote(id: number, mode: MarkdownMode, linked = false) {
     enlarge(false);
-    nav.navigate({ ...nav.current(), page: 'Notizen', noteId: id, noteMode: mode });
+    nav.navigate(
+      { ...nav.current(), page: 'Notizen', noteId: id, noteMode: mode },
+      linked ? 'detail-link' : 'standard',
+    );
   }
-  function openDay(day: string) {
+  function openDay(day: string, linked = true) {
     enlarge(false);
-    nav.navigate({ ...nav.current(), page: 'Tagebuch', day, month: undefined });
+    nav.navigate(
+      { ...nav.current(), page: 'Tagebuch', day, month: undefined },
+      linked ? 'detail-link' : 'standard',
+    );
     window.scrollTo(0, 0);
   }
   const [focus, search] = useState(0);
@@ -510,15 +516,15 @@ export function Workspace({
               large={large}
               enlarge={enlarge}
               overview={page === 'Kalender'}
-              chooseNote={(id) => chooseNote(id, account.value.defaultEditor)}
+              chooseNote={(id) => chooseNote(id, account.value.defaultEditor, true)}
               showCalendar={() => navigate('Kalender')}
-              writeDay={() => navigate('Tagebuch')}
+              writeDay={() => openDay(nav.current().day)}
               book={book}
               csrf={csrf}
               day={day}
               month={nav.route.month ?? day.slice(0, 7)}
-              browse={(month) => nav.navigate({ ...nav.current(), month }, true)}
-              select={(day) => nav.navigate({ ...nav.current(), day, month: undefined }, true)}
+              browse={(month) => nav.navigate({ ...nav.current(), month }, 'replace')}
+              select={(day) => nav.navigate({ ...nav.current(), day, month: undefined }, 'replace')}
               openDay={openDay}
               account={account}
               defaultEditor={account.value.defaultEditor}
@@ -527,7 +533,7 @@ export function Workspace({
               rememberMode={nav.rememberDayMode}
               openNote={(target) => {
                 const note = linkedNote(book.notes(), target);
-                if (note) chooseNote(note.id, account.value.defaultEditor);
+                if (note) chooseNote(note.id, account.value.defaultEditor, true);
               }}
               notes={() => navigate('Notizen')}
               fields={() => navigate('Felder')}
@@ -553,7 +559,7 @@ export function Workspace({
               book={book}
               csrf={csrf}
               note={(id) => chooseNote(id, account.value.defaultEditor)}
-              openDay={openDay}
+              openDay={(day) => openDay(day, false)}
             />
           )}
           {page === 'Felder' && <Fields book={book} />}

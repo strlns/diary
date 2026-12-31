@@ -29,6 +29,7 @@ Die [Übergabe vom 29.12.2026](concepts-archive/HANDOVER-2026-12-29.md) und die 
 - [x] Rückverweise aus Notizen und Tagen in Tagesnotizen, Kalenderdetails und Notizen. Direkte Notizanlage über den Linkdialog.
 - [x] Bilderübersicht mit Fundstellen und je 20 Bildern pro Seite.
 - [x] Lokale Navigation über URL-Fragmente mit Modul und UUID oder Jahr und Tag im Jahr. ISO-Kalenderwochen und Jahresring in den Tagesnotizen.
+- [x] „Zurück“ erscheint nach Verweisen zwischen Detailansichten und hat einheitliche vertikale Abstände. Modulwechsel, Listenwahl und direkte Einstiege bleiben ohne Schaltfläche. Browser-Zurück und -Vorwärts stellen den Zustand des jeweiligen Verlaufs­eintrags wieder her.
 - [x] Löschtest für leere Tabellen und Akzent für das Linkwerkzeug.
 - [x] **Formatiert einfügen.** „Visuell“ merkt die erste Wahl im Profil. Überschriften, Listen, einfache Tabellen, Fett, Kursiv, Inline-Code und Codeblöcke aus HTML werden lokal in Markdown umgewandelt. Zusammengeführte Zellen verwenden Klartext. Schriftarten, CSS und fremde Ressourcen entfallen. „MD bearbeiten“ bleibt bei Klartext.
 

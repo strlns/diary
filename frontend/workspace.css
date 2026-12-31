@@ -76,8 +76,15 @@ main > .field-panel {
   width: 100%;
   padding: 0;
 }
+.workspace main:has(> .workspace-back) {
+  padding-block-start: 0;
+}
+.workspace-back {
+  padding-block: 4px;
+}
 .workspace-back button {
   min-height: 44px;
+  padding: 6px 10px;
 }
 .workspace main:has(> .journal) > .workspace-back {
   padding-inline: var(--gutter);

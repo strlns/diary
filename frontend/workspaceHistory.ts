@@ -62,13 +62,13 @@ function resume(book: Book, saved?: Route): Route {
 export function useWorkspaceHistory(book: Book, saved?: Route) {
   // Editor state and database row ids stay in this unlocked workspace.
   const [session] = useState(() => crypto.randomUUID());
-  const [entries] = useState(() => [
-    saved ? resume(book, saved) : (readRoute(book) ?? resume(book)),
+  const [entries] = useState<Array<{ route: Route; back: boolean }>>(() => [
+    { route: saved ? resume(book, saved) : (readRoute(book) ?? resume(book)), back: false },
   ]);
   const index = useRef(0);
-  const [visit, show] = useState({ route: entries[0], back: false, restored: 0 });
+  const [visit, show] = useState({ ...entries[0], restored: 0 });
   const marker = (entry: number) => ({ diaryHistory: session, entry });
-  const current = () => entries[index.current];
+  const current = () => entries[index.current].route;
 
   useLayoutEffect(() => {
     history.replaceState(marker(0), '', fragment(current()));
@@ -77,18 +77,18 @@ export function useWorkspaceHistory(book: Book, saved?: Route) {
       if (!state) {
         const route = readRoute(book) ?? current();
         const entry = index.current + 1;
-        entries.splice(entry, entries.length - entry, route);
+        entries.splice(entry, entries.length - entry, { route, back: false });
         history.replaceState(marker(entry), '', fragment(route));
         index.current = entry;
-        show((previous) => ({ route, back: true, restored: previous.restored + 1 }));
+        show((previous) => ({ route, back: false, restored: previous.restored + 1 }));
         return;
       }
       const entry =
         state?.diaryHistory === session && Number.isInteger(state.entry) ? state.entry : 0;
-      const route = entries[entry] ?? entries[0];
+      const restored = entries[entry] ?? entries[0];
       index.current = entries[entry] ? entry : 0;
-      history.replaceState(marker(index.current), '', fragment(route));
-      show((previous) => ({ route, back: index.current > 0, restored: previous.restored + 1 }));
+      history.replaceState(marker(index.current), '', fragment(restored.route));
+      show((previous) => ({ ...restored, restored: previous.restored + 1 }));
     }
     window.addEventListener('popstate', restore);
     return () => {
@@ -97,29 +97,37 @@ export function useWorkspaceHistory(book: Book, saved?: Route) {
     };
   }, []);
 
-  function navigate(route: Route, replace = false) {
+  function navigate(route: Route, kind: 'standard' | 'detail-link' | 'replace' = 'standard') {
     const previous = current();
     if (
       previous.page === route.page &&
       previous.day === route.day &&
       previous.month === route.month &&
       previous.noteId === route.noteId
-    )
+    ) {
+      if (kind === 'standard' && entries[index.current].back) {
+        entries[index.current].back = false;
+        show((previous) => ({ ...previous, back: false }));
+      }
       return;
+    }
     if (previous.day !== route.day || previous.page !== route.page) route.dayMode = undefined;
     if (previous.page !== route.page) route.noteFolded = undefined;
     if (route.page === 'Notizen' && route.noteId !== previous.noteId)
       route.noteLink = book.notes().find((n) => n.id === route.noteId)?.link_id;
-    if (!replace) {
+    const back =
+      kind === 'detail-link' ||
+      (kind === 'replace' && previous.day === route.day && entries[index.current].back);
+    if (kind !== 'replace') {
       const entry = index.current + 1;
       history.pushState(marker(entry), '', fragment(route));
-      entries.splice(entry, entries.length - entry, route);
+      entries.splice(entry, entries.length - entry, { route, back });
       index.current = entry;
     } else {
-      entries[index.current] = route;
+      entries[index.current] = { route, back };
       history.replaceState(marker(index.current), '', fragment(route));
     }
-    show((previous) => ({ ...previous, route, back: index.current > 0 }));
+    show((previous) => ({ ...previous, route, back }));
   }
 
   function rememberNote(note: Note | undefined, mode: MarkdownMode, folded: boolean) {

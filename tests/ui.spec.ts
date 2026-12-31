@@ -3749,12 +3749,17 @@ test('empty visual editor accepts clicks below the first line', async ({ page })
   await expect(visual).toHaveText('Hallo');
 });
 
-test('workspace history returns from a linked day to the same note', async ({ page }) => {
+test('workspace history returns from a linked day to the same note', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await create(page, 'workspacehistory');
+  const back = button(page, 'Zurück');
+  await expect(back).toHaveCount(0);
   await button(page, 'Notizen').click();
+  await expect(back).toHaveCount(0);
   await button(page, 'Neue Notiz').click();
   await page.getByLabel('Titel', { exact: true }).fill('Ausgangsnotiz');
   await button(page, 'Speichern').click();
+  await expect(back).toHaveCount(0);
   await button(page, 'MD bearbeiten').click();
   await page
     .getByRole('textbox', { name: 'Markdown', exact: true })
@@ -3768,22 +3773,54 @@ test('workspace history returns from a linked day to the same note', async ({ pa
   const day = page.getByRole('heading', { name: /28\. Dezember 2026/ });
   await expect(day).toBeVisible();
   await expect(page).toHaveURL(/#\/tagebuch\/2026-362$/);
+  const backRow = page.locator('.workspace-back');
+  await expect(backRow).toHaveCSS('padding-top', '4px');
+  await expect(backRow).toHaveCSS('padding-bottom', '4px');
+  await expect(page.locator('.workspace main')).toHaveCSS('padding-top', '0px');
+  await backRow.screenshot({ path: info.outputPath('back-day.png') });
   expect(Object.keys(await page.evaluate(() => history.state)).sort()).toEqual([
     'diaryHistory',
     'entry',
   ]);
 
-  await button(page, 'Zurück').click();
+  await page.locator('.backlinks button').filter({ hasText: 'Ausgangsnotiz' }).click();
+  await expect(back).toBeVisible();
+  await expect(backRow).toHaveCSS('padding-top', '4px');
+  await expect(backRow).toHaveCSS('padding-bottom', '4px');
+  await expect(page.locator('.workspace main')).toHaveCSS('padding-top', '0px');
+  await backRow.screenshot({ path: info.outputPath('back-note.png') });
+  await button(page, 'Kalender').click();
+  await expect(back).toHaveCount(0);
+  await page.locator('.calendar-page').screenshot({ path: info.outputPath('calendar.png') });
+  await page.goBack();
+  await expect(back).toBeVisible();
+  await page.goForward();
+  await expect(back).toHaveCount(0);
+  await button(page, 'Im Tagebuch öffnen').click();
+  await expect(back).toBeVisible();
+  await back.click();
+  await expect(back).toHaveCount(0);
+  await page.goBack();
+  await expect(back).toBeVisible();
+  await back.click();
+  await expect(day).toBeVisible();
+  await expect(back).toBeVisible();
+  await back.click();
   await expect(page.getByRole('heading', { name: 'Ausgangsnotiz' })).toBeVisible();
   await expect(link).toBeVisible();
+  await expect(back).toHaveCount(0);
   await page.goForward();
   await expect(day).toBeVisible();
+  await expect(back).toBeVisible();
   await page.goBack();
   await expect(link).toBeVisible();
   await button(page, 'Neue Notiz').click();
   await page.getByLabel('Titel', { exact: true }).fill('Zuletzt bearbeitet');
   await button(page, 'Speichern').click();
+  const register = page.getByRole('button', { name: /Liste \(/ });
+  if ((await register.getAttribute('aria-expanded')) === 'false') await register.click();
   await page.locator('.note-list button').filter({ hasText: 'Ausgangsnotiz' }).click();
+  await expect(back).toHaveCount(0);
   await button(page, 'Lesen').click();
   await button(page, 'Sperren').click();
   const title = page.getByRole('heading', { name: 'Ausgangsnotiz' });
@@ -3799,6 +3836,9 @@ test('workspace history returns from a linked day to the same note', async ({ pa
   await page.goBack();
   await expect(title).toBeVisible();
   await expect(button(page, 'Zurück')).toHaveCount(0);
+  await page.evaluate(() => (location.hash = '/kalender/2026-362'));
+  await expect(page.getByRole('heading', { name: 'Kalender', exact: true })).toBeVisible();
+  await expect(back).toHaveCount(0);
 });
 
 test('missing note, logout and account change discard the former view', async ({

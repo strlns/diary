@@ -122,11 +122,12 @@ vorhandenen Eintrag.
 Auf dem Handy klappt die Liste nach der Auswahl ein. Mit „Liste“ oder
 Strg/⌘ + K kommst du zurück zur Suche.
 
-Mit **Zurück** kommst du nach einem Ansichtswechsel oder einem internen
-Linksprung zur vorherigen Ansicht. Nach einem Sprung von einer Notiz ins
-Tagebuch öffnet sich wieder dieselbe Notiz im vorherigen Modus. Die
-Zurück- und Vorwärtsfunktionen des Browsers verwenden denselben Verlauf.
-Er gilt für den aktuell entsperrten Tresor.
+Nach einem Link von einer Notiz oder einem Tagesdetail zu einem anderen
+Eintrag führt **Zurück** zur vorherigen Ansicht. Nach einem Sprung von
+einer Notiz ins Tagebuch öffnet sich wieder dieselbe Notiz im vorherigen
+Modus. Über Zurück und Vorwärts im Browser kannst du auch zwischen
+den geöffneten Modulen wechseln. Der Verlauf gilt für den aktuell
+entsperrten Tresor.
 
 Tab fügt standardmäßig einen Tabulator am Cursor ein. Über die
 Editor-Einstellungen neben der Hilfe kannst du für dein Konto stattdessen
