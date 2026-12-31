@@ -42,10 +42,14 @@ Jahr und Tag im Jahr (`#/tagebuch/2024-060` für den 29. Februar).
 Diese Angaben können im Browserverlauf bleiben.
 
 Das Symbol neben den Tagespfeilen vergrößert die Schreibfläche.
-Auf dem Desktop lässt sich die Breite des Kalenders und der Notizliste
-sowie die Höhe der Tagesnotizen am Griff ändern. Ziehen oder Pfeiltasten
-ändern die Größe, Doppelklick oder Enter setzen sie zurück. Der Browser
-speichert nur die Maße lokal für alle Konten auf diesem Gerät.
+Am Desktop kannst du die Breite von Kalender und Notizliste sowie die Höhe
+von Tagesnotizen und Notizen getrennt einstellen. Ziehe am jeweiligen Griff
+oder nutze die Pfeiltasten. Doppelklick oder Enter setzt die Größe zurück.
+Der Browser speichert nur die Maße lokal für alle Konten auf diesem Gerät.
+
+Lange Notizen scrollst du direkt im Textbereich. Ist der Editor höher als
+das Fenster, bleibt die Werkzeugleiste beim Scrollen am oberen Fensterrand
+sichtbar, bis du das Ende des Editors erreichst.
 
 - Im „Tagebuch“ blätterst du mit den Pfeilen am Tagesformular von Tag zu Tag.
   Im kleinen Monatskalender bleibt beim Blättern der ausgewählte Tag erhalten.

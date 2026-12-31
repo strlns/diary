@@ -2586,3 +2586,12 @@ article [data-image].sizing > img {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+.visual-link-menu.link-dock {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(22rem, calc(100vw - 16px));
+}
+.visual-link-menu.link-dock button {
+  justify-content: center;
+  text-align: center;
+}

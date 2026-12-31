@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 const panes = {
   calendar: ['Kalenderbreite', 310, 540],
   register: ['Breite der Notizliste', 270, 500],
+  note: ['Höhe der Notiz', 200, 1400],
   paper: ['Höhe der Tagesnotizen', 200, 1400],
 } as const;
 
@@ -11,7 +12,7 @@ export function ResizeHandle({ pane }: { pane: keyof typeof panes }) {
   const ref = useRef<HTMLButtonElement>(null);
   const drag = useRef<{ start: number; size: number }>();
   const [label, min, max] = panes[pane];
-  const vertical = pane === 'paper';
+  const vertical = pane === 'paper' || pane === 'note';
   const key = 'diary.layout.' + pane;
   const property = '--' + pane + '-size';
   function apply(value?: number) {
@@ -29,7 +30,13 @@ export function ResizeHandle({ pane }: { pane: keyof typeof panes }) {
     }
   }
   function size() {
-    const target = ref.current!.previousElementSibling!;
+    const handle = ref.current!;
+    const target =
+      pane === 'note'
+        ? (handle.parentElement!.querySelector(
+            ':scope > article, .visual-document, .composer:not([hidden]) .cm-editor',
+          ) ?? handle.parentElement!)
+        : handle.previousElementSibling!;
     return vertical ? target.getBoundingClientRect().height : target.getBoundingClientRect().width;
   }
   useLayoutEffect(() => {

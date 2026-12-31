@@ -1,3 +1,4 @@
+import { ResizeHandle } from '../ResizeHandle';
 import { EditorSettings } from '../editor/EditorSettings';
 import { LinkDialog } from '../editor/LinkDialog';
 import type { VisualLink } from '../editor/VisualEditor';
@@ -636,6 +637,7 @@ export function NoteEditor({ book, note, notes, preview, move, account, children
           </span>
         </small>
       </div>
+      <ResizeHandle pane="note" />
     </div>
   );
 }

@@ -94,6 +94,7 @@ for (const name of [
   'touchvisual',
   'visualselection',
   'ioseditor',
+  'mobilelinkactions',
   'focusphone',
   'mobiledateposition',
   'touchdateselection',

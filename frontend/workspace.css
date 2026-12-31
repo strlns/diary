@@ -837,6 +837,7 @@ main:has(.journal.large) > footer {
   .resize-handle:focus-visible::after {
     background: var(--primary);
   }
+  .resize-note,
   .resize-paper {
     cursor: row-resize;
     inset: auto 0 -12px;
@@ -844,9 +845,27 @@ main:has(.journal.large) > footer {
     height: 14px;
     transform: none;
   }
+  .resize-note::after,
   .resize-paper::after {
     width: 36px;
     height: 3px;
+  }
+  .note-content > article,
+  .note-content .visual-document,
+  .note-content .cm-editor {
+    height: var(--note-size, max(47vh, calc(100dvh - 360px)));
+    min-height: 0;
+  }
+  .note-content .cm-scroller {
+    max-height: none;
+  }
+  .visual-block-editor > .visual-bar,
+  .source-paper > .journal-tools,
+  .composer > .editor-bar {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--card);
   }
   .journal:not(.large) .paper-content {
     height: var(--paper-size, clamp(330px, 45vh, 620px));
@@ -867,6 +886,8 @@ main:has(.journal.large) > footer {
   .paper-content .journal-tools {
     flex: none;
   }
+  .note-content > article,
+  .note-content .visual-document,
   .journal:not(.large) .paper-content :is(.visual-document, textarea#journal-markdown),
   .journal:not(.large) .paper-content > article {
     min-height: 0;

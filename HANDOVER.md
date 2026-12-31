@@ -29,6 +29,7 @@ Die [Übergabe vom 29.12.2026](concepts-archive/HANDOVER-2026-12-29.md) und die 
 - [x] Rückverweise aus Notizen und Tagen in Tagesnotizen, Kalenderdetails und Notizen. Direkte Notizanlage über den Linkdialog.
 - [x] Bilderübersicht mit Fundstellen und je 20 Bildern pro Seite.
 - [x] Lokale Navigation über URL-Fragmente mit Modul und UUID oder Jahr und Tag im Jahr. ISO-Kalenderwochen und Jahresring in den Tagesnotizen.
+- [x] Linkaktionen in „Visuell“ reagieren auf kurze Taps und auf Textauswahl innerhalb eines bestehenden Links. Bei Touch liegt die Leiste am Rand des sichtbaren Ausschnitts. Die Abnahme mit der nativen Auswahl auf einem iPhone steht aus.
 - [x] „Zurück“ erscheint nach Verweisen zwischen Detailansichten und hat einheitliche vertikale Abstände. Modulwechsel, Listenwahl und direkte Einstiege bleiben ohne Schaltfläche. Browser-Zurück und -Vorwärts stellen den Zustand des jeweiligen Verlaufs­eintrags wieder her.
 - [x] Löschtest für leere Tabellen und Akzent für das Linkwerkzeug.
 - [x] **Formatiert einfügen.** „Visuell“ merkt die erste Wahl im Profil. Überschriften, Listen, einfache Tabellen, Fett, Kursiv, Inline-Code und Codeblöcke aus HTML werden lokal in Markdown umgewandelt. Zusammengeführte Zellen verwenden Klartext. Schriftarten, CSS und fremde Ressourcen entfallen. „MD bearbeiten“ bleibt bei Klartext.
@@ -76,6 +77,8 @@ Für den Dateiimport bleiben zwei Wege offen.
 [Prüfstand für diese Fortsetzung](VALIDATION.md#kalender-notiztitel-und-zeilenumbrüche). Produktionsbuild, 24 Node-Tests und 83 Playwright-Tests bestanden. Die Einfügetests verwenden simulierte Zwischenablageinhalte. Die Geräteabnahme bleibt offen.
 
 ## Offene Punkte
+
+- [ ] **Sichtbare Textzeilen beim Schreiben prüfen.** Für Notizen und Tagesnotizen in „Visuell“ und „MD bearbeiten“ einen Playwright-Test mit längerem Fließtext entwerfen. Nach Eingabe und automatischem Nachscrollen sollen bei Standardzoom mindestens drei vollständige Zeilen einschließlich der Cursorzeile sichtbar sein. Kleine Editorhöhe und einen Editor höher als das Fenster prüfen. Den sichtbaren Textbereich aus Editor und sichtbarem Fensterausschnitt bestimmen und verdeckte Flächen der Werkzeugleisten abziehen. Auf echten Mobilgeräten mit Bildschirmtastatur nachprüfen. Lassen große Überschriften, Zoom oder Tastatur zu wenig Platz für drei Zeilen, mindestens die Sichtbarkeit des Cursors prüfen.
 
 ### Vor Abschluss (nur nach Rückfrage)
 

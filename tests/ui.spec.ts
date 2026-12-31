@@ -213,6 +213,18 @@ test('visual defaults, desktop layout, full editor and saved appearance', async 
   await button(page, 'Höhe der Tagesnotizen ändern').press('ArrowDown');
   await expect(pane).toHaveCSS('width', Math.round(width + 16) + 'px');
   await expect(paper).toHaveCSS('height', Math.round(height + 16) + 'px');
+  async function checkSticky(selector: string) {
+    const bar = page.locator(selector);
+    await bar.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top + 100));
+    await expect.poll(async () => (await bar.boundingBox())!.y).toBeCloseTo(0, 0);
+    await page.evaluate(() => window.scrollTo(0, 0));
+  }
+  await page.setViewportSize({ width: 1400, height: 400 });
+  await checkSticky('.visual-bar');
+  await button(page, 'MD bearbeiten').click();
+  await checkSticky('.journal-tools');
+  await button(page, 'Visuell').click();
+  await page.setViewportSize({ width: 1400, height: 980 });
   await button(page, 'Tagesnotizen vergrößern').click();
   await expect(pane).toBeHidden();
   await expect(page.locator('nav small')).toBeVisible();
@@ -252,6 +264,17 @@ test('visual defaults, desktop layout, full editor and saved appearance', async 
   await button(page, 'Notizen').click();
   await expect(visual).toHaveText('Inhalt Ziel');
   await button(page, 'Breite der Notizliste ändern').press('ArrowLeft');
+  const note = page.locator('.visual-document');
+  const noteHeight = Math.round((await note.boundingBox())!.height + 16);
+  await button(page, 'Höhe der Notiz ändern').press('ArrowDown');
+  await expect(note).toHaveCSS('height', noteHeight + 'px');
+  await page.setViewportSize({ width: 1400, height: 400 });
+  await checkSticky('.visual-bar');
+  await button(page, 'MD bearbeiten').click();
+  await expect(page.locator('.cm-editor')).toHaveCSS('height', noteHeight + 'px');
+  await checkSticky('.editor-bar');
+  await button(page, 'Lesen').click();
+  await expect(page.locator('.note-content > article')).toHaveCSS('height', noteHeight + 'px');
   await page.setViewportSize({ width: 375, height: 812 });
   await expect(page.locator('.resize-handle:visible')).toHaveCount(0);
   await button(page, 'Tagebuch').click();
@@ -2668,7 +2691,9 @@ test('desktop file drag over blank editor space and reading view', async ({ page
   const picture = page.locator('article img');
   const before = await sheet.boundingBox();
   await picture.evaluate((img) => (img.style.height = '150vh'));
-  expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight)).toBe(true);
+  const reader = page.locator('.note-content > article');
+  await reader.evaluate((el) => (el.scrollTop = 100));
+  await expect(reader).toHaveJSProperty('scrollTop', 100);
   expect((await sheet.boundingBox())!.width).toBe(before!.width);
   expect((await sheet.boundingBox())!.x).toBe(before!.x);
   await picture.evaluate((img) => img.style.removeProperty('height'));
@@ -2677,6 +2702,14 @@ test('desktop file drag over blank editor space and reading view', async ({ page
   await editor.press('ControlOrMeta+z');
   await button(page, 'Lesen').click();
   await expect(page.locator('article img')).toHaveCount(1);
+  await button(page, 'Visuell').click();
+  const visual = page.locator('.visual-document');
+  await visual
+    .locator('img')
+    .first()
+    .evaluate((img) => (img.style.height = '150vh'));
+  await visual.evaluate((el) => (el.scrollTop = 100));
+  await expect(visual).toHaveJSProperty('scrollTop', 100);
   await session.detach();
 });
 
@@ -4077,6 +4110,17 @@ test.describe('mobile editor gestures', () => {
     await link.dispatchEvent('pointerup', touch);
     await expect(actions).toBeHidden();
     await expect(page.locator('.action-tooltip')).toHaveCount(0);
+    // The browser can change its native selection before releasing the finger.
+    await link.evaluate((element) => {
+      const pointer = { pointerType: 'touch', isPrimary: true, pointerId: 8, bubbles: true };
+      element.dispatchEvent(new PointerEvent('pointerdown', pointer));
+      const text = element.previousSibling!;
+      getSelection()!.setBaseAndExtent(text, 0, text, 6);
+      element.dispatchEvent(new PointerEvent('pointerup', pointer));
+    });
+    await expect(actions).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(actions).toBeHidden();
     await link.tap();
     await expect(actions).toBeVisible();
     await actions.getByRole('button', { name: 'Link bearbeiten' }).tap();
@@ -4088,6 +4132,46 @@ test.describe('mobile editor gestures', () => {
     await link.tap();
     await actions.getByRole('button', { name: 'Link öffnen' }).tap();
     await expect(page.getByRole('heading', { name: /29\. Dezember 2026/ })).toBeVisible();
+  });
+  test('touch selection and taps edit existing labels after scrolling', async ({ page }, info) => {
+    await create(page, 'mobilelinkactions');
+    await button(page, 'MD bearbeiten').tap();
+    const raw = page.getByLabel('Tagesnotizen', { exact: true });
+    const filler = Array.from({ length: 60 }, (_, i) => 'Absatz ' + i).join('\n\n');
+    const link = '[Gleicher Linktext](https://example.org/a)';
+    await raw.fill(
+      filler + '\n\n' + link + ' und ' + link + '\n\n* [Eigener Termin](<diary-day:2026-12-28>)\n',
+    );
+    await button(page, 'Visuell').tap();
+    const web = page.locator('.visual-document a[data-link-source]').nth(1);
+    await web.scrollIntoViewIfNeeded();
+    // Safari can publish a native text selection without a compatibility click.
+    await web.evaluate((element) => {
+      const selection = getSelection()!;
+      selection.setBaseAndExtent(element.firstChild!, 0, element.firstChild!, 8);
+    });
+    const actions = page.getByRole('group', { name: 'Linkaktionen' });
+    await expect(actions).toBeVisible();
+    await actions.screenshot({ path: info.outputPath('mobile-link-actions.png') });
+    await actions.getByRole('button', { name: 'Link bearbeiten' }).tap();
+    const dialog = page.getByRole('dialog', { name: 'Link bearbeiten' });
+    await expect(dialog.getByLabel('Linktext')).toHaveValue('Gleicher Linktext');
+    await dialog.getByLabel('Linktext').fill('Neuer Linktext');
+    await dialog.getByRole('button', { name: 'Link speichern' }).tap();
+    await expect(actions).toBeHidden();
+    await expect(web).toHaveText('Neuer Linktext');
+    await expect(page.locator('.visual-document a[data-link-source]').first()).toHaveText(
+      'Gleicher Linktext',
+    );
+
+    const day = page.locator('.visual-document [data-day="2026-12-28"]');
+    await day.scrollIntoViewIfNeeded();
+    await day.tap();
+    await expect(actions).toBeVisible();
+    await actions.getByRole('button', { name: 'Link bearbeiten' }).tap();
+    await expect(dialog.getByLabel('Kalendertag', { exact: true })).toHaveValue('2026-12-28');
+    await dialog.getByRole('button', { name: 'Abbrechen' }).tap();
+    await expect(actions).toBeHidden();
   });
   test('date suggestions sit near the mobile caret in Markdown and Visuell', async ({ page }) => {
     await create(page, 'mobiledateposition');

@@ -12,7 +12,12 @@ import type { Book } from '../database';
 import type { Profile } from '../api';
 import type { AccountProfile } from '../Profile';
 import { LinkDialog } from './LinkDialog';
-import { VisualLinkMenu, trackLinkActivation } from './VisualLinkMenu';
+import {
+  VisualLinkMenu,
+  linkInSelection,
+  trackLinkActivation,
+  type LinkActivation,
+} from './VisualLinkMenu';
 import { linkId, type NoteTarget } from '../noteLinks';
 import { calendarDate, dayLink, readDate } from '../noteDates';
 import type { MarkdownNode } from '@milkdown/transformer';
@@ -43,7 +48,8 @@ import type { EditorView } from '@milkdown/prose/view';
 import type { Transaction } from '@milkdown/prose/state';
 import type { Node } from '@milkdown/prose/model';
 import type { VisualBlock } from './visualSource';
-import { syntaxTree } from '@codemirror/language';
+import { language } from '@codemirror/language';
+import type { SyntaxNode } from '@lezer/common';
 import { markdown } from '../markdown';
 import { imageInsert, type ImagePlacement, type PreparedImage } from './imageInsert';
 import { Fragment as ToolbarFragment, render, type ComponentChildren } from 'preact';
@@ -399,15 +405,21 @@ function controller(
               const pos = getPos();
               if (pos === undefined) return;
               check();
-              const from = sourcePosition(pos),
-                to = sourcePosition(pos + node.nodeSize);
-              if (
-                from === undefined ||
-                to === undefined ||
-                current.slice(from, to) !== node.attrs.raw
-              )
-                return;
-              return { from, to, text: node.attrs.raw, locked: false };
+              const mapped = visualBlockAt(pos);
+              if (!mapped) return;
+              const { block, child, local } = mapped;
+              const siblings: number[] = [];
+              child.descendants((candidate, at) => {
+                if (candidate.type === node.type && candidate.attrs.raw === node.attrs.raw)
+                  siblings.push(at);
+              });
+              const matches = linksIn(
+                block,
+                (candidate) => block.text.slice(candidate.from, candidate.to) === node.attrs.raw,
+              );
+              const match = matches[siblings.indexOf(local)];
+              if (matches.length === siblings.length && match)
+                return { ...match, text: node.attrs.raw, locked: false };
             };
             locations.set(dom, locate);
             const destroy = renderMarkdown(dom, node.attrs.raw, locate, true);
@@ -496,9 +508,8 @@ function controller(
                 )
                   index++;
               });
-              return visualBlocks(current).filter((b) => b.locked && b.text === node.attrs.raw)[
-                index
-              ];
+              // A whole run can also be preserved after a failed round trip.
+              return markdownRuns(current).filter((b) => b.text === node.attrs.raw)[index];
             };
             locations.set(dom, locate);
             const destroy = renderMarkdown(dom, node.attrs.raw, locate);
@@ -1266,6 +1277,11 @@ function controller(
   }
   function selectedLink(): VisualLink | undefined {
     check();
+    const nativeLink = linkInSelection(host);
+    if (nativeLink) {
+      const match = linkAt(nativeLink);
+      if (match) return match;
+    }
     const rangeInSource = sourceRange();
     if (rangeInSource) {
       const { from, to } = rangeInSource;
@@ -1293,43 +1309,73 @@ function controller(
       if (match) return match;
     }
   }
+  function visualBlockAt(pos: number) {
+    if (!view) return;
+    const { doc } = view.state;
+    const resolved = doc.resolve(pos);
+    if (!resolved.depth) return;
+    const index = resolved.index(0);
+    const child = doc.child(index);
+    const blocks = visualBlocks(current);
+    const children = Array.from({ length: doc.childCount }, (_, i) => doc.child(i));
+    if (blocks.length !== children.filter((node) => !emptyParagraph(node)).length) return;
+    const block = blocks[children.slice(0, index).filter((node) => !emptyParagraph(node)).length];
+    if (block && !block.locked) return { block, child, local: pos - resolved.start(1) };
+  }
+
+  function linksIn(block: VisualBlock, matches: (node: SyntaxNode) => boolean) {
+    // The hidden source editor may not have parsed the link yet, especially far
+    // below its viewport. Parse just the current block with the same grammar.
+    const tree = source.state.facet(language)?.parser.parse(block.text);
+    const links: { from: number; to: number }[] = [];
+    tree?.iterate({
+      enter({ node }) {
+        if (['Link', 'LegacyWiki', 'Autolink'].includes(node.name) && matches(node))
+          links.push({ from: block.from + node.from, to: block.from + node.to });
+      },
+    });
+    return links;
+  }
+
   function linkAt(link: HTMLElement): VisualLink | undefined {
     check();
     if (!view || editingTable || !link.textContent) return;
     const label = link.textContent;
     if (link.matches('.visual-day-link') && link.dataset.day) {
-      const pos = sourcePosition(view.posAtDOM(link, 0));
-      if (pos === undefined) return;
+      const mapped = visualBlockAt(view.posAtDOM(link, 0));
+      if (!mapped) return;
+      const { block, child, local } = mapped;
       const target = 'diary-day:' + link.dataset.day;
-      for (
-        let node = syntaxTree(source.state).resolveInner(pos, 1);
-        node.parent;
-        node = node.parent
-      ) {
-        const url = node.name === 'Link' && node.getChild('URL');
-        if (url && source.state.sliceDoc(url.from, url.to) === target)
-          return { from: node.from, to: node.to, target, label };
-      }
-      return;
+      const runs: { from: number; to: number }[] = [];
+      child.descendants((node, at) => {
+        if (
+          !node.isInline ||
+          !node.marks.some(
+            (mark) => mark.type.name === 'calendar_link' && mark.attrs.href === target,
+          )
+        )
+          return;
+        const to = at + node.nodeSize;
+        const last = runs.at(-1);
+        if (last?.to === at) last.to = to;
+        else runs.push({ from: at, to });
+      });
+      const hit = runs.findIndex((run) => run.from <= local && local < run.to);
+      if (hit < 0) return;
+      const matches = linksIn(block, (node) => {
+        const url = node.getChild('URL');
+        if (!url) return false;
+        const href = block.text.slice(url.from, url.to);
+        return href === target || href === '<' + target + '>';
+      });
+      if (matches.length === runs.length)
+        return { ...matches[hit], target, label: child.textBetween(runs[hit].from, runs[hit].to) };
     }
     const atom = link.closest<HTMLElement>('.preserved-markdown,.visual-note-link');
     const block = atom && locations.get(atom)?.();
     if (!atom || !block) return;
     const raw = link.dataset.linkSource;
-    const matches: { from: number; to: number }[] = [];
-    syntaxTree(source.state).iterate({
-      from: block.from,
-      to: block.to,
-      enter(node) {
-        if (
-          node.from >= block.from &&
-          node.to <= block.to &&
-          ['Link', 'LegacyWiki', 'Autolink'].includes(node.name) &&
-          source.state.sliceDoc(node.from, node.to) === raw
-        )
-          matches.push({ from: node.from, to: node.to });
-      },
-    });
+    const matches = linksIn(block, (node) => block.text.slice(node.from, node.to) === raw);
     const siblings = Array.from(atom.querySelectorAll<HTMLElement>('[data-link-source]')).filter(
       (el) => el.dataset.linkSource === raw,
     );
@@ -1614,7 +1660,7 @@ function VisualDocument({
   const [failure, setFailure] = useState<{ message: string; draft?: string }>();
   const [linkMenu, setLinkMenu] = useState<{
     anchor: HTMLElement;
-    focus: boolean;
+    activation: LinkActivation;
     link: VisualLink;
     doc: SourceView['state']['doc'];
   }>();
@@ -1644,14 +1690,27 @@ function VisualDocument({
         if (active.current === instance) setFailure({ message: unavailable });
       },
     );
-    const stop = trackLinkActivation(host.current!, (anchor, focus) => {
-      try {
-        const link = instance.linkAt(anchor);
-        if (link?.target) setLinkMenu({ anchor, focus, link, doc: source.state.doc });
-      } catch {
-        /* The source can change while closing. */
-      }
-    });
+    const stop = trackLinkActivation(
+      host.current!,
+      (anchor, activation) => {
+        try {
+          const link = instance.linkAt(anchor);
+          if (link?.target)
+            setLinkMenu((previous) =>
+              previous?.anchor === anchor &&
+              previous.doc === source.state.doc &&
+              previous.activation === activation
+                ? previous
+                : { anchor, activation, link, doc: source.state.doc },
+            );
+        } catch {
+          /* The source can change while closing. */
+        }
+      },
+      () => {
+        setLinkMenu((previous) => (previous?.activation === 'selection' ? undefined : previous));
+      },
+    );
     return () => {
       stop();
       active.current = undefined;
@@ -1676,6 +1735,10 @@ function VisualDocument({
   }
   const state = active.current?.prose()?.state;
   const editingTable = active.current?.editingTable() ?? false;
+  const shownLink =
+    !editingTable && linkMenu?.anchor.isConnected && linkMenu.doc === source.state.doc
+      ? linkMenu
+      : undefined;
   const block = state?.selection.$from.sameParent(state.selection.$to)
     ? state.selection.$from.parent
     : undefined;
@@ -1792,7 +1855,7 @@ function VisualDocument({
             )
           : formatTools()}
       </div>
-      {ready && !editingTable && !linkMenu && !editingLink && active.current?.prose() && (
+      {ready && !editingTable && !shownLink && !editingLink && active.current?.prose() && (
         <VisualDates
           insert={active.current.insertDate}
           prose={active.current.prose()!}
@@ -1830,18 +1893,18 @@ function VisualDocument({
         onDragLeaveCapture={() => active.current?.clearCaret()}
         onDragOverCapture={(e) => active.current?.dragImageOver(e)}
       />
-      {linkMenu && (
+      {shownLink && (
         <VisualLinkMenu
-          anchor={linkMenu.anchor}
-          focus={linkMenu.focus}
+          anchor={shownLink.anchor}
+          activation={shownLink.activation}
           close={(focus) => {
             setLinkMenu(undefined);
             if (focus) active.current?.focus();
           }}
           open={() => {
-            const { target } = linkMenu.link;
+            const { target } = shownLink.link;
             setLinkMenu(undefined);
-            if (linkMenu.anchor.hasAttribute('data-wiki')) {
+            if (shownLink.anchor.hasAttribute('data-wiki')) {
               const id = linkId(target);
               openNote(id ? { id } : { title: target });
             } else if (target.startsWith('diary-day:')) {
@@ -1852,7 +1915,7 @@ function VisualDocument({
             }
           }}
           edit={() => {
-            setEditingLink(linkMenu);
+            setEditingLink(shownLink);
             setLinkMenu(undefined);
           }}
         />
@@ -1863,13 +1926,15 @@ function VisualDocument({
           book={book}
           close={() => {
             setEditingLink(undefined);
-            active.current?.focus();
+            if (editingLink.activation === 'keyboard' || editingLink.activation === 'mouse')
+              active.current?.focus();
           }}
           save={(value) => {
             if (source.state.doc !== editingLink.doc || !active.current) throw Error(stale);
             active.current.replaceLink(editingLink.link, value);
             setEditingLink(undefined);
-            active.current.focus();
+            if (editingLink.activation === 'keyboard' || editingLink.activation === 'mouse')
+              active.current.focus();
           }}
         />
       )}
