@@ -7,7 +7,6 @@ import type { ComponentChildren } from 'preact';
 import type { AccountProfile } from '../Profile';
 import type { Profile } from '../api';
 import { prepareImage } from '../images';
-import { imageMarkdown } from '../imageMarkdown';
 import { message } from '../common';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
@@ -30,7 +29,7 @@ import {
 } from 'lucide-preact';
 import { EditorView, keymap, highlightActiveLine, type Command } from '@codemirror/view';
 import { EditorState, Prec } from '@codemirror/state';
-import { imageInsert, type ImagePlacement } from '../editor/imageInsert';
+import { imageInsert, insertedImageMarkdown, type ImagePlacement } from '../editor/imageInsert';
 import { standaloneImage } from '../editor/visualSource';
 import {
   isolateHistory,
@@ -228,7 +227,7 @@ export function NoteEditor({ book, note, notes, preview, move, account, children
       const moved = view.state.doc !== initial.doc || !view.state.selection.eq(initial.selection);
       const before = view.state.doc;
       const prefix = append && from ? '\n\n' : '';
-      const insert = prefix + imageMarkdown(prepared.meta.id);
+      const insert = prefix + insertedImageMarkdown(prepared);
       view.dispatch({
         changes: { from, insert },
         selection: moved

@@ -1683,7 +1683,7 @@ test('encrypted pictures survive retry, reload, another device and full restore'
   await editor.press('ControlOrMeta+a');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.type(' Text');
-  await expect(editor).toHaveText(/\) Text$/);
+  await expect(editor).toHaveText(/\)\{width=900 height=180\} Text$/);
   await expect(page.getByRole('status')).toHaveText('Lokal verschlüsselt');
   release();
   await synced(page);
@@ -2463,12 +2463,16 @@ test('Markdown image dimensions, safe suffix handling and standalone help', asyn
     .setInputFiles({ name: 'bild.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
   await expect(editor).toContainText('diary-image:');
   const raw = await editor.innerText();
-  const ref = raw.trim();
+  const uploaded = raw.trim();
+  expect(uploaded).toMatch(/\{width=800 height=400\}$/);
+  const ref = uploaded.split('{')[0];
   const lines = [
     ref + '{width=320}',
     ref + '{height=60}',
     ref + '{width=320 height=100}',
     ref + '{height=180 width=90}',
+    uploaded,
+    ref,
     ref + '{width=0}',
     ref + '{width=4097}',
     ref + '{width=33 width=22}',
@@ -2477,13 +2481,42 @@ test('Markdown image dimensions, safe suffix handling and standalone help', asyn
     '![Extern](https://example.org/pixel.png){width=33}',
   ];
   await editor.fill(lines.join('\n\n'));
+  await synced(page);
+  await page.reload();
+  let release!: () => void;
+  const pause = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/attachments/*', async (route) => {
+    await pause;
+    await route.continue();
+  });
+  await unlock(page);
   await button(page, 'Lesen').click();
+  const frames = page.locator('.note-content > article .image-frame');
+  await expect(frames.locator('.image-placeholder')).toHaveCount(3);
+  const sizes = () =>
+    frames.evaluateAll((nodes) => nodes.map((n) => [n.clientWidth, n.clientHeight]));
+  const reserved = await sizes();
+  const fallback = page.locator('.note-content > article [data-image]').nth(5);
+  const placeholder = (await fallback.boundingBox())!;
+  release();
+  expect(placeholder.width).toBeCloseTo(Math.min(800, reserved[2][0]), 0);
+  expect(placeholder.height).toBeCloseTo(placeholder.width * 0.75, 0);
+  expect(reserved.slice(0, 2)).toEqual([
+    [320, 100],
+    [90, 180],
+  ]);
+  expect(reserved[2][0]).toBeGreaterThan(320);
+  expect(reserved[2][0] / reserved[2][1]).toBeCloseTo(2, 1);
   const images = page.locator('article img');
-  await expect(images).toHaveCount(8);
-  const frame = page.locator('.image-frame').first();
-  await expect(frame).toHaveCSS('width', '320px');
-  await expect(frame).toHaveCSS('height', '100px');
-  await expect(frame.locator('.image-placeholder')).toHaveCount(0);
+  await expect(images).toHaveCount(10);
+  await images.nth(4).scrollIntoViewIfNeeded();
+  await expect(frames.locator('.image-placeholder')).toHaveCount(0);
+  expect(await sizes()).toEqual(reserved);
+  await images.nth(5).scrollIntoViewIfNeeded();
+  await expect(fallback.locator('.image-placeholder')).toHaveCount(0);
+  expect((await fallback.boundingBox())!.height).toBeCloseTo(placeholder.width / 2, 0);
   for (const [i, width] of [320, 120, 200, 90].entries()) {
     await expect(images.nth(i)).toHaveJSProperty('width', width);
     await expect(images.nth(i)).toHaveJSProperty('height', width / 2);
@@ -2502,6 +2535,27 @@ test('Markdown image dimensions, safe suffix handling and standalone help', asyn
   await expect
     .poll(() => images.first().evaluate((img) => img.getBoundingClientRect().width))
     .toBeLessThan(320);
+  await button(page, 'MD bearbeiten').click();
+  const portrait = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 800;
+    canvas.height = 1600;
+    return canvas.toDataURL().split(',')[1];
+  });
+  await editor.fill('');
+  await page.getByLabel('Bild auswählen').setInputFiles({
+    name: 'portrait.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(portrait, 'base64'),
+  });
+  await expect(editor).toContainText('{width=450 height=900}');
+  await button(page, 'Lesen').click();
+  await expect(frames).toHaveCount(1);
+  expect((await frames.boundingBox())!.width).toBeLessThan(360);
+  await page.setViewportSize({ width: 1400, height: 980 });
+  await expect(frames).toHaveCSS('width', '450px');
+  await expect(frames).toHaveCSS('height', '900px');
+  await page.setViewportSize({ width: 360, height: 800 });
   await button(page, 'MD bearbeiten').click();
   await button(page, 'Hilfe zum Editor').click();
   const help = page.getByRole('dialog', { name: 'Schreibhilfe' });
@@ -2679,35 +2733,33 @@ test('desktop file drag over blank editor space and reading view', async ({ page
     await expect(page.locator('.drop-label')).toHaveCount(0);
   }
   await drop('.cm-editor');
-  await expect(editor).toContainText('diary-image:');
+  await expect(editor).toContainText('{width=192 height=192}');
+  await editor.fill((await editor.innerText()) + '\n\nAbsatz'.repeat(50));
   await synced(page);
   await page.reload();
   await unlock(page);
   await button(page, 'Notizen').click();
   await button(page, 'Lesen').click();
   await expect(page.locator('article img')).toHaveJSProperty('naturalWidth', 192);
-  // Simulate a tall image acquiring its intrinsic size after the first layout.
   const sheet = page.locator('.note-sheet');
-  const picture = page.locator('article img');
   const before = await sheet.boundingBox();
-  await picture.evaluate((img) => (img.style.height = '150vh'));
   const reader = page.locator('.note-content > article');
   await reader.evaluate((el) => (el.scrollTop = 100));
   await expect(reader).toHaveJSProperty('scrollTop', 100);
   expect((await sheet.boundingBox())!.width).toBe(before!.width);
   expect((await sheet.boundingBox())!.x).toBe(before!.x);
-  await picture.evaluate((img) => img.style.removeProperty('height'));
   await drop('article');
-  await expect(editor).toHaveText(/diary-image:.*diary-image:/s);
+  // CodeMirror only mounts the visible lines. Count both references in the reading view.
+  await expect(editor).toHaveText(/Absatz!\[Bild\]\(diary-image:/);
+  await button(page, 'Lesen').click();
+  await expect(page.locator('article img')).toHaveCount(2);
+  await button(page, 'MD bearbeiten').click();
   await editor.press('ControlOrMeta+z');
   await button(page, 'Lesen').click();
   await expect(page.locator('article img')).toHaveCount(1);
   await button(page, 'Visuell').click();
   const visual = page.locator('.visual-document');
-  await visual
-    .locator('img')
-    .first()
-    .evaluate((img) => (img.style.height = '150vh'));
+  await expect(visual.locator('img')).toHaveCount(1);
   await visual.evaluate((el) => (el.scrollTop = 100));
   await expect(visual).toHaveJSProperty('scrollTop', 100);
   await session.detach();
@@ -3141,6 +3193,8 @@ test('note images insert at the caret and move through the clipboard and desktop
   await (await chooser).setFiles({ name: 'icon.png', mimeType: 'image/png', buffer: file });
   await expect(top.locator('img[src]')).toHaveCount(1);
   await top.getByRole('button', { name: 'Anzeigegröße ändern' }).click();
+  await expect(page.getByLabel('Höhe (px)')).toHaveValue('192');
+  await page.getByLabel('Höhe (px)').clear();
   await page.getByLabel('Alternativtext').fill('Motiv');
   await page.getByLabel('Breite (px)').fill('112');
   await button(page, 'Anzeigegröße speichern').click();
@@ -5022,7 +5076,7 @@ test('image drop at start, resize, heading layout after reload', async ({ page }
   const raw = page.getByRole('textbox', { name: 'Markdown', exact: true });
   await page.getByLabel('Bild auswählen', { exact: true }).setInputFiles('templates/icon-192.png');
   await expect(raw).toContainText('diary-image:');
-  const ref = (await raw.innerText()).trim();
+  const ref = (await raw.innerText()).trim().split('{')[0];
   await raw.fill('## Zutaten\n\n' + ref + '{width=120}\n\nEnde');
   await button(page, 'Visuell').click();
   const rich = page.getByRole('textbox', { name: 'Visueller Text' });

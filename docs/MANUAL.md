@@ -275,8 +275,12 @@ In der Leseansicht fügt die App es am Ende ein und öffnet den Editor. Jeweils 
 JPEG oder PNG bis 16 MiB, 32 Megapixel und 16.384 Pixel Kantenlänge auswählen.
 Der Browser kodiert das Bild ohne die ursprünglichen Metadaten neu und
 verkleinert es auf höchstens 2048 Pixel Kantenlänge. Die Originaldatei selbst
-wird nicht gesichert. In `![Bild](diary-image:UUID)` lässt sich „Bild“ durch
-eine Beschreibung ersetzen. Der Markdown-Export enthält nur den Verweis.
+wird nicht gesichert. Beim Einfügen trägt der Editor beide Anzeigemaße ins
+Markdown ein, zum Beispiel `![Bild](diary-image:UUID){width=900 height=600}`.
+Die längere Seite erhält höchstens 900 Pixel, in Tabellen 144. Kleinere Bilder
+bleiben in ihrer Größe. So kann die App vor dem Laden den passenden Platz
+freihalten. Ersetze „Bild“ durch eine Beschreibung. Der Markdown-Export
+enthält nur den Verweis mit den Anzeigemaßen.
 
 Im visuellen Editor bleiben verschlüsselte Bilder im Absatz. Text vor und nach einem Bild lässt sich direkt bearbeiten. Das Symbol am Bild öffnet Alternativtext und Anzeigegröße. Am Desktop kannst du die Breite außerhalb von Tabellen an der unteren rechten Ecke ziehen. Im Markdown bestimmst du sie beispielsweise mit `![Bild](diary-image:UUID){width=320}`.
 Auch `{height=180}` und `{width=320 height=180}` sind möglich. Beide Maße

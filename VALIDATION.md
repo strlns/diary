@@ -320,6 +320,17 @@ Großansicht und Editor-Modus sowie die unabhängige Ansicht im zweiten Tab.
 Datenbank-ID, Abmeldung und Kontowechsel. Die letzte Ansicht bleibt nur für
 dieselbe Anmeldung im offenen Tab im Arbeitsspeicher.
 
+## Anzeigemaße beim Einfügen
+
+„Markdown image dimensions“ hält nach dem Neuladen die Bildanfrage an
+und vergleicht die Maße der reservierten Rahmen vor und nach dem Laden.
+Ohne Größenangaben gilt nur vorübergehend ein Platzhalter im Format 4:3.
+Beim Einfügen eines Hochformats mit 800 × 1600 Pixeln auf einem schmalen
+Bildschirm entstehen 450 × 900 im Markdown. Nach dem Wechsel von 360 auf
+1400 Pixel Fensterbreite kann der Rahmen diese Maße voll nutzen.
+„encrypted pictures“ prüft bei 2500 × 500 Pixeln die gespeicherte Bildbreite
+von 2048 Pixeln und die Markdown-Anzeigegröße von 900 × 180 Pixeln.
+
 ## Bildbereinigung
 
 `node --test tests/image-cleanup.test.mjs` arbeitet mit temporärem

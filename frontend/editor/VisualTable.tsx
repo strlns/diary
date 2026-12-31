@@ -1,6 +1,5 @@
 import { prepareImage } from '../images';
-import { imageMarkdown } from '../imageMarkdown';
-import type { PreparedImage } from './imageInsert';
+import { insertedImageMarkdown, type PreparedImage } from './imageInsert';
 import type { RenderImage } from './VisualEditor';
 import { paragraphParts, type Format, type CellBlock } from './cellFormat';
 import { followAnchor } from './floatingPosition';
@@ -460,13 +459,7 @@ function controller(
       if (grid.rows[row][col].raw.trim()) throw Error('Bitte eine leere Zelle auswählen.');
       const prepared = await prepareImage(file);
       if (!active || !host.isConnected || host.closest('[inert]')) return;
-      setImage(
-        at,
-        row,
-        col,
-        imageMarkdown(prepared.meta.id, 'Bild', { width: 144, height: 144 }),
-        prepared,
-      );
+      setImage(at, row, col, insertedImageMarkdown(prepared, true), prepared);
     },
     saveLink(draft: Draft, value: string, title: (id: string) => string | undefined) {
       if (!active || draft.grid !== grid) throw Error('Öffne den Link erneut.');

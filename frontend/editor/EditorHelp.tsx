@@ -157,9 +157,10 @@ export function HelpPage() {
       </p>
       <p>
         Wähle ein Bild über das Bildsymbol oder ziehe eine JPEG- oder PNG-Datei in die Notiz. In der
-        Leseansicht wird sie am Ende eingefügt. Lass die erzeugte ID stehen und ergänze die Größe
-        direkt hinter der runden Klammer. Die Werte sind Pixel von 1 bis 4096. Die Angaben ändern
-        nur die Darstellung. Auf schmalen Bildschirmen passt sich die Breite an.
+        Leseansicht wird sie am Ende eingefügt. Die App ergänzt Breite und Höhe proportional bis 900
+        Pixel pro Seite. Lass die erzeugte ID stehen und ändere bei Bedarf die Größe direkt hinter
+        der runden Klammer. Die Werte sind Pixel von 1 bis 4096. Die Angaben ändern nur die
+        Darstellung. Auf schmalen Bildschirmen passt sich die Breite an.
       </p>
       <pre>
         {
@@ -289,9 +290,9 @@ function EditorTopics({ expanded = false }: { expanded?: boolean }) {
           den eckigen Klammern durch deine Beschreibung.
         </p>
         <p>
-          Ergänze direkt hinter <code>)</code> zum Beispiel <code>{'{width=320}'}</code>,{' '}
-          <code>{'{height=180}'}</code> oder <code>{'{width=320 height=180}'}</code>. Das Bild
-          behält seine Proportionen.
+          Ändere die automatisch eingetragene Größe hinter <code>)</code> zum Beispiel in{' '}
+          <code>{'{width=320}'}</code>, <code>{'{height=180}'}</code> oder{' '}
+          <code>{'{width=320 height=180}'}</code>. Das Bild behält seine Proportionen.
         </p>
         <p>
           Ein Markdown-Export enthält Klartext und Bildverweise. Für Bilder und Notizen zusammen

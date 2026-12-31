@@ -91,7 +91,10 @@ export async function resize(file: File, profile = false) {
         canvas.toBlob(resolve, profile ? 'image/jpeg' : type, 0.86),
       );
       if (blob && blob.size + 36 <= (profile ? MiB : maxImage))
-        return new Uint8Array(await blob.arrayBuffer());
+        return {
+          bytes: new Uint8Array(await blob.arrayBuffer()),
+          dimensions: { width: canvas.width, height: canvas.height },
+        };
     }
     throw Error('Bild konnte nicht verkleinert werden.');
   } finally {
@@ -113,7 +116,7 @@ function params(id: string, data: Bytes) {
 }
 
 export async function prepareImage(file: File) {
-  const plain = await resize(file);
+  const { bytes: plain, dimensions } = await resize(file);
   const id = crypto.randomUUID();
   const raw = crypto.getRandomValues(new Uint8Array(32));
   const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt']);
@@ -127,7 +130,7 @@ export async function prepareImage(file: File) {
     size: data.length,
     digest: await digest(data),
   };
-  return { meta, data: new Blob([data]) };
+  return { meta, dimensions, data: new Blob([data]) };
 }
 
 export async function checkCipher(ref: ImageRef, data: Bytes) {

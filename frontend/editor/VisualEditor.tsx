@@ -21,7 +21,7 @@ import {
 import { linkId, type NoteTarget } from '../noteLinks';
 import { calendarDate, dayLink, readDate } from '../noteDates';
 import type { MarkdownNode } from '@milkdown/transformer';
-import { imageMarkdown, imageSize } from '../imageMarkdown';
+import { imageSize } from '../imageMarkdown';
 import { dateHintAt } from './dateHint';
 import {
   Bold,
@@ -51,7 +51,12 @@ import type { VisualBlock } from './visualSource';
 import { language } from '@codemirror/language';
 import type { SyntaxNode } from '@lezer/common';
 import { markdown } from '../markdown';
-import { imageInsert, type ImagePlacement, type PreparedImage } from './imageInsert';
+import {
+  imageInsert,
+  insertedImageMarkdown,
+  type ImagePlacement,
+  type PreparedImage,
+} from './imageInsert';
 import { Fragment as ToolbarFragment, render, type ComponentChildren } from 'preact';
 import {
   visualBlocks,
@@ -1186,7 +1191,9 @@ function controller(
       if (!live || active.state.doc !== doc || editingTable)
         throw Error('Bild nicht eingefügt. Die Notiz hat sich geändert.');
       const { state } = active;
-      const node = state.schema.nodes.diary_image.create({ raw: imageMarkdown(image.meta.id) });
+      const node = state.schema.nodes.diary_image.create({
+        raw: insertedImageMarkdown(image),
+      });
       const tr = state.tr.insert(pos, node);
       dispatch(
         tr.setSelection(TextSelection.create(tr.doc, pos + node.nodeSize)).setMeta('paste', true),

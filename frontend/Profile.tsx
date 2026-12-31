@@ -354,7 +354,7 @@ function Preferences({ account, close }: { account: AccountProfile; close: () =>
     }
   }
   async function upload(file: File) {
-    const bytes = await resize(file, true);
+    const { bytes } = await resize(file, true);
     let binary = '';
     for (let i = 0; i < bytes.length; i += 8192)
       binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
