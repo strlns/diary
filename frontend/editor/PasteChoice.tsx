@@ -30,6 +30,7 @@ export function PasteChoice({
       closedby="any"
       ref={dialog}
       aria-label="Einfügen"
+      aria-describedby="paste-choice-hint"
       onCancel={(e) => {
         e.preventDefault();
         if (!busy) finish();
@@ -37,6 +38,10 @@ export function PasteChoice({
     >
       <div class="stack">
         <h2>Wie möchtest du künftig einfügen?</h2>
+        <small id="paste-choice-hint">
+          „Mit Formatierung“ übernimmt grundlegende Formatierung wie Fett, Listen und Überschriften.
+          Du kannst deine Wahl in den Editor-Einstellungen ändern.
+        </small>
         {error && <p role="alert">{error}</p>}
         <div class="row wrap">
           <button disabled={busy} onClick={() => choose(true)}>

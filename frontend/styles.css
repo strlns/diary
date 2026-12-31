@@ -2462,6 +2462,9 @@ dialog.paste-choice h2 {
 dialog.paste-choice .stack {
   gap: 20px;
 }
+dialog.paste-choice small {
+  max-width: 46ch;
+}
 dialog.paste-choice .row {
   gap: 10px;
 }

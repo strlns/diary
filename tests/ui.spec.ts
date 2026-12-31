@@ -4785,11 +4785,12 @@ for (const formatted of [true, false])
       });
       const modal = page.getByRole('dialog', { name: 'Einfügen' });
       if (!formatted) await page.setViewportSize({ width: 375, height: 812 });
+      await expect(modal).toHaveAccessibleDescription(/in den Editor-Einstellungen ändern/);
       await modal.screenshot({ path: info.outputPath('paste.png') });
       const gap = await modal.evaluate(
         (dialog) =>
           dialog.querySelector('.row')!.getBoundingClientRect().top -
-          dialog.querySelector('h2')!.getBoundingClientRect().bottom,
+          dialog.querySelector('#paste-choice-hint')!.getBoundingClientRect().bottom,
       );
       expect(gap).toBeGreaterThanOrEqual(12);
       expect(gap).toBeLessThan(32);
