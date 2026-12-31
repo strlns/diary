@@ -61,7 +61,7 @@ speichert nur die Maße lokal für alle Konten auf diesem Gerät.
   „Im Tagebuch öffnen“ direkt zum Tagesformular.
 - „Bilder“ zeigt bis zu 20 Anhänge pro Seite mit Links zu ihren Fundstellen.
 - Unter „Felder“ die sechs Startfelder anpassen, sortieren, ergänzen oder
-  archivieren. „Falls leer“ zeigt bei offenen Ja/Nein-Fragen das gewählte Zeichen standardmäßig erst ab morgen. Die Anzeige für alle Tage kannst du je Feld aktivieren. Diese Auswahl benötigt Tresorschema 8. Es wird keine Antwort angelegt. Unter „Alle Emojis“ stehen die lokalen Unicode-18-Daten mit Suche und Kategorien bereit. Die Darstellung hängt von den installierten Schriften ab. „Offen“ entfernt die Antwort, „Nein“ ist eine eigene Antwort.
+  archivieren. „Falls leer“ zeigt bei offenen Ja/Nein-Fragen das gewählte Zeichen standardmäßig bis einschließlich heute. Die Anzeige für alle Tage kannst du je Feld aktivieren. Diese Auswahl benötigt Tresorschema 8. Es wird keine Antwort angelegt. Unter „Alle Emojis“ stehen die lokalen Unicode-18-Daten mit Suche und Kategorien bereit. Die Darstellung hängt von den installierten Schriften ab. „Offen“ entfernt die Antwort, „Nein“ ist eine eigene Antwort.
   Zeichen drücken die eigene Konfiguration aus. Es gibt keine Gesundheitswertung.
   Archivierte Antworten bleiben am ursprünglichen Tag sichtbar. Umbenennen und
   Symboländerungen gelten rückwirkend. Für Typwechsel ein neues Feld anlegen.

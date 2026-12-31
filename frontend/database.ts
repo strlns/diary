@@ -53,7 +53,7 @@ export const icons: Record<string, string> = {
 };
 export function indicator(field: Field, future: boolean, value?: string) {
   if (!value?.trim())
-    return field.kind === 'choice' && !field.archived && (future || field.empty_all_days === 1)
+    return field.kind === 'choice' && !field.archived && (!future || field.empty_all_days === 1)
       ? field.empty_icon
       : '';
   return field.kind === 'text' || value === 'yes' ? field.yes : field.no;

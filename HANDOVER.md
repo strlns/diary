@@ -24,7 +24,7 @@ Die [Übergabe vom 29.12.2026](concepts-archive/HANDOVER-2026-12-29.md) und die 
 
 - [x] Dialoge einheitlich per Escape und Klick außerhalb schließen.
 - [x] Heute mit kräftigem Unterstrich, ausgewählter Tag weiterhin hinterlegt.
-- [x] „Offen“ standardmäßig nur für künftige Tage, pro Feld umstellbar.
+- [x] „Offen“ standardmäßig bis einschließlich heute, per Checkbox je Feld für alle Tage.
 - [x] Neues SVG-Logo für Entsperren und Navigation, Buchsymbol für Favicon und App-Icons.
 - [x] Rückverweise aus Notizen und Tagen in Tagesnotizen, Kalenderdetails und Notizen. Direkte Notizanlage über den Linkdialog.
 - [x] Bilderübersicht mit Fundstellen und je 20 Bildern pro Seite.
@@ -64,6 +64,27 @@ Für den Dateiimport bleiben zwei Wege offen.
 
 ## Offene Punkte
 
-- [ ] **Hohe Priorität – Geräteabnahme der mobilen Datumsvorschläge.** Auf dem iPhone war „Mit Tagebuch verlinken“ weit oberhalb des sichtbaren Ausschnitts über anderen Bedienelementen praktisch unauffindbar. Die neue gemeinsame Positionierung mit eigener Randleiste für Touch-Markierungen in Safari und auf Android während des Scrollens und der Tastaturbewegung prüfen. Insbesondere das Zusammenspiel mit dem nativen Kopiermenü testen. [Konzept, Fehlernachweis und Geräteabnahme](MOBILE-VORSCHLAEGE.md)
+### Gleich umsetzen / fortsetzen
+
+- [ ] Die neue dicke Linie unter dem aktuellen Tag soll NUR im Kalender-Grid angezeigt werden, nicht in Listendarstellungen des Kalenders! Da ist jetzt plötzlich Text mit Linien unterstrichen? Das sieht total schlecht aus, wie Links. Raus damit.
+- [ ] Im Kalender-Grid: die neue dicke Linie unter dem aktuellen Tag kollidiert mit irgendeiner anderen offenbar? Jedenfalls sind da zwei. Vielleicht auch nur, wenn es Einträge gibt? Aber dafür war der Punkt, AFAIK, und der ist auch gut so. Das mit der Linie sieht trotzdem schlecht aus. Mach es dezenter, schöner, keine doppelte Linie
+- [ ] So lange man die Ansicht nicht verlässt, sollte der zuletzt gewählte Notizordner aktiv bleiben beim Anlegen einer neuen Notiz,
+      wenn die letzte bearbeitete oder erstellte Notiz in einem Ordner ist
+- [ ] Minimal anderes Icon für "ohne Ordner"
+- [ ] Einfügen mit Formatierung hat noch Bugs:
+  - der Dialog beim ersten Pasten aus einer anderen App hat keinerlei Spacing auf Desktop und sieht "kaputt" aus
+  - beim Einfügen eines mehrzeiligen Gedichts aus Apple Notizen, das explizit _kein Absätze nutzt für jede Zeile, sondern Umbrüche_,
+    wurde bei "Ohne Formatierung einfügen" aus jeder Zeile ein Absatz. Das ist falsch, egal in welchem Modus (mit oder ohne Formatierung).
+  - Nachdem ich das im visuellen Editor korrigiert habe, also die Absätze durch Zeilenumbrüche ersetzt mit Backspace,Shift,Enter an allen Zeilenbeginnen, wurden an die Zeilenenden Backslashes gesetzt. Ist das normal? Ich dachte, man nimmt für einen festen Zeilenumbruch ohne Absatz zwei Leerzeichen? Wenn beides geht, ist es OK. Der Output des visuellen Editors wäre schöner mit Leerzeichen für den Umbruch, aber das ist nicht dringlich.
+- [ ] Notizentitel könnte man auch inline editierbar machen, zumindestens auf Desktop. UX davon aber dann ordentlich bitte (keine Input Box, keine Layout shifts, es soll aussehen wie in einem Texteditor)
+- [ ] Mit dem Drag&Drop bei Bildern auf Desktop ist es nicht möglich, ganz an den Anfang einer Notiz vor den ersten Buchstaben zu kommen. Niedrige Prio, aber wäre cool, das zu fixen, und vllt sogar einen "Vorschau-Cursor" an der Abwurfstelle einzubauen. Aber nicht zu kompliziert machen.
+  - [ ] Bug damit gefunden: nach einem Page Reload hängt das bewegte Bild jetzt über dem Text und nimmt keinen Platz mehr weg. Siehe Screenshot in `temp-agent-input/bug-dragged-image-after-reload.png`, in `bug-dragged-image-md.png` daneben das Markdown. Diesen Ordner kannst du belassen. Eintrag in der gitignore bleibt. Aufräumen mach ich selbst.
+- [ ] Super cool auf Desktop wäre das Vergrößern/Verkleinern von Bildern mit einem ziehbaren Ding in der unteren rechten Ecke.
+- [ ] Über die gesamte App hinweg den Umgang mit zu langen Texten prüfen. In der Bilder-Ansicht die Rückverweise unter den Bildern z.B. sollten die Komponente für einzeiligen Text mit Tooltip bei Overflow nutzen (wie die Notizenordner).
+- [ ] Ähnliche Prüfung gilt für Listen. Hat die App an allen Stellen bedacht, wie die Darstellung wird, wenn Listen viele Einträge bekommen? Bei großflächigen Listen: Paginierung (nicht zu früh). Bei Komponenten wir der Ordnerauswahl: normalerweise Scrollen mit Suchfunktion. Bei Dingen wie Link-Vorschlägen sind beide Konzepte zu einfach! Was passiert mit den `[[`-Vorschlägen, wenn es viele Notizen gibt? Konzeptionieren und tragfähig umsetzen. Ggf. für asynchrones nachladen und komplexe Funktionalität gemeinsame Komponente bauen, nicht ad hoc überall unterschiedlich machen!
+
+### Vor Abschluss (nur nach Rückfrage)
+
+- [ ] **Geräteabnahme der mobilen Datumsvorschläge.** Auf dem iPhone war „Mit Tagebuch verlinken“ weit oberhalb des sichtbaren Ausschnitts über anderen Bedienelementen praktisch unauffindbar. Die neue gemeinsame Positionierung mit eigener Randleiste für Touch-Markierungen in Safari und auf Android während des Scrollens und der Tastaturbewegung prüfen. Insbesondere das Zusammenspiel mit dem nativen Kopiermenü testen. [Konzept, Fehlernachweis und Geräteabnahme](MOBILE-VORSCHLAEGE.md)
 - [ ] **Vor öffentlicher Freigabe** den Linux-Webspace gemäß [Audit-Checkliste](SECURITY-AUDIT.md#abnahme-vor-öffentlicher-freigabe) abnehmen. Insbesondere SSH- und Web-PHP-Pfade in der Chroot, HTTPS und HSTS, das `__Host-`-Sitzungscookie, FPM-Einstellungen, Limits, Dateirechte, Release-Wert und Wiederherstellung aus einer Sicherung prüfen.
 - [ ] **Mobiler Editor** auf echten iOS- und Android-Geräten mit Bildschirmtastatur, Textauswahl, Datumsvorschlägen, Links, Tabellen, verschachtelten Aufgaben, Fotos und Undo prüfen. In Safari nach längerem Wechsel zwischen Tagebuch und Notizen besonders auf selbstständiges Weiterscrollen nach Fokuswechsel und die leere iOS-Leiste mit Haken achten. [Prüfablauf](VALIDATION.md#visueller-reiter)

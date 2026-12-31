@@ -593,14 +593,14 @@ for (const user of ['desktop', 'mobile'])
     for (const [label, icon] of [
       ['Ja', '★'],
       ['Nein', '×'],
-      ['Offen', ''],
+      ['Offen', '🥕'],
       ['Ja', '★'],
     ]) {
       await group.getByText(label, { exact: true }).click();
       await expect(day.locator('small')).toHaveText(icon);
     }
     await button(page, 'Nächster Tag').click();
-    await expect(day.locator('small')).toHaveText('🥕');
+    await expect(day.locator('small')).toHaveText('');
     await button(page, 'Voriger Tag').click();
     await button(page, 'MD bearbeiten').click();
     await button(page, 'Nächster Monat').click();
@@ -612,9 +612,9 @@ for (const user of ['desktop', 'mobile'])
     await button(page, 'Felder').click();
     await button(page, 'Detail archivieren').click();
     await button(page, 'Gezeichnet? bearbeiten').click();
-    const futureOnly = page.getByRole('checkbox', { name: /nur für zukünftige Tage/ });
-    await expect(futureOnly).toBeChecked();
-    await futureOnly.uncheck();
+    const allDays = page.getByRole('checkbox', { name: /für alle Tage anzeigen/ });
+    await expect(allDays).not.toBeChecked();
+    await allDays.check();
     await button(page, 'Feld speichern').click();
     await button(page, 'Tagebuch').click();
     await expect(page.locator('.archived')).toContainText('Zeile 1');
@@ -658,10 +658,10 @@ for (const user of ['desktop', 'mobile'])
     await unlock(page);
     await button(page, 'MD bearbeiten').click();
     await expect(page.getByLabel('Tagesnotizen', { exact: true })).toHaveValue('Privater Eintrag');
-    await button(page, 'Voriger Tag').click();
+    await button(page, 'Nächster Tag').click();
     await expect(day.locator('small')).toHaveText('🥕');
     await expect(group.getByText('Offen', { exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await button(page, 'Nächster Tag').click();
+    await button(page, 'Voriger Tag').click();
     await page.keyboard.press('Control+k');
     await page.getByLabel('Notizen durchsuchen').fill('Inhalt');
     await page.locator('.list button').click();

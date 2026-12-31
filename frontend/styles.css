@@ -2433,3 +2433,21 @@ article :is(td, th) :is(.table-picture, [data-image], img) {
   padding: 8px;
   background: var(--selected);
 }
+
+label.checkbox {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.6rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+label.checkbox input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  flex: 0 0 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--primary);
+}
