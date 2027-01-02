@@ -68,7 +68,7 @@ final class Operations
         $dir = diary_storage();
         if (is_dir("$dir/sessions")) {
             session_save_path("$dir/sessions");
-            ini_set('session.gc_maxlifetime', (string) \diary_timeout('DIARY_LOGIN_IDLE_SECONDS', 7200));
+            ini_set('session.gc_maxlifetime', (string) \diary_timeout('DIARY_LOGIN_IDLE_SECONDS'));
             ini_set('session.save_handler', 'files');
             if (!session_start() || session_gc() === false) {
                 return Command::FAILURE;

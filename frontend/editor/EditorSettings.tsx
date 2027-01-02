@@ -1,7 +1,12 @@
+import { l } from '../i18n.ts';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Profile } from '../api';
 import {
   defaultWritingFont,
+  defaultMarkdownFont,
+  markdownFonts,
+  markdownFontFamily,
+  type MarkdownFont,
   fontFamily,
   headingFonts,
   headingGaps,
@@ -22,25 +27,25 @@ export function EditorPreferenceFields({
   return (
     <>
       <fieldset disabled={busy}>
-        <legend>Lesen und Schreiben</legend>
+        <legend>{l('Reading and writing')}</legend>
         <label class="row">
           <input
             type="checkbox"
             checked={draft.autoLists ?? true}
             onChange={(e) => set({ ...draft, autoLists: e.currentTarget.checked })}
           />
-          Listen in „Visuell“ beim Tippen beginnen
+          {l('Start lists as you type in Visual mode')}
         </label>
         <small>
-          Am Absatzanfang mit <code>-</code>, <code>*</code> oder <code>1.</code> und einem
-          Leerzeichen beginnen.
+          {l('At the start of a paragraph, type')} <code>-</code>, <code>*</code> {l('or')}{' '}
+          <code>1.</code> {l('followed by a space.')}
         </small>
         <div class="type-settings">
           {(
             [
-              ['font', 'Schrift für Einträge und Notizen', writingFonts],
-              ['headingFont', 'App-Überschriften', headingFonts],
-              ['textHeadingFont', 'Überschriften im Text', headingFonts],
+              ['font', l('Font for entries and notes'), writingFonts],
+              ['headingFont', l('App headings'), headingFonts],
+              ['textHeadingFont', l('Headings in text'), headingFonts],
             ] as const
           ).map(([field, label, options]) => {
             const selected = draft[field] ?? defaultWritingFont;
@@ -66,7 +71,7 @@ export function EditorPreferenceFields({
             );
           })}
           <label>
-            Abstand darunter
+            {l('Space below')}
             <select
               value={draft.headingGap}
               onChange={(e) =>
@@ -75,7 +80,23 @@ export function EditorPreferenceFields({
             >
               {Object.entries(headingGaps).map(([id, label]) => (
                 <option key={id} value={id}>
-                  {label}
+                  {l(label)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {l('Font for the Markdown editor')}
+            <select
+              value={draft.markdownFont ?? defaultMarkdownFont}
+              style={{ fontFamily: markdownFontFamily(draft.markdownFont) }}
+              onChange={(e) =>
+                set({ ...draft, markdownFont: e.currentTarget.value as MarkdownFont })
+              }
+            >
+              {Object.entries(markdownFonts).map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
                 </option>
               ))}
             </select>
@@ -87,23 +108,23 @@ export function EditorPreferenceFields({
             checked={draft.accentBold ?? false}
             onChange={(e) => set({ ...draft, accentBold: e.currentTarget.checked })}
           />
-          Fettschrift in Akzentfarbe
+          {l('Use accent color for bold text')}
         </label>
         <label>
-          Einfügen in „Visuell“
+          {l('Pasting in Visual mode')}
           <select
             value={draft.pasteMode ?? 'ask'}
             onChange={(e) =>
               set({ ...draft, pasteMode: e.currentTarget.value as Profile['pasteMode'] })
             }
           >
-            <option value="ask">Beim nächsten Mal fragen</option>
-            <option value="formatted">Mit Formatierung</option>
-            <option value="plain">Ohne Formatierung</option>
+            <option value="ask">{l('Ask next time')}</option>
+            <option value="formatted">{l('Keep formatting')}</option>
+            <option value="plain">{l('Paste as plain text')}</option>
           </select>
         </label>
         <label>
-          Standardeditor
+          {l('Default editor')}
           <select
             value={draft.defaultEditor}
             onChange={(e) => {
@@ -111,7 +132,7 @@ export function EditorPreferenceFields({
               set({ ...draft, defaultEditor });
             }}
           >
-            <option value="visual">Visuell</option>
+            <option value="visual">{l('Visual')}</option>
             <option value="source">Markdown</option>
           </select>
         </label>
@@ -121,11 +142,11 @@ export function EditorPreferenceFields({
             checked={draft.readOlderEntries}
             onChange={(e) => set({ ...draft, readOlderEntries: e.currentTarget.checked })}
           />
-          Tagebucheinträge, die älter als zwei Tage sind, nur lesen
+          {l('Make diary entries older than two days read-only')}
         </label>
       </fieldset>
       <fieldset disabled={busy}>
-        <legend>Tabulatortaste</legend>
+        <legend>{l('Tab key')}</legend>
         <label class="row leave-link">
           <input
             type="radio"
@@ -133,7 +154,7 @@ export function EditorPreferenceFields({
             checked={draft.tabMode === 'cursor'}
             onChange={() => set({ ...draft, tabMode: 'cursor' })}
           />
-          Tabulator am Cursor einfügen
+          {l('Insert a tab at the cursor')}
         </label>
         <label class="row leave-link">
           <input
@@ -142,11 +163,12 @@ export function EditorPreferenceFields({
             checked={draft.tabMode === 'line'}
             onChange={() => set({ ...draft, tabMode: 'line' })}
           />
-          Ganze Zeile einrücken
+          {l('Indent the whole line')}
         </label>
         <small>
-          Gilt für Notizen und den visuellen Tagebuch-Editor. Tab kann auch Vorschläge übernehmen,
-          Tabellenzellen wechseln und Listenpunkte einrücken.
+          {l(
+            'Applies to notes and the visual diary editor. Tab also accepts suggestions, moves between table cells and indents list items.',
+          )}
         </small>
       </fieldset>
     </>
@@ -178,21 +200,21 @@ export function EditorSettings({ account, close }: { account: AccountProfile; cl
       closedby="any"
       ref={dialog}
       class="preferences"
-      aria-label="Editor-Einstellungen"
+      aria-label={l('Editor settings')}
       onCancel={(e) => {
         if (busy) e.preventDefault();
       }}
       onClose={close}
     >
-      <h2>Editor-Einstellungen</h2>
+      <h2>{l('Editor settings')}</h2>
       <EditorPreferenceFields draft={draft} set={set} busy={busy} />
       {error && <p role="alert">{error}</p>}
       <div class="row">
         <button disabled={busy} onClick={() => dialog.current?.close()}>
-          Abbrechen
+          {l('Cancel')}
         </button>
         <button class="primary grow" disabled={busy || !account.ready} onClick={save}>
-          Speichern
+          {l('Save')}
         </button>
       </div>
     </dialog>

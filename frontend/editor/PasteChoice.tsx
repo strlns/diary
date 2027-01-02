@@ -1,3 +1,4 @@
+import { l } from '../i18n.ts';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { AccountProfile } from '../Profile';
 import { message } from '../common';
@@ -29,7 +30,7 @@ export function PasteChoice({
       class="link-dialog paste-choice"
       closedby="any"
       ref={dialog}
-      aria-label="Einfügen"
+      aria-label={l('Insert')}
       aria-describedby="paste-choice-hint"
       onCancel={(e) => {
         e.preventDefault();
@@ -37,21 +38,22 @@ export function PasteChoice({
       }}
     >
       <div class="stack">
-        <h2>Wie möchtest du künftig einfügen?</h2>
+        <h2>{l('How would you like to paste from now on?')}</h2>
         <small id="paste-choice-hint">
-          „Mit Formatierung“ übernimmt grundlegende Formatierung wie Fett, Listen und Überschriften.
-          Du kannst deine Wahl in den Editor-Einstellungen ändern.
+          {l(
+            '“Keep formatting” preserves basic formatting like bold text, lists and headings. You can change this in editor settings.',
+          )}
         </small>
         {error && <p role="alert">{error}</p>}
         <div class="row wrap">
           <button disabled={busy} onClick={() => choose(true)}>
-            Mit Formatierung
+            {l('Keep formatting')}
           </button>
           <button disabled={busy} onClick={() => choose(false)}>
-            Ohne Formatierung
+            {l('Paste as plain text')}
           </button>
           <button class="plain" disabled={busy} onClick={() => finish()}>
-            Abbrechen
+            {l('Cancel')}
           </button>
         </div>
       </div>

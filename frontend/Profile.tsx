@@ -1,7 +1,9 @@
+import { LanguagePicker } from './LanguagePicker';
+import { l } from './i18n.ts';
 import { EditorPreferenceFields } from './editor/EditorSettings';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Check, ImagePlus, Ellipsis, Pencil, ArrowLeftRight } from 'lucide-preact';
-import { defaultWritingFont, fontFamily } from './typography';
+import { defaultWritingFont, fontFamily, markdownFontFamily } from './typography';
 import { profile, saveProfile, type Profile, type Scheme } from './api';
 import { message } from './common';
 import { resize } from './images';
@@ -9,26 +11,26 @@ import { Landscape } from './Landscape';
 
 const colors = {
   indigo: 'Indigo',
-  mint: 'Minze',
-  berry: 'Beere',
-  amber: 'Bernstein',
-  ocean: 'Ozean',
+  mint: 'Mint',
+  berry: 'Berry',
+  amber: 'Amber',
+  ocean: 'Ocean',
 };
 const moreColors = {
-  lilac: 'Flieder',
-  coral: 'Koralle',
-  lime: 'Limette',
+  lilac: 'Lilac',
+  coral: 'Coral',
+  lime: 'Lime',
   sand: 'Sand',
-  ice: 'Eis',
+  ice: 'Ice',
 };
 const scenes = {
-  lake: 'Mondsee',
-  dawn: 'Abendrot',
-  aurora: 'Nordlicht',
-  coast: 'Küste',
-  desert: 'Dünen',
-  forest: 'Wald',
-  peaks: 'Gipfel',
+  lake: 'Moonlit lake',
+  dawn: 'Sunset',
+  aurora: 'Northern lights',
+  coast: 'Coast',
+  desert: 'Dunes',
+  forest: 'Forest',
+  peaks: 'Peaks',
   orbit: 'Orbit',
 };
 const themes: Record<keyof typeof scenes, Scheme> = {
@@ -175,6 +177,7 @@ export function useProfile(csrf?: string) {
     root.dataset.theme = theme;
     root.dataset.font = value.font ?? defaultWritingFont;
     root.style.setProperty('--writing-font', fontFamily(value.font ?? defaultWritingFont));
+    root.style.setProperty('--markdown-font', markdownFontFamily(value.markdownFont));
     root.style.setProperty('--heading-font', fontFamily(value.headingFont));
     root.style.setProperty('--text-heading-font', fontFamily(value.textHeadingFont));
     root.dataset.headingGap = value.headingGap;
@@ -182,6 +185,7 @@ export function useProfile(csrf?: string) {
   }, [
     theme,
     value.font,
+    value.markdownFont,
     value.headingFont,
     value.textHeadingFont,
     value.headingGap,
@@ -219,7 +223,7 @@ export function Artwork({
       style={art === 'color' ? { backgroundColor: start, backgroundImage } : undefined}
     >
       {art === 'lake' && <Landscape />}
-      {art === 'photo' && url && <img src={url} alt="Eigenes Willkommensbild" />}
+      {art === 'photo' && url && <img src={url} alt={l('Custom welcome image')} />}
     </div>
   );
 }
@@ -237,17 +241,19 @@ function ColorPicker({ draft, set }: { draft: Profile; set: (value: Profile) => 
     <div class="custom-color">
       <div class="color-modes">
         <button aria-pressed={custom && !gradient} onClick={() => choose({ gradient: false })}>
-          {custom && !gradient && <Check />}Eigene Farbe
+          {custom && !gradient && <Check />}
+          {l('Custom color')}
         </button>
         <button aria-pressed={!!gradient} onClick={() => choose({ gradient: true })}>
-          {gradient && <Check />}Verlauf
+          {gradient && <Check />}
+          {l('Gradient')}
         </button>
       </div>
       <div class="color-stops">
         <input
           type="color"
-          aria-label="Hintergrundfarbe"
-          title="Hintergrundfarbe"
+          aria-label={l('Background color')}
+          title={l('Background color')}
           value={start}
           onInput={(e) => choose({ color: e.currentTarget.value, gradient: !!gradient })}
         />
@@ -256,14 +262,14 @@ function ColorPicker({ draft, set }: { draft: Profile; set: (value: Profile) => 
           <>
             <input
               type="color"
-              aria-label="Endfarbe"
-              title="Endfarbe"
+              aria-label={l('End color')}
+              title={l('End color')}
               value={end}
               onInput={(e) => choose({ endColor: e.currentTarget.value })}
             />
             <button
               class="icon"
-              aria-label="Farben tauschen"
+              aria-label={l('Swap colors')}
               onClick={() => choose({ color: end, endColor: start })}
             >
               <ArrowLeftRight />
@@ -273,14 +279,14 @@ function ColorPicker({ draft, set }: { draft: Profile; set: (value: Profile) => 
       </div>
       {gradient && (
         <label class="angle">
-          Richtung
+          {l('Direction')}
           <input
             type="range"
             min="0"
             max="360"
             value={angle}
-            aria-label="Richtung"
-            aria-valuetext={angle + ' Grad'}
+            aria-label={l('Direction')}
+            aria-valuetext={angle + l(' degrees')}
             onInput={(e) => choose({ angle: e.currentTarget.valueAsNumber })}
           />
           <span>{angle}°</span>
@@ -299,10 +305,10 @@ export function ProfileButton({
 }) {
   const [open, show] = useState(false);
   const title = account.failed
-    ? 'Profil erneut laden'
+    ? l('Reload profile')
     : edit
-      ? 'Willkommensbild ändern'
-      : 'Profil und Farben';
+      ? l('Change welcome image')
+      : l('Profile and colors');
   return (
     <>
       <button
@@ -310,7 +316,7 @@ export function ProfileButton({
         class={edit ? 'icon edit-art' : 'icon avatar'}
         disabled={!account.ready && !account.failed}
         aria-label={title}
-        data-hint={account.ready ? title + ' · Farben, Schrift und Überschriften anpassen' : title}
+        data-hint={account.ready ? title + l(' · Customize colors, fonts and headings') : title}
         aria-haspopup="dialog"
         onClick={() => (account.failed ? account.reload() : show(true))}
       >
@@ -341,7 +347,7 @@ function Preferences({ account, close }: { account: AccountProfile; close: () =>
             onClick={() => set({ ...draft, scheme })}
           >
             <span data-theme={scheme}>{draft.scheme === scheme && <Check />}</span>
-            {options[scheme]}
+            {l(options[scheme])}
           </button>
         ))}
       </div>
@@ -375,7 +381,7 @@ function Preferences({ account, close }: { account: AccountProfile; close: () =>
     <dialog
       closedby="any"
       class="preferences"
-      aria-label="Profil und Farben"
+      aria-label={l('Profile and colors')}
       ref={dialog}
       data-theme={theme}
       onCancel={(e) => {
@@ -383,11 +389,14 @@ function Preferences({ account, close }: { account: AccountProfile; close: () =>
       }}
       onClose={close}
     >
-      <h2>Profil und Farben</h2>
+      <div class="row wrap profile-heading">
+        <h2 class="grow">{l('Profile and colors')}</h2>
+        <LanguagePicker />
+      </div>
       <div class="profile-columns">
         <div>
           <fieldset disabled={busy}>
-            <legend>Willkommensbild</legend>
+            <legend>{l('Welcome image')}</legend>
             <div class="scenes">
               {(Object.keys(scenes) as (keyof typeof scenes)[]).map((art) => (
                 <button
@@ -396,7 +405,7 @@ function Preferences({ account, close }: { account: AccountProfile; close: () =>
                   onClick={() => set({ ...draft, art })}
                 >
                   <Artwork art={art} />
-                  {scenes[art]}
+                  {l(scenes[art])}
                   {draft.art === art && <Check />}
                 </button>
               ))}
@@ -406,7 +415,7 @@ function Preferences({ account, close }: { account: AccountProfile; close: () =>
               {draft.photo && (
                 <button
                   class="photo-choice"
-                  aria-label="Eigenes Bild"
+                  aria-label={l('Custom image')}
                   aria-pressed={draft.art === 'photo'}
                   onClick={() => set({ ...draft, art: 'photo' })}
                 >
@@ -416,7 +425,7 @@ function Preferences({ account, close }: { account: AccountProfile; close: () =>
               )}
               <label class="file grow">
                 <ImagePlus />
-                Eigenes Bild wählen
+                {l('Choose a custom image')}
                 <input
                   type="file"
                   accept="image/jpeg,image/png"
@@ -429,15 +438,16 @@ function Preferences({ account, close }: { account: AccountProfile; close: () =>
               </label>
             </div>
             <small>
-              JPEG oder PNG bis 16 MiB. Das Bild liegt nach dem Speichern unverschlüsselt im Konto
-              und ist vor dem Entsperren sichtbar.
+              {l(
+                'JPEG or PNG up to 16 MiB. Once saved, this image is stored unencrypted in your account and visible before you unlock your vault.',
+              )}
             </small>
             {account.value.photo && draft.art !== 'photo' && (
-              <small>Speichern entfernt dein eigenes Bild aus dem Profil.</small>
+              <small>{l('Saving will remove your custom profile image.')}</small>
             )}
           </fieldset>
           <fieldset disabled={busy}>
-            <legend>Farbschema</legend>
+            <legend>{l('Color scheme')}</legend>
             <div class="row">
               <button
                 class="auto-color grow"
@@ -445,12 +455,12 @@ function Preferences({ account, close }: { account: AccountProfile; close: () =>
                 onClick={() => set({ ...draft, scheme: 'auto' })}
               >
                 {draft.scheme === 'auto' && <Check />}
-                {draft.art === 'color' ? 'Automatisch' : 'Aus Bild wählen'} ·{' '}
-                {{ ...colors, ...moreColors }[auto]}
+                {draft.art === 'color' ? l('Automatic') : l('Pick from image')} ·{' '}
+                {l({ ...colors, ...moreColors }[auto])}
               </button>
               <button
                 class="icon"
-                aria-label="Weitere Farbschemata"
+                aria-label={l('More color schemes')}
                 aria-expanded={more}
                 onClick={() => expand(!more)}
               >
@@ -468,7 +478,7 @@ function Preferences({ account, close }: { account: AccountProfile; close: () =>
       {error && <p role="alert">{error}</p>}
       <div class="row">
         <button disabled={busy} onClick={() => dialog.current?.close()}>
-          Abbrechen
+          {l('Cancel')}
         </button>
         <button
           class="primary grow"
@@ -480,7 +490,7 @@ function Preferences({ account, close }: { account: AccountProfile; close: () =>
             })
           }
         >
-          Speichern
+          {l('Save')}
         </button>
       </div>
     </dialog>

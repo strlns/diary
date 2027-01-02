@@ -1,3 +1,4 @@
+import { l } from '../i18n.ts';
 import { linkPrivacy } from '../linkPrivacy';
 import { useRef } from 'preact/hooks';
 import { CalendarDays, CircleHelp, ImagePlus, Link2, ListChecks, Table2, X } from 'lucide-preact';
@@ -33,7 +34,7 @@ export function EditorHelp({ visual = false }: { visual?: boolean }) {
       <button
         class="icon help-trigger"
         type="button"
-        aria-label="Hilfe zum Editor"
+        aria-label={l('Editor help')}
         aria-haspopup="dialog"
         onClick={() => dialog.current?.showModal()}
       >
@@ -43,42 +44,41 @@ export function EditorHelp({ visual = false }: { visual?: boolean }) {
         <div>
           <div class="row">
             <h2 id={heading} class="grow">
-              Schreibhilfe
+              {l('Writing guide')}
             </h2>
             <button
               type="button"
               class="icon"
-              aria-label="Hilfe schließen"
+              aria-label={l('Close help')}
               onClick={() => dialog.current?.close()}
             >
               <X />
             </button>
           </div>
           <a class="help-more" href="./#schreibhilfe" target="_blank" {...linkPrivacy}>
-            Ausführliche Anleitung ↗ <small>Neuer Tab</small>
+            {l('Full guide ↗')} <small>{l('New tab')}</small>
           </a>
           {visual && (
             <p>
-              Schreibe direkt im Text. Enter beginnt einen Absatz oder setzt eine Liste fort.
-              Umschalt+Enter fügt einen Zeilenumbruch ein. Markiere einen Link vollständig und öffne
-              das Linksymbol, um das Ziel zu ändern. Über das Symbol am Bild kannst du seine
-              Anzeigegröße und seinen Alternativtext ändern. Die Schere verschiebt markierten Text
-              nach Bestätigung in eine neue Notiz. Bei komplexem Markdown oder fehlender Schere
-              kannst du im Markdown-Editor weiterarbeiten.
+              {l(
+                'Write directly in the editor. Enter starts a paragraph or continues a list. Shift+Enter inserts a line break. Select a whole link and click the link icon to change its destination. Use the image controls to edit its display size and alt text. The scissors move selected text to a new note after confirmation. For complex Markdown or when the scissors are unavailable, switch to the Markdown editor.',
+              )}
             </p>
           )}
           {visual && (
             <p>
-              Mit <code>-</code>, <code>*</code> oder <code>1.</code> und einem Leerzeichen am
-              Absatzanfang beginnst du eine Liste. In den Editor-Einstellungen am Zahnrad kannst du
-              die Kürzel ausschalten.
+              {l('Use')} <code>-</code>, <code>*</code> {l('or')} <code>1.</code>{' '}
+              {l(
+                'followed by a space at the start of a paragraph to create a list. You can turn these shortcuts off in editor settings.',
+              )}
             </p>
           )}
           <QuickGuide />
           <EditorTopics />
           <p>
-            Am Zahnrad und in deinem Profil kannst du die Schrift für Einträge und Notizen ändern
-            und Serifen für App- und Markdown-Überschriften getrennt einstellen.
+            {l(
+              'Use the gear icon or your profile to change the font for entries and notes. You can set serif fonts separately for app headings and Markdown headings.',
+            )}
           </p>
         </div>
       </dialog>
@@ -87,18 +87,18 @@ export function EditorHelp({ visual = false }: { visual?: boolean }) {
 }
 
 const formats = [
-  ['# bis ######', 'Überschriften'],
-  ['**B**  *I*  ~~S~~', 'Fett, kursiv, gestrichen'],
-  ['`x`  oder  ```', 'Code oder Codeblock'],
-  ['- A · 1. A', 'Listen'],
-  ['- [ ] · - [x]', 'Aufgaben'],
-  ['> A · ---', 'Zitat oder Trennlinie'],
-  ['| A | B |', 'Tabelle'],
-  ['[A](URL) · [[', 'Weblink oder Notiz'],
-  ['![Bild](…)', 'Bild per Symbol'],
-  ['{width=320}', 'Breite nach )'],
-  ['{height=180}', 'Höhe nach )'],
-  ['Leerzeile  ·  2 Leerzeichen', 'Absatz oder Umbruch'],
+  ['# to ######', 'Headings'],
+  ['**B**  *I*  ~~S~~', 'Bold, italic, strikethrough'],
+  ['`x`  or  ```', 'Code or code block'],
+  ['- A · 1. A', 'Lists'],
+  ['- [ ] · - [x]', 'Tasks'],
+  ['> A · ---', 'Quote or divider'],
+  ['| A | B |', 'Table'],
+  ['[A](URL) · [[', 'Web link or note'],
+  ['![Image](…)', 'Use the image icon'],
+  ['{width=320}', 'Width after )'],
+  ['{height=180}', 'Height after )'],
+  ['Blank line  ·  2 spaces', 'Paragraph or line break'],
 ];
 
 function QuickGuide() {
@@ -107,9 +107,9 @@ function QuickGuide() {
       {formats.map(([code, label]) => (
         <div>
           <dt>
-            <code>{code}</code>
+            <code>{l(code)}</code>
           </dt>
-          <dd>{label}</dd>
+          <dd>{l(label)}</dd>
         </div>
       ))}
     </dl>
@@ -119,60 +119,62 @@ function QuickGuide() {
 export function HelpPage() {
   return (
     <main class="editor-help help-page">
-      <h1>Schreibhilfe</h1>
+      <h1>{l('Writing guide')}</h1>
       <p>
-        Schreibe in Markdown. In der Leseansicht siehst du die Formatierung. Mit Strg/⌘ + Z kannst
-        du auch nach einem Wechsel zur Leseansicht Änderungen zurücknehmen.
+        {l(
+          'Write in Markdown. Switch to reading view to see the formatting. Ctrl/⌘ + Z undoes changes even after you switch to reading view.',
+        )}
       </p>
       <QuickGuide />
-      <h2>Absätze und Text</h2>
+      <h2>{l('Paragraphs and text')}</h2>
       <p>
-        Lass zwischen Absätzen eine Zeile frei. Zwei Leerzeichen oder ein Backslash vor dem
-        Zeilenende erzwingen einen Umbruch. Ein Backslash vor einem Satzzeichen wie <code>\*</code>{' '}
-        zeigt das Zeichen wörtlich.
+        {l(
+          'Leave a blank line between paragraphs. End a line with two spaces or a backslash for a line break. A backslash before punctuation such as',
+        )}{' '}
+        <code>\*</code> {l('displays the character literally.')}
       </p>
       <p>
-        Beginne eine Überschrift mit einem bis sechs Rauten und einem Leerzeichen.{' '}
-        <code>_kursiv_</code> und <code>__fett__</code> funktionieren ebenfalls. Kombiniere beides
-        mit <code>***wichtig***</code>.
+        {l('Start a heading with one to six hash marks and a space.')} <code>{l('_italic_')}</code>{' '}
+        {l('and')} <code>{l('__bold__')}</code> {l('also work. Combine both with')}{' '}
+        <code>{l('***important***')}</code>.
       </p>
       <p>
-        Setze <code>&gt; </code> vor eine Zitatzeile. Eine Zeile mit <code>---</code> nach einer
-        Leerzeile ergibt eine Trennlinie. Setze Code zwischen einzelne Backticks oder einen ganzen
-        Block zwischen zwei Zeilen mit je drei Backticks. HTML wird als Text angezeigt.
+        {l('Place')} <code>&gt; </code> {l('before a quote. A line containing')} <code>---</code>{' '}
+        {l(
+          'after a blank line creates a divider. Wrap code in single backticks or enclose a block between two lines of three backticks each. HTML appears as plain text.',
+        )}
       </p>
-      <h2>Listen und Tabellen</h2>
+      <h2>{l('Lists and tables')}</h2>
       <p>
-        Als Aufzählungszeichen funktionieren auch <code>*</code> und <code>+</code>. Rücke
-        Unterpunkte mit Tab ein. Die zweite Tabellenzeile trennt die Überschrift vom Inhalt.
-        Doppelpunkte bestimmen die Ausrichtung links, mittig oder rechts. Schreibe <code>\|</code>{' '}
-        für einen senkrechten Strich in einer Zelle.
+        {l('You can also use these list markers')} <code>*</code> {l('and')} <code>+</code>
+        {l(
+          '. Indent nested items with Tab. The second row separates the header from the table body. Colons set left, center or right alignment. Type',
+        )}{' '}
+        <code>\|</code> {l('for a vertical bar in a cell.')}
       </p>
-      <pre>{'| Tag | Plan | Dauer |\n| :--- | :---: | ---: |\n| Mo | Lesen | 30 min |'}</pre>
-      <h2>Links und Bilder</h2>
+      <pre>{l('| Day | Plan | Duration |\n| :--- | :---: | ---: |\n| Mon | Read | 30 min |')}</pre>
+      <h2>{l('Links and images')}</h2>
       <p>
-        Schreibe <code>[Beispiel](https://example.org)</code> für einen Weblink. Webadressen mit
-        HTTP oder HTTPS sind anklickbar. Mit <code>[[</code> wählst du eine Notiz. Ihre ID bleibt
-        beim Umbenennen gültig. Externe Bilder werden nicht geladen.
+        {l('Enter')} <code>{l('[Example](https://example.org)')}</code>{' '}
+        {l('for a web link. HTTP and HTTPS addresses are clickable. Type')} <code>[[</code>{' '}
+        {l('to select a note. Its ID stays valid when renamed. External images are never loaded.')}
       </p>
       <p>
-        Wähle ein Bild über das Bildsymbol oder ziehe eine JPEG- oder PNG-Datei in die Notiz. In der
-        Leseansicht wird sie am Ende eingefügt. Die App ergänzt Breite und Höhe proportional bis 900
-        Pixel pro Seite. Lass die erzeugte ID stehen und ändere bei Bedarf die Größe direkt hinter
-        der runden Klammer. Die Werte sind Pixel von 1 bis 4096. Die Angaben ändern nur die
-        Darstellung. Auf schmalen Bildschirmen passt sich die Breite an.
+        {l(
+          'Use the image icon or drag a JPEG or PNG into the note. In reading view, images go at the end. The app sets proportional dimensions up to 900 pixels per side. Keep the generated ID and edit the size after the closing parenthesis if needed. Values range from 1 to 4096 pixels and only affect display. Images scale down on narrow screens.',
+        )}
       </p>
       <pre>
-        {
-          '![See](diary-image:…){width=320}\n![Wald](diary-image:…){height=180}\n![Fluss](diary-image:…){width=320 height=180}'
-        }
+        {l(
+          '![Lake](diary-image:…){width=320}\n![Forest](diary-image:…){height=180}\n![River](diary-image:…){width=320 height=180}',
+        )}
       </pre>
       <p>
-        Bei zwei Angaben passt das Bild in den angegebenen Rahmen. Es bleibt vollständig sichtbar
-        und behält sein Seitenverhältnis. Andere Markdown-Programme können die Größenangabe als Text
-        anzeigen.
+        {l(
+          'If you specify both dimensions, the whole image fits inside the frame and keeps its proportions. Other Markdown apps may display the dimensions as text.',
+        )}
       </p>
-      <h2>Werkzeuge und Tastenkürzel</h2>
+      <h2>{l('Tools and shortcuts')}</h2>
       <EditorTopics expanded />
     </main>
   );
@@ -181,122 +183,135 @@ export function HelpPage() {
 function EditorTopics({ expanded = false }: { expanded?: boolean }) {
   return (
     <>
-      <Topic expanded={expanded} icon={CalendarDays} title="Datum und Wochentage">
+      <Topic expanded={expanded} icon={CalendarDays} title={l('Dates and weekdays')}>
         <p>
-          Tippe <code>Montag</code>, <code>Mo,</code> oder <code>Montag, 21.</code> und übernimm den
-          Vorschlag mit <kbd>Tab</kbd> oder per Tipp. Mit Pfeil hoch und runter wechselst du den
-          Vorschlag. Bestätigte Datumsangaben verlinken auf den Tag im Tagebuch. Esc schließt die
-          Liste. Pfeil runter öffnet sie am gleichen Datum wieder.
+          {l('Type')} <code>{l('Monday')}</code>, <code>{l('Mon,')}</code> {l('or')}{' '}
+          <code>{l('Monday, 21.')}</code> {l('and accept the suggestion with')} <kbd>Tab</kbd>{' '}
+          {l(
+            'or tap it. Use the up and down arrows to change suggestions. Accepted dates link to the corresponding diary day. Esc closes the list. Down opens it again at the same date.',
+          )}
         </p>
         <p>
-          Markiere ein Datum, um es beim Verlinken zu übernehmen. Wähle am Kalendersymbol „Mit
-          Tagebuch verlinken“ für ein Datum oder einen Zeitraum. In „Lesen“ öffnet der Link den Tag.
-          Der Linktext ist frei wählbar, etwa <code>[Ausflug](diary-day:2026-12-24)</code>.
+          {l(
+            'Select a date to use it when linking. Click the calendar icon and choose “Link to diary” for a date or range. In reading view, the link opens the day. Choose any link text, for example',
+          )}{' '}
+          <code>{l('[Trip](diary-day:2026-12-24)')}</code>.
         </p>
         <p>
-          In Listen und Tabellenspalten zählt der nächste passende Wochentag nach dem vorherigen
-          Datum. Nach dem 20. genügt auch <code>21.</code>
+          {l(
+            'In lists and table columns, suggestions use the next matching weekday after the preceding date. After the 20th, you can simply type',
+          )}{' '}
+          <code>21.</code>
         </p>
         <p>
-          Bei <code>24.12.</code> erscheint nach dem zweiten Punkt die Jahreszahl. Listen und
-          Tabellen übernehmen das Format des vorherigen Datums. Mit Esc schließt du die Vorschläge.
+          {l('For')} <code>24.12.</code>{' '}
+          {l(
+            'the year appears after the second dot. Lists and tables follow the previous date’s format. Esc closes suggestions.',
+          )}
         </p>
         <p>
-          Im Fließtext erscheint bei <code>Freitag</code> zuerst der letzte Freitag, darunter der
-          kommende. Auch <code>heute</code>, <code>gestern</code>, <code>morgen</code> und{' '}
-          <code>übermorgen</code> zeigen einen Vorschlag.
-        </p>
-      </Topic>
-      <Topic expanded={expanded} icon={CalendarDays} title="Wochenpläne kopieren">
-        <p>
-          Markiere Zeilen mit mindestens zwei aufsteigenden Datumsangaben und wähle „Zeitraum
-          kopieren“. Die Kopie steht unter dem Original. Nach dem Einfügen aus der Zwischenablage
-          gibt es „Eingefügte Daten anpassen“.
-        </p>
-        <p>
-          „Gleiche Wochentage“ wiederholt Mo/Mi/Fr nächste Woche. „Täglich fortsetzen“ macht daraus
-          Sa/So/Mo. Ein eigenes Startdatum erhält die Abstände.
-        </p>
-        <p>
-          Setze das Datum an den Zeilenanfang, nach das Listenzeichen oder in dieselbe
-          Tabellenspalte. Beispiele sind <code>MO 21.12.</code>, <code>Dienstag, 22.12.2026</code>{' '}
-          und <code>2026-12-23</code>. Prüfe bei fehlender Jahreszahl das vorgeschlagene Jahr.
+          {l('In running text, typing')} <code>{l('Friday')}</code>{' '}
+          {l('shows last Friday first and next Friday below it. Other suggestions include')}{' '}
+          <code>{l('today')}</code>, <code>{l('yesterday')}</code>, <code>{l('tomorrow')}</code>{' '}
+          {l('and')} <code>{l('day after tomorrow')}</code> {l('as well.')}
         </p>
       </Topic>
-      <Topic expanded={expanded} icon={Table2} title="Tabellen und Zeiträume">
+      <Topic expanded={expanded} icon={CalendarDays} title={l('Copy weekly plans')}>
         <p>
-          In „Visuell“ wählst du eine Zelle direkt aus. Unter „Lesen“ öffnet „Tabelle bearbeiten“
-          die Tabelle in der Notiz. Tab und Umschalt + Tab wechseln die Zelle. Neue Zeilen
-          erscheinen darunter, Spalten rechts. Die Ausrichtung gilt für die ganze Spalte. Unter
-          einem Datum kannst du den Folgetag übernehmen.
+          {l(
+            'Select lines with at least two ascending dates and choose “Copy date range”. The copy appears below the original. After pasting, use “Adjust pasted dates”.',
+          )}
         </p>
         <p>
-          Die App speichert laufend. Mit Esc oder einem Klick außerhalb verlässt du die Tabelle. Der
-          Papierkorb löscht die ganze Tabelle nach Bestätigung. Im Editor kannst du auch das Löschen
-          rückgängig machen. Markiere Text in einer einfachen Zelle oder setze den Cursor in einen
-          Link. Das Linksymbol oder Strg/⌘ + K öffnet den Linkdialog. Fett, Kursiv, Durchstreichen
-          und Inline-Code gelten für die Auswahl. Liste und Zitat gelten für die ganze Zelle.
+          {l(
+            '“Same weekdays” repeats Mon/Wed/Fri next week. “Continue daily” gives Sat/Sun/Mon. A custom start date keeps the intervals.',
+          )}
         </p>
         <p>
-          Öffne das Kalendersymbol und wähle „Zeitraum“. Die neue Tabelle enthält für jeden Tag eine
-          Zeile, einschließlich Anfang und Ende. Maximal 366 Tage.
-        </p>
-        <p>
-          Setze den Cursor in eine leere Zelle und wähle „Spalte füllen“, um eine bestehende Tabelle
-          zu ergänzen. Belegte Zellen bleiben erhalten. Fehlende Zeilen werden angehängt.
-        </p>
-        <p>
-          In Tabellen mit führenden <code>|</code> wechselst du mit Tab zur nächsten und mit
-          Umschalt + Tab zur vorherigen Zelle.
+          {l(
+            'Put dates at the start of a line, after a list marker or in the same table column. Examples include',
+          )}{' '}
+          <code>{l('MON 21.12.')}</code>, <code>{l('Tuesday, 22.12.2026')}</code> {l('and')}{' '}
+          <code>2026-12-23</code>
+          {l('. If you omit the year, check the suggested year.')}
         </p>
       </Topic>
-      <Topic expanded={expanded} icon={ListChecks} title="Listen und Einrückung">
+      <Topic expanded={expanded} icon={Table2} title={l('Tables and date ranges')}>
         <p>
-          Beginne mit <code>- </code>, <code>1. </code> oder <code>- [ ] </code> und einem
-          Leerzeichen. Enter führt die Liste fort. Auf einem leeren Punkt geht es eine Ebene zurück.
+          {l(
+            'In Visual mode, select a cell directly. In reading view, choose “Edit table”. Tab and Shift + Tab move between cells. New rows appear below and columns to the right. Alignment applies to the whole column. Below a date, you can insert the next day.',
+          )}
         </p>
         <p>
-          Tab fügt am Cursor einen Tabulator ein. In den Editor-Einstellungen kannst du stattdessen
-          die ganze Zeile einrücken lassen. Tab rückt markierte Zeilen und leere Listenpunkte ein,
-          Umschalt + Tab rückt aus. Nach Mo, Mi und Fr schlägt die Liste wieder Mo vor. Tab
-          übernimmt einen offenen Vorschlag. Nutze dann „Einrücken“ für eine Unterliste.
+          {l(
+            'Changes save automatically. Press Esc or click outside to leave the table. The trash icon deletes the entire table after confirmation. You can undo deletion in the editor. Select text in a simple cell or place the cursor inside a link. The link icon or Ctrl/⌘ + K opens the link dialog. Bold, italic, strikethrough and inline code apply to the selection. Lists and quotes apply to the whole cell.',
+          )}
         </p>
-        <p>Esc und danach Tab verlässt den Editor.</p>
+        <p>
+          {l(
+            'Click the calendar icon and choose “Date range”. The new table includes one row per day including both endpoints, up to 366 days.',
+          )}
+        </p>
+        <p>
+          {l(
+            'Place the cursor in an empty cell and choose “Fill column” to extend a table. Existing contents stay intact. Missing rows are added.',
+          )}
+        </p>
+        <p>
+          {l('In tables starting with')} <code>|</code>{' '}
+          {l('use Tab for the next cell and Shift + Tab for the previous one.')}
+        </p>
       </Topic>
-      <Topic expanded={expanded} icon={Link2} title="Notizlinks und Markdown">
+      <Topic expanded={expanded} icon={ListChecks} title={l('Lists and indentation')}>
         <p>
-          Markiere mindestens drei Zeilen und wähle „Auswahl verschieben“. Wähle eine vorhandene
-          Notiz zum Anhängen oder gib einen neuen Titel ein. Mit „Link zur Zielnotiz hinterlassen“
-          ersetzt du die Auswahl durch einen Link. Erst beim Speichern wird der Text verschoben.
-          Abbrechen erhält Text und Markierung.
+          {l('Start with')} <code>- </code>, <code>1. </code> {l('or')} <code>- [ ] </code>{' '}
+          {l('and a space. Enter continues the list. On an empty item, it moves up a level.')}
         </p>
         <p>
-          Tippe <code>[[gestern</code> oder <code>[[21.12.</code> (laufendes Jahr) und wähle den
-          Tagebuch-Vorschlag. Das Ziel bleibt fest.
+          {l(
+            'Tab inserts a tab at the cursor. In editor settings, you can choose to indent the whole line instead. Tab indents selected lines and empty items. Shift + Tab outdents them. After Mon, Wed and Fri, the list suggests Mon again. Tab accepts an open suggestion. Use “Indent” for a nested list in that case.',
+          )}
         </p>
-        <p>
-          Tippe <code>[[</code> und einen Titel. Wähle eine Notiz oder lege eine an. Zum
-          Aktualisieren eines Linktexts öffne das Linksymbol mit dem Cursor im Link.
-        </p>
-        <p>
-          <code>## Titel</code> erzeugt eine Überschrift. <code>**fett**</code> und{' '}
-          <code>*kursiv*</code> funktionieren auch mit Strg/⌘ + B und Strg/⌘ + I.
-        </p>
-        <p>Strg/⌘ + Z macht Änderungen auch nach einem Wechsel zur Leseansicht rückgängig.</p>
+        <p>{l('Press Esc then Tab to leave the editor.')}</p>
       </Topic>
-      <Topic expanded={expanded} icon={ImagePlus} title="Bilder und Export">
+      <Topic expanded={expanded} icon={Link2} title={l('Note links and Markdown')}>
         <p>
-          Wähle ein JPEG oder PNG über das Bildsymbol oder ziehe es in den Editor. Ersetze „Bild“ in
-          den eckigen Klammern durch deine Beschreibung.
+          {l(
+            'Select at least three lines and choose “Move selection”. Append to an existing note or enter a new title. “Leave a link to the destination note” replaces the selection with a link. Text only moves when you save. Cancel preserves the text and selection.',
+          )}
         </p>
         <p>
-          Ändere die automatisch eingetragene Größe hinter <code>)</code> zum Beispiel in{' '}
-          <code>{'{width=320}'}</code>, <code>{'{height=180}'}</code> oder{' '}
-          <code>{'{width=320 height=180}'}</code>. Das Bild behält seine Proportionen.
+          {l('Type')} <code>{l('[[yesterday')}</code> {l('or')} <code>[[21.12.</code>{' '}
+          {l('(current year) and choose the diary suggestion. The destination stays fixed.')}
         </p>
         <p>
-          Ein Markdown-Export enthält Klartext und Bildverweise. Für Bilder und Notizen zusammen
-          verwende das verschlüsselte Backup unter „Sicherung“.
+          {l('Type')} <code>[[</code>{' '}
+          {l(
+            'and a title. Select a note or create one. To update link text, place the cursor inside the link and click the link icon.',
+          )}
+        </p>
+        <p>
+          <code>{l('## Title')}</code> {l('creates a heading.')} <code>{l('**bold**')}</code>{' '}
+          {l('and')} <code>{l('*italic*')}</code> {l('also work with Ctrl/⌘ + B and Ctrl/⌘ + I.')}
+        </p>
+        <p>{l('Ctrl/⌘ + Z undoes changes even after switching to reading view.')}</p>
+      </Topic>
+      <Topic expanded={expanded} icon={ImagePlus} title={l('Images and export')}>
+        <p>
+          {l(
+            'Choose a JPEG or PNG with the image icon or drag it into the editor. Replace “Image” in brackets with your description.',
+          )}
+        </p>
+        <p>
+          {l('Change the automatic size after')} <code>)</code> {l('for example to')}{' '}
+          <code>{'{width=320}'}</code>, <code>{'{height=180}'}</code> {l('or')}{' '}
+          <code>{'{width=320 height=180}'}</code>
+          {l('. The image keeps its proportions.')}
+        </p>
+        <p>
+          {l(
+            'Markdown exports contain plain text and image references. For images and notes together, use the encrypted backup under “Backup”.',
+          )}
         </p>
       </Topic>
     </>

@@ -1,3 +1,4 @@
+import { l } from './i18n.ts';
 import { openPages, paged } from './pages.ts';
 import { containerLimit, databaseLimit } from './vaultLimits.ts';
 export type Bytes = Uint8Array<ArrayBuffer>;
@@ -12,7 +13,7 @@ export function checkContainer(bytes: Bytes) {
     (bytes.length - 52) % 4096 === 0 &&
     magic.every((v, i) => bytes[i] === v);
   if (bytes.length > containerLimit || (!whole && !paged(bytes))) {
-    throw Error('Ungültige oder nicht unterstützte Tresordatei (maximal 33 MiB).');
+    throw Error(l('Invalid or unsupported vault file (maximum 33 MiB).'));
   }
 }
 
@@ -50,6 +51,6 @@ export async function unseal(bytes: Bytes, password: string) {
     );
     return { secret, plain: new Uint8Array(data) };
   } catch {
-    throw Error('Tresor-Passwort falsch oder Datei beschädigt.');
+    throw Error(l('Incorrect vault password or damaged file.'));
   }
 }

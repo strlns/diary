@@ -1,11 +1,12 @@
+import { l } from '../i18n.ts';
 import { imageInsert, type PreparedImage } from './imageInsert';
 import { isolateHistory, undo, redo, undoDepth, redoDepth } from '@codemirror/commands';
 import { Transaction } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { type Grid, parseGrid, serialize, unsupported } from './tableSource';
 
-const conflict = 'Der Notiztext hat sich geändert. Bitte öffne die Tabelle erneut.';
-const rejected = 'Änderung nicht gespeichert. Bitte prüfe den Speicherplatz.';
+const conflict = 'The note text has changed. Reopen the table.';
+const rejected = 'Change not saved. Check available storage.';
 
 // All confirmed edits pass through the mounted Markdown editor, including undo/redo.
 // Keep the original boundaries fixed even if the table grows or contains duplicate rows.
@@ -28,7 +29,7 @@ export function tableSession(
       view.state.doc !== doc ||
       doc.sliceString(from, from + source.length) !== source
     )
-      throw Error(conflict);
+      throw Error(l(conflict));
   };
   check();
   const originalGrid = parseGrid(original, table);
@@ -64,7 +65,7 @@ export function tableSession(
           ? [isolateHistory.of('full'), imageInsert.of(image)]
           : isolateHistory.of('full'),
     });
-    if (view.state.doc === doc) throw Error(rejected);
+    if (view.state.doc === doc) throw Error(l(rejected));
     doc = view.state.doc;
     source = next;
     redos = 0;
@@ -87,7 +88,7 @@ export function tableSession(
     },
     save(grid: Grid, cell?: string, image?: PreparedImage) {
       const next = serialize(grid);
-      if (next.length > 256000) throw Error(unsupported);
+      if (next.length > 256000) throw Error(l(unsupported));
       const parsed = parseGrid(next);
       if (
         parsed.rows.length !== grid.rows.length ||
@@ -103,9 +104,7 @@ export function tableSession(
           }),
         )
       )
-        throw Error(
-          'Diese Eingabe ändert die Markdown-Formatierung. Bitte in Markdown bearbeiten.',
-        );
+        throw Error(l('This input changes Markdown formatting. Edit in Markdown.'));
       write(next, cell, image);
       if (!cell) {
         for (const row of grid.rows) for (const c of row) if (c.links) protectedCells.set(c.raw, c);
@@ -119,7 +118,7 @@ export function tableSession(
         state: view.state,
         dispatch: (tr) => {
           const text = tr.state.sliceDoc();
-          if (!text.startsWith(before) || !text.endsWith(after)) throw Error(conflict);
+          if (!text.startsWith(before) || !text.endsWith(after)) throw Error(l(conflict));
           const next = text.slice(from, text.length - after.length);
           grid = parseGrid(next);
           for (const cell of grid.rows.flat()) {
@@ -127,7 +126,7 @@ export function tableSession(
             if (original) Object.assign(cell, original);
           }
           view.dispatch(tr);
-          if (view.state.doc !== tr.state.doc) throw Error(rejected);
+          if (view.state.doc !== tr.state.doc) throw Error(l(rejected));
           source = next;
           doc = view.state.doc;
           lastCell = '';

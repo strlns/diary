@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import assert from 'node:assert/strict';
 
-import { assemble } from '../bin/build.mjs';
+import { assemble, timeouts } from '../bin/build.mjs';
 import { deployment, privateRoot } from '../bin/deploy-config.mjs';
 
 const output = 'dist/apache';
@@ -42,6 +42,13 @@ for (const invalid of [
 ]) {
   assert.throws(() => deployment(false, config({ ...url, ...invalid })));
 }
+const durations = { DIARY_VAULT_IDLE_SECONDS: '3456', DIARY_LOGIN_MAX_SECONDS: '543210' };
+for (const value of ['0', '2592001', '-1', '1.5', '3600\nSetEnv OTHER 1', '']) {
+  assert.throws(
+    () => timeouts(config({ DIARY_VAULT_IDLE_SECONDS: value })),
+    /DIARY_VAULT_IDLE_SECONDS/,
+  );
+}
 const tmp = mkdtempSync(join(tmpdir(), 'diary-deploy-'));
 try {
   verifyPackage(tmp);
@@ -57,7 +64,7 @@ function verifyPackage(tmp) {
       [notice],
     );
   }
-  assertOnlyLicenseMarkdown(assemble(tmp, join(output, privateRoot, 'vendor')));
+  assertOnlyLicenseMarkdown(assemble(tmp, join(output, privateRoot, 'vendor'), config(durations)));
   assertOnlyLicenseMarkdown(readdirSync(tmp, { recursive: true }));
   const home = join(tmp, privateRoot);
   const vendor = join(home, 'vendor');
@@ -77,6 +84,18 @@ function verifyPackage(tmp) {
   const root = join(tmp, 'httpdocs');
   assert.ok(!existsSync(join(root, '.htaccess')) && existsSync(join(root, 'diary/.htaccess')));
   assert.ok(!existsSync(join(root, 'diary/src')));
+  const apache = readFileSync(join(root, 'diary/.htaccess'), 'utf8');
+  for (const [key, value] of Object.entries(durations)) {
+    assert.ok(apache.includes('SetEnv ' + key + ' ' + value + '\n'));
+  }
+  const defaults = JSON.parse(
+    execFileSync(
+      'php',
+      ['-r', 'echo json_encode(require $argv[1]);', join(home, 'src/timeouts.php')],
+      { encoding: 'utf8' },
+    ),
+  );
+  assert.deepEqual(defaults, { DIARY_VAULT_IDLE_SECONDS: 3456, DIARY_LOGIN_MAX_SECONDS: 543210 });
   const assets = join(root, 'diary/assets');
   const chunks = readdirSync(assets).filter((name) => name.endsWith('.js') && name !== 'app.js');
   assert.ok(chunks.some((name) => /^milkdown(?:Visual)?-/.test(name)));
@@ -124,7 +143,12 @@ function verifyPackage(tmp) {
   assert.ok(!existsSync(join(root, 'diary/router.php')));
   const php = (args, dir = '', input = '') =>
     execFileSync('php', args, {
-      env: { ...process.env, DIARY_DATA_DIR: dir },
+      env: {
+        ...process.env,
+        DIARY_DATA_DIR: dir,
+        DIARY_VAULT_IDLE_SECONDS: undefined,
+        DIARY_LOGIN_MAX_SECONDS: undefined,
+      },
       encoding: 'utf8',
       input,
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -149,6 +173,7 @@ function verifyPackage(tmp) {
   assert.match(start(root, '', '/diary/api/vault'), /"error"/);
   assert.ok(!existsSync(join(data, 'sessions')));
   assert.ok(!existsSync(join(data, 'server.sqlite')));
+  assert.match(start(), /data-vault-idle="3456"/);
   assert.match(start(), /data-release=/);
   assert.match(start(root, '', '/diary/', 'proxy'), /data-release=/);
   assert.equal(start(root, '', '/diary/license'), readFileSync('LICENSE', 'utf8'));

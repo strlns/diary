@@ -1,8 +1,10 @@
+import { l } from '../i18n.ts';
 import type { AccountProfile } from '../Profile';
 import type { DefaultEditor, MarkdownMode } from '../editor/MarkdownTabs';
 import { ResizeHandle } from '../ResizeHandle';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
+  BookOpen,
   Expand,
   Shrink,
   ChevronLeft,
@@ -17,10 +19,15 @@ import type { NoteTarget } from '../noteLinks';
 
 import { Backlinks } from '../References';
 import { YearDay } from './YearDay';
-import { Calendar } from './Calendar';
+import { Calendar, type CalendarMode } from './Calendar';
 import { iso, offset, date, format, calendarWeek } from '../calendarDates';
 
 type Props = {
+  calendarMode: CalendarMode;
+  chooseCalendarMode: (mode: CalendarMode) => void;
+  spreadAvailable: boolean;
+  spread: boolean;
+  setSpread: (active: boolean) => void;
   chooseNote: (id: number) => void;
   large: boolean;
   enlarge: (active: boolean) => void;
@@ -44,6 +51,11 @@ type Props = {
   rememberMode: (mode: MarkdownMode) => void;
 };
 export function Journal({
+  calendarMode,
+  chooseCalendarMode,
+  spreadAvailable,
+  spread,
+  setSpread,
   large,
   enlarge,
   chooseNote,
@@ -123,17 +135,19 @@ export function Journal({
         e.preventDefault();
         const n = e.key === 'ArrowLeft' ? -1 : 1;
         if (e.shiftKey) shift(n);
-        else jump(offset(day, n));
+        else jump(offset(day, spread && !overview ? 2 * n : n));
       }
       if (e.key.toLowerCase() === 'h') jump(iso());
     }
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [day, month]);
+  }, [day, month, spread, overview]);
 
   const backlinks = <Backlinks book={book} target={day} note={chooseNote} openDay={openDay} />;
   const calendar = (
     <Calendar
+      selectedMode={calendarMode}
+      choose={chooseCalendarMode}
       backlinks={backlinks}
       book={book}
       month={month}
@@ -150,7 +164,79 @@ export function Journal({
     />
   );
   if (overview) return calendar;
-  const toggleLabel = large ? 'Großansicht schließen' : 'Tagesnotizen vergrößern';
+  function editor(value: string) {
+    return (
+      <JournalMarkdown
+        inputId={value === day ? 'journal-markdown' : 'journal-next'}
+        book={book}
+        csrf={csrf}
+        day={value}
+        openNote={openNote}
+        openDay={openDay}
+        account={account}
+        defaultEditor={defaultEditor}
+        readOnly={readOlderEntries && value < offset(today, -2)}
+        initialMode={value === day ? initialMode : undefined}
+        rememberMode={value === day ? rememberMode : () => {}}
+      />
+    );
+  }
+  const toggleSpread = spreadAvailable && (
+    <button
+      class="icon"
+      aria-label={l('Two-day view')}
+      aria-pressed={spread}
+      onClick={() => setSpread(!spread)}
+    >
+      <BookOpen />
+    </button>
+  );
+  if (spread) {
+    const next = day === '9999-12-31' ? undefined : offset(day, 1);
+    return (
+      <div class="journal large spread">
+        <div class="row spread-controls">
+          {toggleSpread}
+          <button
+            class="icon"
+            disabled={day <= '1000-01-02'}
+            aria-label={l('Previous two days')}
+            onClick={() => jump(offset(day, -2))}
+          >
+            <ChevronLeft />
+          </button>
+          <button onClick={() => jump(today)}>{l('Today')}</button>
+          <button
+            class="icon"
+            disabled={day >= '9999-12-30'}
+            aria-label={l('Next two days')}
+            onClick={() => jump(offset(day, 2))}
+          >
+            <ChevronRight />
+          </button>
+        </div>
+        {(next ? [day, next] : [day]).map((value) => (
+          <section class="entry" key={value} aria-label={value}>
+            <header class="row heading">
+              <h1>
+                <label htmlFor={value === day ? 'journal-markdown' : 'journal-next'}>
+                  {value === today && l('Today · ')}
+                  {format(value, {
+                    weekday: 'short',
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric',
+                  })}
+                </label>
+              </h1>
+            </header>
+            {editor(value)}
+          </section>
+        ))}
+      </div>
+    );
+  }
+  const toggleLabel = large ? l('Close expanded view') : l('Expand daily notes');
   return (
     <div class={large ? 'journal large' : 'journal'}>
       {calendar}
@@ -163,10 +249,12 @@ export function Journal({
               <span class="heading-year"> {day.slice(0, 4)}</span>
             </h1>
             <small>
-              {day === today ? 'Heute · ' : ''}
-              <label htmlFor="journal-markdown">Tagesnotizen</label> · KW&nbsp;{calendarWeek(day)}
+              {day === today ? l('Today · ') : ''}
+              <label htmlFor="journal-markdown">{l('Daily notes')}</label> {l('· W ')}
+              {calendarWeek(day)}
             </small>
           </div>
+          {toggleSpread}
           <YearDay day={day} />
           <button
             class="icon enlarge"
@@ -179,25 +267,14 @@ export function Journal({
           >
             {large ? <Shrink /> : <Expand />}
           </button>
-          <button class="icon" aria-label="Voriger Tag" onClick={() => jump(offset(day, -1))}>
+          <button class="icon" aria-label={l('Previous day')} onClick={() => jump(offset(day, -1))}>
             <ChevronLeft />
           </button>
-          <button class="icon" aria-label="Nächster Tag" onClick={() => jump(offset(day, 1))}>
+          <button class="icon" aria-label={l('Next day')} onClick={() => jump(offset(day, 1))}>
             <ChevronRight />
           </button>
         </header>
-        <JournalMarkdown
-          book={book}
-          csrf={csrf}
-          day={day}
-          openNote={openNote}
-          openDay={openDay}
-          account={account}
-          defaultEditor={defaultEditor}
-          readOnly={readOnly}
-          initialMode={initialMode}
-          rememberMode={rememberMode}
-        />
+        {editor(day)}
         {backlinks}
         {config
           .filter((f) => !f.archived)
@@ -213,7 +290,7 @@ export function Journal({
                   readOnly={readOnly}
                   autoComplete="off"
                   rows={2}
-                  placeholder="Text eintragen …"
+                  placeholder={l('Enter text …')}
                   value={value}
                   onInput={(e) => book.answer(day, f, e.currentTarget.value)}
                 />
@@ -226,9 +303,9 @@ export function Journal({
                 </span>
                 <div class="options">
                   {[
-                    ['', 'Offen'],
-                    ['yes', 'Ja'],
-                    ['no', 'Nein'],
+                    ['', l('Open')],
+                    ['yes', l('Yes')],
+                    ['no', l('No')],
                   ].map(([v, label]) => (
                     <button
                       disabled={readOnly}
@@ -248,18 +325,22 @@ export function Journal({
             <div class="archived">
               <small>{f.name} · archiviert</small>
               <p>
-                {f.kind === 'text' ? values.get(f.id) : values.get(f.id) === 'yes' ? 'Ja' : 'Nein'}
+                {f.kind === 'text'
+                  ? values.get(f.id)
+                  : values.get(f.id) === 'yes'
+                    ? l('Yes')
+                    : l('No')}
               </p>
             </div>
           ))}
         <div class="row wrap">
           <button class="plain" onClick={notes}>
             <AlignLeft />
-            Zu den Notizen
+            {l('Go to notes')}
           </button>
           <button class="plain" onClick={fields}>
             <SlidersHorizontal />
-            Felder anpassen
+            {l('Customize fields')}
           </button>
         </div>
       </section>

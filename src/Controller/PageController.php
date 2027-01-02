@@ -32,7 +32,7 @@ final class PageController
             (string) file_get_contents($this->root . '/templates/app.html'),
             [
                 '{{styleNonce}}' => $this->nonce,
-                '{{vaultIdle}}' => (string) \diary_timeout('DIARY_VAULT_IDLE_SECONDS', 600),
+                '{{vaultIdle}}' => (string) \diary_timeout('DIARY_VAULT_IDLE_SECONDS'),
                 '{{release}}' => $release,
                 '{{boot}}' => $metadata['boot'],
                 '{{css}}' => $metadata['css'],

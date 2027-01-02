@@ -9,7 +9,10 @@ import { tableCell } from './noteTable';
 
 export function dateTrigger(prefix: string) {
   return (
-    dateFragment.exec(prefix) || /(?:^|[\s|(])(heute|gestern|morgen|übermorgen)$/i.exec(prefix)
+    dateFragment.exec(prefix) ||
+    /(?:^|[\s|(])(heute|gestern|morgen|übermorgen|today|yesterday|day after tomorrow|tomorrow)$/i.exec(
+      prefix,
+    )
   );
 }
 
@@ -49,11 +52,14 @@ export function dateHintAt(state: EditorState) {
     }
   }
   const fragment = match[1];
-  const options = /^(heute|gestern|morgen|übermorgen)$/i.test(fragment)
-    ? dateChoices(fragment)
-        .slice(0, 3)
-        .map((choice) => choice.date)
-    : dateOptions(fragment, previous);
+  const options =
+    /^(heute|gestern|morgen|übermorgen|today|yesterday|day after tomorrow|tomorrow)$/i.test(
+      fragment,
+    )
+      ? dateChoices(fragment)
+          .slice(0, 3)
+          .map((choice) => choice.date)
+      : dateOptions(fragment, previous);
   if (options.length)
     return {
       pos: head,

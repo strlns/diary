@@ -1,6 +1,9 @@
+import { Lightbox } from '../Lightbox';
+import { OverflowText } from '../OverflowText';
+import { l, language } from '../i18n.ts';
 import { useListSearch } from '../lists';
 import { imageGrip } from '../editor/imageGrip';
-import { imageMarkdown } from '../imageMarkdown';
+import { imageMarkdown, type ImageSize } from '../imageMarkdown';
 import { NoteTitle } from './NoteTitle';
 import { Backlinks, linkedNote } from '../References';
 import { TextPreview } from '../TextPreview';
@@ -25,6 +28,8 @@ import {
   Pin,
   BookMarked,
   ChevronDown,
+  ArrowUp,
+  ArrowDown,
   Download,
   Scaling,
   ImageIcon,
@@ -39,8 +44,17 @@ import type { Book, Note } from '../database';
 import { NoteEditor, type EditorImages } from './NoteEditor';
 import { markdown } from '../markdown';
 import { message, saveFile } from '../common';
-import { directory, NoteList, FolderList, titleOrder } from './NoteBrowser';
+import {
+  directory,
+  NoteList,
+  FolderList,
+  titleOrder,
+  NoteDate,
+  noteSorts,
+  type NoteSort,
+} from './NoteBrowser';
 import { noteDetails, NoteFields, validPath } from './NoteFields';
+import { DocumentImport } from './DocumentImport';
 import { markdownTitle, NoteImport, readMarkdownFile } from './NoteImport';
 import type { NoteTarget } from '../noteLinks';
 
@@ -82,14 +96,14 @@ function useTableEditors(
       table.before(slot);
       const button = document.createElement('button');
       button.type = 'button';
-      button.textContent = 'Tabelle bearbeiten';
+      button.textContent = l('Edit table');
       buttons.push(button);
       const reset = () => {
         render(null, slot);
         slot.replaceChildren(button);
         table.hidden = false;
         disable(false);
-        button.textContent = 'Tabelle bearbeiten';
+        button.textContent = l('Edit table');
       };
       slot.append(button);
       cleanup.push(() => {
@@ -98,9 +112,9 @@ function useTableEditors(
       });
       const fallback = (loadError = false) => {
         button.textContent = loadError
-          ? 'Tabelleneditor nicht verfügbar · In Markdown bearbeiten'
-          : 'In Markdown bearbeiten';
-        button.title = unsupported;
+          ? l('Table editor unavailable · Edit in Markdown')
+          : l('Edit in Markdown');
+        button.title = l(unsupported);
         button.onclick = () => {
           const view = source();
           if (!view || frozen.current !== undefined) return;
@@ -124,7 +138,7 @@ function useTableEditors(
           return;
         }
         disable(true);
-        button.textContent = 'Tabelle wird geladen …';
+        button.textContent = l('Loading table …');
         try {
           const kit = await import('../editor/milkdown');
           if (
@@ -167,7 +181,7 @@ function useTableEditors(
       active = false;
       cleanup.forEach((fn) => fn());
     };
-  }, [displayed]);
+  }, [displayed, language]);
   return displayed;
 }
 
@@ -198,7 +212,7 @@ export function NoteArticle({
   dragSize,
   visualPreview,
   inline,
-  empty = 'Diese Notiz ist leer.',
+  empty = l('This note is empty.'),
 }: {
   book?: Book;
   csrf?: string;
@@ -207,15 +221,16 @@ export function NoteArticle({
   openDay: (day: string) => void;
   article?: { current: HTMLElement | null };
   resize?: () => void;
-  dragSize?: (width: number) => void;
+  dragSize?: (size: Required<ImageSize>) => void;
   visualPreview?: boolean;
   inline?: boolean;
   empty?: string;
 }) {
   const local = useRef<HTMLElement>(null);
+  const [image, zoom] = useState<HTMLImageElement>();
   const host = article ?? local;
   const titles = book?.noteTitles();
-  const rendered = useMemo(() => markdown(body, (id) => titles?.get(id)), [body, titles]);
+  const rendered = useMemo(() => markdown(body, (id) => titles?.get(id)), [body, titles, language]);
   useLayoutEffect(() => {
     if (visualPreview)
       host.current
@@ -232,7 +247,7 @@ export function NoteArticle({
     const images = new Map(book.images().map((meta) => [meta.id, meta]));
     // Reserve all slots before the first asynchronous fetch, including later images.
     for (const slot of slots) {
-      const alt = slot.dataset.imageAlt ?? (slot.textContent || 'Bild');
+      const alt = slot.dataset.imageAlt ?? (slot.textContent || l('Image'));
       slot.dataset.imageAlt = alt;
       slot.classList.remove('image-unavailable');
       const width = Number(slot.dataset.width);
@@ -240,13 +255,14 @@ export function NoteArticle({
       const placeholder = document.createElement('span');
       placeholder.className = 'image-placeholder';
       placeholder.role = 'img';
-      placeholder.ariaLabel = alt + ' wird geladen';
+      placeholder.ariaLabel = alt + l(' is loading');
       slot.replaceChildren(placeholder);
       if (width && height) {
+        const scale = slot.closest('td,th') ? Math.min(1, 144 / Math.max(width, height)) : 1;
         const spacer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         spacer.classList.add('image-spacer');
-        spacer.setAttribute('width', String(width));
-        spacer.setAttribute('height', String(height));
+        spacer.setAttribute('width', String(width * scale));
+        spacer.setAttribute('height', String(height * scale));
         spacer.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
         spacer.setAttribute('aria-hidden', 'true');
         slot.classList.add('image-frame');
@@ -278,14 +294,26 @@ export function NoteArticle({
           img.onload = () => {
             if (!active) return;
             placeholder.remove();
-            if (height) {
+            if (!visualPreview && !inline && !resize && !dragSize && !slot.closest('a,button')) {
+              img.role = 'button';
+              img.tabIndex = 0;
+              img.ariaLabel = l('Enlarge image') + ' · ' + alt;
+              img.onclick = () => zoom(img);
+              img.onkeydown = (event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  zoom(img);
+                }
+              };
+            }
+            if (height && !width) {
               // One width keeps CSS max-width responsive and the intrinsic ratio intact.
               const scaled = (height * img.naturalWidth) / img.naturalHeight;
-              img.width = Math.max(1, Math.floor(Math.min(width || 4096, scaled)));
+              img.width = Math.max(1, Math.floor(Math.min(4096, scaled)));
             }
           };
           img.onerror = () => {
-            if (active) slot.textContent = alt + ' (nicht verfügbar)';
+            if (active) slot.textContent = alt + l(' (unavailable)');
           };
           img.src = urls.get(id)!;
           slot.append(img);
@@ -297,7 +325,7 @@ export function NoteArticle({
               <button
                 type="button"
                 class="image-resize"
-                aria-label="Anzeigegröße ändern"
+                aria-label={l('Change display size')}
                 onClick={resize}
               >
                 <Scaling size={16} />
@@ -308,7 +336,7 @@ export function NoteArticle({
         } catch {
           if (active) {
             slot.classList.add('image-unavailable');
-            slot.textContent = alt + ' (nicht verfügbar)';
+            slot.textContent = alt + l(' (unavailable)');
           }
         }
       }
@@ -334,14 +362,17 @@ export function NoteArticle({
       />
     );
   return (
-    <article
-      ref={host}
-      tabIndex={visualPreview ? undefined : 0}
-      onClick={follow}
-      {...(rendered.html ? { dangerouslySetInnerHTML: { __html: rendered.html } } : {})}
-    >
-      {!rendered.html && <p>{empty}</p>}
-    </article>
+    <>
+      <article
+        ref={host}
+        tabIndex={visualPreview ? undefined : 0}
+        onClick={follow}
+        {...(rendered.html ? { dangerouslySetInnerHTML: { __html: rendered.html } } : {})}
+      >
+        {!rendered.html && <p>{empty}</p>}
+      </article>
+      {image && <Lightbox image={image} close={() => zoom(undefined)} />}
+    </>
   );
 }
 
@@ -363,9 +394,9 @@ export function InlineVisualImage({
     () =>
       !image || table
         ? undefined
-        : (width: number) => {
+        : (size: Required<ImageSize>) => {
             try {
-              save(imageMarkdown(image.id, image.alt, { width }));
+              save(imageMarkdown(image.id, image.alt, size));
             } catch {
               openSize();
             }
@@ -411,7 +442,7 @@ function VisualNote(
     const view = source();
     const at = view && afterVisualBlock(view);
     if (!view || at === undefined) {
-      fail('Hier lässt sich kein Bild einfügen. Verwende MD bearbeiten.');
+      fail(l('Can’t insert an image here. Choose Edit Markdown.'));
       return;
     }
     return { view, at, doc: view.state.doc };
@@ -436,7 +467,7 @@ function VisualNote(
   return (
     <section
       class={'visual-note' + (over ? ' visual-drop' : '')}
-      aria-label="Visueller Modus"
+      aria-label={l('Visual mode')}
       onDragOver={(e) => {
         if (!e.dataTransfer?.types.includes('Files')) return;
         e.preventDefault();
@@ -469,7 +500,7 @@ function VisualNote(
         ref={input}
         type="file"
         accept="image/*"
-        aria-label="Bild für Visuell auswählen"
+        aria-label={l('Choose image for Visual mode')}
         onChange={(e) => {
           const files = Array.from(e.currentTarget.files ?? []);
           e.currentTarget.value = '';
@@ -477,7 +508,7 @@ function VisualNote(
           target.current = undefined;
         }}
       />
-      {images.busy && <small aria-live="polite">Bild wird verschlüsselt …</small>}
+      {images.busy && <small aria-live="polite">{l('Encrypting image …')}</small>}
       {(error || images.error) && <p role="alert">{error || images.error}</p>}
       <VisualEditor
         onReady={props.visualReady}
@@ -518,12 +549,12 @@ function VisualNote(
               resize={editableImage ? changeSize : undefined}
               dragSize={
                 editableImage
-                  ? (width) => {
+                  ? (size) => {
                       const block = locate(),
                         view = source();
                       if (!block || !view || view.state.sliceDoc(block.from, block.to) !== raw)
                         return;
-                      const insert = imageMarkdown(editableImage.id, editableImage.alt, { width });
+                      const insert = imageMarkdown(editableImage.id, editableImage.alt, size);
                       view.dispatch({ changes: { from: block.from, to: block.to, insert } });
                       reload();
                     }
@@ -564,11 +595,10 @@ function VisualNote(
             const view = source();
             const { from, to, text } = resizing.block;
             if (!view || view.state.doc !== resizing.doc || view.state.sliceDoc(from, to) !== text)
-              throw Error('Die Notiz hat sich geändert. Öffne die Anzeigegröße erneut.');
+              throw Error(l('The note has changed. Reopen the display size settings.'));
             if (insert === text) return;
             view.dispatch({ changes: { from, to, insert } });
-            if (view.state.doc === resizing.doc)
-              throw Error('Anzeigegröße konnte nicht gespeichert werden.');
+            if (view.state.doc === resizing.doc) throw Error(l('Couldn’t save the display size.'));
             reload();
           }}
         />
@@ -586,7 +616,7 @@ function PinButton({
   target: number | string;
   pinned: boolean;
 }) {
-  const title = (typeof target === 'number' ? 'Notiz' : 'Ordner') + ' anheften';
+  const title = typeof target === 'number' ? l('Pin note') : l('Pin folder');
   return (
     <button
       class="icon"
@@ -616,32 +646,31 @@ function RenameFolder({
     dialog.current?.showModal();
   }, []);
   return (
-    <dialog closedby="any" ref={dialog} aria-label="Ordner umbenennen" onClose={close}>
+    <dialog closedby="any" ref={dialog} aria-label={l('Rename folder')} onClose={close}>
       <form
         class="stack"
         onSubmit={(e) => {
           e.preventDefault();
           const next = String(new FormData(e.currentTarget).get('name') ?? '').trim();
           if (!validPath(next) || next.startsWith(name + '/'))
-            return fail('Gültigen Pfad außerhalb des eigenen Unterordners eingeben.');
+            return fail(l('Enter a valid path outside this folder’s own subfolders.'));
           if (next !== name && folders.includes(next))
-            return fail('Dieser Ordnername ist bereits vergeben.');
-          if (next !== name && !save(next))
-            return fail('Der Ordner konnte nicht umbenannt werden.');
+            return fail(l('This folder name is already in use.'));
+          if (next !== name && !save(next)) return fail(l('Couldn’t rename the folder.'));
           dialog.current?.close();
         }}
       >
         <label>
-          Ordnername
+          {l('Folder name')}
           <input name="name" required maxLength={100} defaultValue={name} />
         </label>
         {error && <p role="alert">{error}</p>}
         <div class="row wrap">
           <button type="submit" class="primary">
-            Umbenennen
+            {l('Rename')}
           </button>
           <button type="button" onClick={() => dialog.current?.close()}>
-            Abbrechen
+            {l('Cancel')}
           </button>
         </div>
       </form>
@@ -675,6 +704,8 @@ export function Notes({
   const notes = book.notes();
   const [query, search] = useState('');
   const [folder, filter] = useState<string>();
+  const [sort, setSort] = useState<NoteSort>('title');
+  const [descending, setDescending] = useState(false);
   const lastFolder = useRef<string>();
   const [renaming, renameFolder] = useState<string>();
   const [folded, fold] = useState(initialFolded ?? false);
@@ -718,15 +749,24 @@ export function Notes({
   }, [current?.id, current?.link_id, mode, folded]);
   const [importFiles, setImportFiles] = useState<File[]>();
   const importRequest = useRef(0);
+  const [documentFile, setDocumentFile] = useState<{
+    file: File;
+    request: number;
+    folder?: string;
+  }>();
+  function closeDocument() {
+    importRequest.current++;
+    setDocumentFile(undefined);
+  }
   const pins = book.pins();
-  const { matches, paths, folders } = directory(notes, pins, folder, query, true);
+  const { matches, paths, folders } = directory(notes, pins, folder, query, true, sort, descending);
   useEffect(() => {
     if (folder !== undefined && !paths.has(folder)) filter(undefined);
   }, [folder, notes]);
-  const folderSearch = useListSearch(folders, 'Ordner suchen', folder);
+  const folderSearch = useListSearch(folders, l('Search folders'), folder);
   const targetSearch = useListSearch(
     notes.map((n) => n.title),
-    'Zielnotiz suchen',
+    l('Find destination note'),
     notes.find((n) => String(n.id) === targetId)?.title,
   );
   function beginEdit(note: NoteForm) {
@@ -765,7 +805,7 @@ export function Notes({
   function open(link: NoteTarget) {
     const target = linkedNote(notes, link);
     if (target) openLinkedNote(target.id);
-    else fail('Die verknüpfte Notiz ist in diesem Tresor nicht vorhanden.');
+    else fail(l('The linked note isn’t in this vault.'));
   }
   function openLinkedNote(id: number) {
     select(id, undefined, defaultEditor, true);
@@ -795,8 +835,8 @@ export function Notes({
           <h2>
             <BookMarked />
             {matches.length === notes.length
-              ? notes.length + (notes.length === 1 ? ' Notiz' : ' Notizen')
-              : matches.length + ' von ' + notes.length}
+              ? notes.length + (notes.length === 1 ? l(' note') : l(' notes'))
+              : matches.length + l(' of ') + notes.length}
           </h2>
           <button
             class="plain"
@@ -805,34 +845,54 @@ export function Notes({
             onClick={() => fold(!folded)}
           >
             <BookMarked />
-            Liste ({matches.length})<ChevronDown />
+            {l('List (')}
+            {matches.length})<ChevronDown />
           </button>
           <button
             class="primary"
             onClick={() => beginEdit({ folder: folder ?? lastFolder.current })}
           >
             <Plus />
-            Neue Notiz
+            {l('New note')}
           </button>
         </div>
         <div id="note-register" class="stack">
-          <div class="row">
+          <div class="row note-search">
             <span class="control grow">
               <Search />
               <input
                 autoComplete="off"
                 type="search"
                 id="search"
-                aria-label="Notizen durchsuchen"
-                placeholder="Suchen …"
+                aria-label={l('Search notes')}
+                placeholder={l('Search …')}
                 value={query}
                 onInput={(e) => search(e.currentTarget.value)}
               />
             </span>
+            <label class="file html-file" title={l('Import HTML')}>
+              HTML
+              <input
+                type="file"
+                accept=".html,.htm,text/html"
+                disabled={!!edit}
+                aria-label={l('Import HTML')}
+                onChange={(e) => {
+                  const files = Array.from(e.currentTarget.files ?? []);
+                  e.currentTarget.value = '';
+                  if (files.length === 1)
+                    setDocumentFile({
+                      file: files[0],
+                      request: ++importRequest.current,
+                      folder: folder ?? lastFolder.current,
+                    });
+                }}
+              />
+            </label>
             <label class="file icon">
               <Upload />
               <input
-                aria-label="Markdown importieren"
+                aria-label={l('Import Markdown')}
                 type="file"
                 accept=".md,.markdown,text/markdown"
                 multiple
@@ -847,14 +907,14 @@ export function Notes({
             <div class="row note-folder-filter">
               {folderSearch.input}
               <select
-                aria-label="Ordner filtern"
+                aria-label={l('Filter folders')}
                 value={folder === undefined ? '' : 'f' + folder}
                 onChange={(e) =>
                   filter(e.currentTarget.value ? e.currentTarget.value.slice(1) : undefined)
                 }
               >
-                <option value="">Alle Ordner</option>
-                {notes.some((n) => !n.folder) && <option value="f">Ohne Ordner</option>}
+                <option value="">{l('All folders')}</option>
+                {notes.some((n) => !n.folder) && <option value="f">{l('No folder')}</option>}
                 {folders.filter(folderSearch.matches).map((f) => (
                   <option key={f} value={'f' + f}>
                     {pins.folders.has(f) ? '★ ' : ''}
@@ -869,7 +929,7 @@ export function Notes({
                 <button
                   type="button"
                   class="icon"
-                  aria-label="Ordner umbenennen"
+                  aria-label={l('Rename folder')}
                   onClick={() => renameFolder(folder)}
                 >
                   <Pencil size={16} />
@@ -890,6 +950,34 @@ export function Notes({
               }}
             />
           )}
+          <div class="row note-sort">
+            <label>
+              {l('Sort notes by')}
+              <select
+                value={sort}
+                onChange={(event) => {
+                  const next = event.currentTarget.value as NoteSort;
+                  setSort(next);
+                  setDescending(next === 'created_at' || next === 'updated_at');
+                }}
+              >
+                {Object.entries(noteSorts).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {l(label)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              class="icon"
+              aria-label={l('Descending order')}
+              aria-pressed={descending}
+              onClick={() => setDescending(!descending)}
+            >
+              {descending ? <ArrowDown /> : <ArrowUp />}
+            </button>
+          </div>
           <div class="directory">
             {folders.length > 0 && (
               <FolderList
@@ -898,6 +986,7 @@ export function Notes({
                 folder={folder}
                 filter={filter}
                 unfiled={paths.has('')}
+                nested
               />
             )}
             <NoteList
@@ -905,12 +994,32 @@ export function Notes({
               pins={pins}
               current={edit ? undefined : current?.id}
               select={(n) => select(n.id)}
-              empty={notes.length ? 'Keine Treffer' : 'Noch keine Notizen'}
+              empty={notes.length ? l('No results') : l('No notes yet')}
+              sort={sort}
+              descending={descending}
             />
           </div>
         </div>
         {!edit && !current && error && <p role="alert">{error}</p>}
       </section>
+      {documentFile && (
+        <DocumentImport
+          key={documentFile.request}
+          book={book}
+          file={documentFile.file}
+          folders={folders}
+          folder={documentFile.folder}
+          active={() => documentFile.request === importRequest.current}
+          close={closeDocument}
+          saved={(id, destination) => {
+            closeDocument();
+            select(id, destination, defaultEditor);
+            requestAnimationFrame(() =>
+              document.querySelector<HTMLElement>('.note-sheet .enlarge-note')?.focus(),
+            );
+          }}
+        />
+      )}
       {importFiles && (
         <NoteImport
           book={book}
@@ -943,7 +1052,7 @@ export function Notes({
             const form = new FormData(e.currentTarget);
             const target =
               moving && targetId ? notes.find((n) => String(n.id) === targetId) : undefined;
-            if (moving && targetId && !target) return fail('Bitte wähle das Ziel erneut aus.');
+            if (moving && targetId && !target) return fail(l('Select the destination again.'));
             let details;
             try {
               details = target ?? noteDetails(form, notes, edit.id);
@@ -975,14 +1084,16 @@ export function Notes({
             }
           }}
         >
-          <h2>
-            {moving ? 'Auswahl verschieben' : edit.id ? 'Metadaten bearbeiten' : 'Neue Notiz'}
-          </h2>
+          <h2>{moving ? l('Move selection') : edit.id ? l('Edit metadata') : l('New note')}</h2>
           {moving && (
             <div class="selection-preview">
-              <small>Aus „{moving.source.title}“ · wird beim Speichern verschoben</small>
+              <small>
+                {l('From “')}
+                {moving.source.title}
+                {l('” · Will move when saved')}
+              </small>
               <p>
-                Inhalt zu Beginn:{' '}
+                {l('Initial content:')}{' '}
                 <TextPreview
                   titles={book.noteTitles()}
                   source={moving.source.body.slice(
@@ -997,9 +1108,9 @@ export function Notes({
           {moving && targetSearch.input}
           {moving && (
             <label>
-              Zielnotiz
+              {l('Destination note')}
               <select value={targetId} onChange={(e) => setTargetId(e.currentTarget.value)}>
-                <option value="">Neue Notiz …</option>
+                <option value="">{l('New note …')}</option>
                 {notes
                   .filter((n) => n.id !== moving.source.id && targetSearch.matches(n.title))
                   .sort((a, b) => titleOrder.compare(a.title, b.title))
@@ -1014,7 +1125,7 @@ export function Notes({
           )}
           {error && <p role="alert">{error}</p>}
           {moving && targetId ? (
-            <small>Der Text wird am Ende der Zielnotiz angefügt.</small>
+            <small>{l('The text will be appended to the destination note.')}</small>
           ) : (
             <NoteFields
               folders={folders}
@@ -1026,11 +1137,11 @@ export function Notes({
           {moving && (
             <label class="row leave-link">
               <input type="checkbox" name="leaveLink" />
-              Link zur Zielnotiz hinterlassen
+              {l('Leave a link to the destination note')}
             </label>
           )}
           <div class="row">
-            <button class="primary">Speichern</button>
+            <button class="primary">{l('Save')}</button>
             <button
               type="button"
               onClick={() => {
@@ -1038,7 +1149,7 @@ export function Notes({
                 fail('');
               }}
             >
-              Abbrechen
+              {l('Cancel')}
             </button>
           </div>
         </form>
@@ -1049,23 +1160,19 @@ export function Notes({
             <NoteTitle note={current} book={book} fail={fail} />
             <button
               class="icon enlarge-note"
-              aria-label={large ? 'Großansicht schließen' : 'Notiz vergrößern'}
+              aria-label={large ? l('Close expanded view') : l('Expand note')}
               aria-pressed={large}
               onClick={() => expand(large ? undefined : current.id)}
             >
               {large ? <Shrink /> : <Expand />}
             </button>
             <PinButton book={book} target={current.id} pinned={pins.notes.has(current.id)} />
-            <button
-              class="icon"
-              aria-label="Metadaten bearbeiten"
-              onClick={() => beginEdit(current)}
-            >
+            <button class="icon" aria-label={l('Edit metadata')} onClick={() => beginEdit(current)}>
               <FileSliders />
             </button>
             <button
               class="icon"
-              aria-label="Markdown exportieren"
+              aria-label={l('Export Markdown')}
               onClick={() =>
                 saveFile(current.title.replace(/[^\p{L}\p{N} ._-]/gu, '_') + '.md', current.body)
               }
@@ -1074,9 +1181,9 @@ export function Notes({
             </button>
             <button
               class="icon"
-              aria-label="Notiz löschen"
+              aria-label={l('Delete note')}
               onClick={() => {
-                if (confirm('„' + current.title + '“ wirklich löschen?')) {
+                if (confirm(l('Delete “{title}” permanently?', { title: current.title }))) {
                   expand(undefined);
                   book.deleteNote(current);
                   showMode(defaultEditor);
@@ -1087,7 +1194,12 @@ export function Notes({
             </button>
           </div>
           {!edit && error && <p role="alert">{error}</p>}
-          <MarkdownTabs mode={mode} defaultEditor={defaultEditor} change={tabs.select} />
+          <MarkdownTabs
+            account={mode === 'read' ? account : undefined}
+            mode={mode}
+            defaultEditor={defaultEditor}
+            change={tabs.select}
+          />
           <NoteEditor
             account={account}
             write={() => showMode('source')}
@@ -1121,14 +1233,28 @@ export function Notes({
               );
             }}
           </NoteEditor>
+          <footer class="note-dates">
+            {current.folder && (
+              <span class="note-current-folder">
+                <OverflowText text={current.folder} />
+              </span>
+            )}
+            <span>
+              {l('Created')} <NoteDate value={current.created_at} detailed />
+            </span>
+            <span>
+              {l('Last modified')} <NoteDate value={current.updated_at} detailed />
+            </span>
+          </footer>
           <Backlinks book={book} target={current.id} note={openLinkedNote} openDay={openDay} />
         </section>
       ) : (
         !edit && (
           <section class="panel stack">
             <p>
-              Lege eine Notiz an oder importiere eine Markdown-Datei. Verknüpfe Notizen über die
-              Linkauswahl und öffne sie in der Leseansicht.
+              {l(
+                'Create a note or import a Markdown or HTML file. Use the link picker to connect notes and open them in reading view.',
+              )}
             </p>
           </section>
         )

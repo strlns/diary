@@ -1,3 +1,5 @@
+import { l } from '../i18n.ts';
+import { Checkbox } from '../Checkbox';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Book } from '../database';
 import { Plus, CalendarDays } from 'lucide-preact';
@@ -58,7 +60,7 @@ export function LinkDialog({
     if (kind === 'new') titleField.current?.focus();
     fail('');
   }, [kind]);
-  const heading = link.target ? 'Link bearbeiten' : 'Link einfügen';
+  const heading = link.target ? l('Edit link') : l('Insert link');
   function commit(value: string, noteTitle?: string) {
     // Native textarea insertion needs focus outside the modal.
     const element = dialog.current!;
@@ -72,20 +74,20 @@ export function LinkDialog({
   }
   function commitNote(id: string, title: string) {
     if (useTitle) return commit(noteLink(id), title);
-    if (!label.trim() || /[\r\n]/.test(label)) throw Error('Gib einen einzeiligen Linktext ein.');
+    if (!label.trim() || /[\r\n]/.test(label)) throw Error(l('Enter a single line of link text.'));
     commit('[' + linkLabel(label) + '](diary-note:' + id + ')', title);
   }
   function pick(id: number) {
     const selected = notes.find((n) => n.id === id);
     const target = selected && book.ensureLinkId(selected);
-    if (!target) throw Error('Wähle eine Notiz.');
+    if (!target) throw Error(l('Select a note.'));
     commitNote(target, selected.title);
   }
   function run(action: () => void) {
     try {
       action();
     } catch (e) {
-      fail(e instanceof Error ? e.message : 'Link konnte nicht geändert werden.');
+      fail(e instanceof Error ? e.message : l('Couldn’t change the link.'));
     }
   }
   return (
@@ -124,7 +126,7 @@ export function LinkDialog({
               }
             } else if (kind === 'day') {
               const date = calendarDate(day);
-              if (!date) throw Error('Wähle einen gültigen Kalendertag.');
+              if (!date) throw Error(l('Choose a valid calendar day.'));
               commit(
                 '[' +
                   (selectedDay(link.label) === day ? link.label : writtenDate(date)) +
@@ -135,7 +137,7 @@ export function LinkDialog({
             } else {
               const target = new URL(url);
               if (!['https:', 'http:'].includes(target.protocol))
-                throw Error('Verwende eine HTTP- oder HTTPS-Adresse.');
+                throw Error(l('Use an HTTP or HTTPS address.'));
               const address = target.href.replaceAll('(', '%28').replaceAll(')', '%29');
               commit('[' + linkLabel(label.trim() || address) + '](' + address + ')');
             }
@@ -144,26 +146,27 @@ export function LinkDialog({
       >
         <div class="row wrap">
           <h2 class="grow">{heading}</h2>
-          <select aria-label="Zieltyp" value={kind} onChange={(e) => choose(e.currentTarget.value)}>
-            <option value="note">Notiz</option>
-            <option value="new">Neue Notiz</option>
-            <option value="day">Kalendertag</option>
-            <option value="web">Webadresse</option>
+          <select
+            aria-label={l('Link type')}
+            value={kind}
+            onChange={(e) => choose(e.currentTarget.value)}
+          >
+            <option value="note">{l('Note')}</option>
+            <option value="new">{l('New note')}</option>
+            <option value="day">{l('Calendar day')}</option>
+            <option value="web">{l('Web address')}</option>
           </select>
         </div>
         {(kind === 'note' || kind === 'new') && (
           <>
-            <label class="row">
-              <input
-                type="checkbox"
-                checked={useTitle}
-                onChange={(e) => setUseTitle(e.currentTarget.checked)}
-              />
-              Notiztitel als Linktext verwenden
-            </label>
+            <Checkbox
+              label={l('Use note title as link text')}
+              checked={useTitle}
+              onChange={setUseTitle}
+            />
             {!useTitle && (
               <label>
-                Linktext
+                {l('Link text')}
                 <input value={label} onInput={(e) => setLabel(e.currentTarget.value)} />
               </label>
             )}
@@ -176,15 +179,15 @@ export function LinkDialog({
                 autoFocus
                 class="grow"
                 type="search"
-                aria-label="Notiz oder Kalendertag"
-                placeholder="Notiz oder Datum"
+                aria-label={l('Note or calendar day')}
+                placeholder={l('Note or date')}
                 value={query}
                 maxLength={160}
                 onInput={(e) => search(e.currentTarget.value)}
               />
               <button type="button" onClick={() => choose('new')}>
                 <Plus />
-                Neue Notiz
+                {l('New note')}
               </button>
             </div>
             {suggestion && (
@@ -208,7 +211,7 @@ export function LinkDialog({
                 pins={pins}
                 current={oldNote?.id}
                 select={(n) => run(() => pick(n.id))}
-                empty={notes.length ? 'Keine Treffer' : 'Noch keine Notizen'}
+                empty={notes.length ? l('No results') : l('No notes yet')}
               />
             </div>
           </>
@@ -222,14 +225,14 @@ export function LinkDialog({
               titleField={titleField}
             />
             <label>
-              Inhalt (Markdown, optional)
+              {l('Content (Markdown, optional)')}
               <textarea name="body" rows={4} />
             </label>
           </>
         )}
         {kind === 'day' && (
           <label>
-            Kalendertag
+            {l('Calendar day')}
             <input
               required
               type="date"
@@ -241,7 +244,7 @@ export function LinkDialog({
         {kind === 'web' && (
           <>
             <label>
-              Webadresse
+              {l('Web address')}
               <input
                 required
                 type="url"
@@ -250,7 +253,7 @@ export function LinkDialog({
               />
             </label>
             <label>
-              Linktext
+              {l('Link text')}
               <input value={label} onInput={(e) => setLabel(e.currentTarget.value)} />
             </label>
           </>
@@ -258,10 +261,10 @@ export function LinkDialog({
         {error && <p role="alert">{error}</p>}
         <div class="row wrap">
           <button type="submit" hidden={kind === 'note'} class="primary">
-            {kind === 'new' ? 'Anlegen und verlinken' : 'Link speichern'}
+            {kind === 'new' ? l('Create and link') : l('Save link')}
           </button>
           <button type="button" onClick={() => dialog.current?.close()}>
-            Abbrechen
+            {l('Cancel')}
           </button>
         </div>
       </form>

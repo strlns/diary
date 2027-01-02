@@ -1,3 +1,4 @@
+import { l } from '../i18n.ts';
 import { selectedDay } from '../noteDates';
 import { LinkDialog } from './LinkDialog';
 import type { VisualLink } from './VisualEditor';
@@ -18,8 +19,8 @@ import { afterVisualBlock, type VisualBlock } from './visualSource';
 
 type Range = { from: number; to: number };
 type Picker = { doc: EditorView['state']['doc']; range?: Range };
-const stale = 'Die Notiz hat sich geändert. Öffne das Werkzeug erneut.';
-const useMarkdown = 'Setze den Cursor in einfachen Text oder verwende MD bearbeiten.';
+const stale = 'The note has changed. Reopen the tool.';
+const useMarkdown = 'Place the cursor in plain text or choose Edit Markdown.';
 
 export function VisualDiaryTools({
   view,
@@ -77,7 +78,7 @@ export function VisualDiaryTools({
       : undefined;
   const cut = exact && selection.from !== selection.to ? selection : undefined;
   function valid(picker: Picker) {
-    if (view.state.doc !== picker.doc || !view.dom.isConnected) throw Error(stale);
+    if (view.state.doc !== picker.doc || !view.dom.isConnected) throw Error(l(stale));
   }
   function change(picker: Picker, range: Range, insert: string, onSaved: () => void) {
     valid(picker);
@@ -86,7 +87,7 @@ export function VisualDiaryTools({
       changes: { ...range, insert },
       selection: { anchor: range.from + insert.length },
     });
-    if (view.state.doc === picker.doc) throw Error('Änderung konnte nicht gespeichert werden.');
+    if (view.state.doc === picker.doc) throw Error(l('Couldn’t save the change.'));
     onSaved();
   }
   function run(action: () => void) {
@@ -103,7 +104,7 @@ export function VisualDiaryTools({
         <button
           type="button"
           class="icon link-tool"
-          aria-label="Link einfügen"
+          aria-label={l('Insert link')}
           aria-expanded={!!editing}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() =>
@@ -114,7 +115,7 @@ export function VisualDiaryTools({
                 edit({ link: selected, doc: view.state.doc });
                 return;
               }
-              if (!linkRange) throw Error(useMarkdown);
+              if (!linkRange) throw Error(l(useMarkdown));
               setCalendar(undefined);
               const label = doc.sliceString(linkRange.from, linkRange.to);
               const day = selectedDay(label);
@@ -130,7 +131,7 @@ export function VisualDiaryTools({
           <button
             type="button"
             class="icon"
-            aria-label="Datum einfügen"
+            aria-label={l('Insert date')}
             aria-expanded={!!calendar}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
@@ -144,7 +145,7 @@ export function VisualDiaryTools({
             <button
               type="button"
               class="icon"
-              aria-label="Bild einfügen"
+              aria-label={l('Insert image')}
               onMouseDown={(e) => e.preventDefault()}
               onClick={chooseImage}
             >
@@ -155,13 +156,13 @@ export function VisualDiaryTools({
             <button
               type="button"
               class="icon"
-              aria-label="Auswahl verschieben"
+              aria-label={l('Move selection')}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() =>
                 run(() => {
                   valid({ doc });
                   if (doc.sliceString(block.from, block.to) !== block.text)
-                    throw Error(useMarkdown);
+                    throw Error(l(useMarkdown));
                   move(cut.from, cut.to);
                 })
               }
@@ -173,7 +174,7 @@ export function VisualDiaryTools({
             type="button"
             class="icon"
             aria-haspopup="dialog"
-            aria-label={account.failed ? 'Profil erneut laden' : 'Editor-Einstellungen'}
+            aria-label={account.failed ? l('Reload profile') : l('Editor settings')}
             disabled={!account.ready && !account.failed}
             onClick={() => (account.failed ? account.reload() : configure(true))}
           >
@@ -215,7 +216,7 @@ export function VisualDiaryTools({
               valid(calendar);
               if (range) {
                 const at = afterVisualBlock(view, block);
-                if (at === undefined) throw Error(useMarkdown);
+                if (at === undefined) throw Error(l(useMarkdown));
                 change(
                   calendar,
                   { from: at, to: at },
@@ -227,7 +228,7 @@ export function VisualDiaryTools({
                   !calendar.range ||
                   doc.lineAt(calendar.range.from).number !== doc.lineAt(calendar.range.to).number
                 )
-                  throw Error(useMarkdown);
+                  throw Error(l(useMarkdown));
                 change(calendar, calendar.range, dates[0], close);
               }
             }}

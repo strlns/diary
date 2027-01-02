@@ -1,3 +1,4 @@
+import { l } from './i18n.ts';
 import { linkLabel, noteIdPattern } from './noteLinks';
 
 const dimension =
@@ -19,7 +20,7 @@ export function imageSize(source: string) {
   return { raw, size };
 }
 
-export function imageMarkdown(id: string, alt = 'Bild', size: ImageSize = {}) {
+export function imageMarkdown(id: string, alt = l('Image'), size: ImageSize = {}) {
   const values = (
     [
       ['width', size.width],
@@ -31,9 +32,7 @@ export function imageMarkdown(id: string, alt = 'Bild', size: ImageSize = {}) {
     /[\r\n]/.test(alt) ||
     values.some(([, n]) => !Number.isInteger(n) || n! < 1 || n! > 4096)
   ) {
-    throw Error(
-      'Bitte Bildmaße von 1 bis 4096 Pixeln und einen einzeiligen Alternativtext eingeben.',
-    );
+    throw Error(l('Enter dimensions from 1 to 4096 pixels and a single line of alt text.'));
   }
   const suffix = values.length ? '{' + values.map(([key, n]) => key + '=' + n).join(' ') + '}' : '';
   return '![' + linkLabel(alt) + '](diary-image:' + id + ')' + suffix;

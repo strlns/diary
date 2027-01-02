@@ -1,3 +1,4 @@
+import { l } from '../i18n.ts';
 import {
   insertCompletionText,
   pickedCompletion,
@@ -48,10 +49,10 @@ export function linkChoices(
   }));
 
   const day = allowNew && daySuggestion(query);
-  if (day) options.splice(exact ? 1 : 0, 0, { ...day, detail: 'Tagebuch' });
+  if (day) options.splice(exact ? 1 : 0, 0, { ...day, detail: l('Diary') });
   if (allowNew && create && !exact) {
     options.splice(options.length > 12 ? 5 : options.length, 0, {
-      label: term.trim() ? '„' + term.trim() + '“ anlegen …' : 'Neue Notiz …',
+      label: term.trim() ? l('Create “{title}” …', { title: term.trim() }) : l('New note …'),
       apply(_view, _completion, start, end) {
         create({ from: start, to: end, title: term.trim() });
       },
@@ -130,7 +131,7 @@ export function suggestions(
               label: next.text,
               apply,
               type: 'nextDay',
-              detail: next.pattern ? 'Rhythmus · Tab' : 'Folgetag · Tab',
+              detail: next.pattern ? l('Pattern · Tab') : l('Next day · Tab'),
             },
           ],
         };

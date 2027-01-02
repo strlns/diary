@@ -1,3 +1,5 @@
+import { Lightbox } from './Lightbox';
+import { l } from './i18n.ts';
 import { usePages } from './lists';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { Book } from './database';
@@ -15,6 +17,7 @@ function Picture({
   meta: ImageMeta;
   alt: string;
 }) {
+  const [image, zoom] = useState<HTMLImageElement>();
   const [src, set] = useState('');
   const [failed, fail] = useState(false);
   useEffect(() => {
@@ -36,9 +39,22 @@ function Picture({
     };
   }, [book, csrf, meta.id]);
   return failed ? (
-    <small>Bild nicht verfügbar</small>
+    <small>{l('Image unavailable')}</small>
   ) : (
-    <div class="picture">{src && <img src={src} alt={alt} />}</div>
+    <>
+      <div class="picture">
+        {src && (
+          <button
+            type="button"
+            aria-label={l('Enlarge image') + ' · ' + alt}
+            onClick={(e) => zoom(e.currentTarget.querySelector('img')!)}
+          >
+            <img src={src} alt={alt} />
+          </button>
+        )}
+      </div>
+      {image && <Lightbox image={image} close={() => zoom(undefined)} />}
+    </>
   );
 }
 
@@ -56,7 +72,7 @@ export function Gallery({ book, csrf, ...nav }: Navigation & { book: Book; csrf:
     });
     return map;
   }, [book]);
-  if (!images.length) return <p>Noch keine Bilder.</p>;
+  if (!images.length) return <p>{l('No images yet.')}</p>;
   return (
     <>
       {controls}
@@ -65,8 +81,8 @@ export function Gallery({ book, csrf, ...nav }: Navigation & { book: Book; csrf:
           const ref = refs.get(meta.id);
           return (
             <section class="panel stack" key={meta.id}>
-              <Picture book={book} csrf={csrf} meta={meta} alt={ref?.alt || 'Bild'} />
-              {ref ? <Origins items={ref.items} {...nav} /> : <small>Ohne Verweis</small>}
+              <Picture book={book} csrf={csrf} meta={meta} alt={ref?.alt || l('Image')} />
+              {ref ? <Origins items={ref.items} {...nav} /> : <small>{l('Unreferenced')}</small>}
             </section>
           );
         })}

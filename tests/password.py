@@ -80,7 +80,7 @@ with tempfile.TemporaryDirectory() as folder:
     db = sqlite3.connect(folder + '/server.sqlite')
     uid = db.execute('SELECT id FROM users').fetchone()[0]
     # Exercise both configured limits with synthetic session ages and no wall-clock waits.
-    def session_state(idle, age):
+    def session_state(idle, age, defaults=False, maximum=None):
         code = r"""
             require 'src/bootstrap.php';
             $db = new Diary\Storage();
@@ -92,14 +92,27 @@ with tempfile.TemporaryDirectory() as folder:
                 'csrf'=>'test', 'last_seen'=>time()-$argv[2], 'started'=>time()-$argv[3]]);
             $session->save();
             $_COOKIE['diary_session'] = $session->getId();
-            $response = (new Diary\Controller\ApiController(diary_timeout('DIARY_LOGIN_IDLE_SECONDS',7200), '/'))(
+            $response = (new Diary\Controller\ApiController(diary_timeout('DIARY_LOGIN_IDLE_SECONDS'), '/'))(
                 Symfony\Component\HttpFoundation\Request::create('/api/session', 'GET', [], $_COOKIE), 'session');
             echo $response->getContent();
         """
-        raw = subprocess.check_output(['php','-r',code,str(uid),str(idle),str(age)],
-            env=dict(env, DIARY_LOGIN_IDLE_SECONDS='120', DIARY_LOGIN_MAX_SECONDS='600'))
+        settings = env.copy()
+        for key in ('DIARY_LOGIN_IDLE_SECONDS', 'DIARY_LOGIN_MAX_SECONDS', 'DIARY_VAULT_IDLE_SECONDS'):
+            settings.pop(key, None)
+        if defaults:
+            code += " if (diary_timeout('DIARY_VAULT_IDLE_SECONDS') !== 3600) exit(1);"
+        else:
+            settings.update(DIARY_LOGIN_IDLE_SECONDS='120', DIARY_LOGIN_MAX_SECONDS='600')
+        if maximum is not None:
+            settings['DIARY_LOGIN_MAX_SECONDS'] = str(maximum)
+        raw = subprocess.check_output(['php','-r',code,str(uid),str(idle),str(age)], env=settings)
         return json.loads(raw)
 
+    week = 7 * 86400
+    assert week - 2 <= session_state(0, 0, defaults=True)['remainingSeconds'] <= week
+    assert 58 <= session_state(week - 60, week - 60, defaults=True)['remainingSeconds'] <= 60
+    assert session_state(1, week, defaults=True)['user'] is None
+    assert 58 <= session_state(week, week, defaults=True, maximum=week + 60)['remainingSeconds'] <= 60
     assert 58 <= session_state(60, 300)['remainingSeconds'] <= 60
     assert 28 <= session_state(30, 570)['remainingSeconds'] <= 30
     assert session_state(121, 300)['user'] is None

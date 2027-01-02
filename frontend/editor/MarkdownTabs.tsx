@@ -1,9 +1,13 @@
-import { useRef } from 'preact/hooks';
+import { l } from '../i18n.ts';
+import { Settings } from 'lucide-preact';
+import type { AccountProfile } from '../Profile';
+import { EditorSettings } from './EditorSettings';
+import { useState, useRef } from 'preact/hooks';
 
 export type MarkdownMode = 'read' | 'source' | 'visual';
 export type DefaultEditor = Exclude<MarkdownMode, 'read'>;
 
-const labels = { source: 'MD bearbeiten', visual: 'Visuell', read: 'Lesen' };
+const labels = { source: 'Edit Markdown', visual: 'Visual', read: 'Read' };
 const orders = {
   visual: ['visual', 'source', 'read'],
   source: ['source', 'visual', 'read'],
@@ -30,29 +34,46 @@ export function MarkdownTabs({
   mode,
   change,
   defaultEditor,
+  account,
   readOnly = false,
 }: {
   mode: MarkdownMode;
   change: (mode: MarkdownMode, tab: HTMLButtonElement) => void;
   defaultEditor: DefaultEditor;
+  account?: AccountProfile;
   readOnly?: boolean;
 }) {
+  const [settings, configure] = useState(false);
   return (
-    <div class="options note-tabs" role="group" aria-label="Markdown-Ansicht">
-      {orders[defaultEditor].map((tab) => (
-        <button
-          key={tab}
-          type="button"
-          aria-pressed={mode === tab}
-          title={tab === 'visual' ? 'Visuell (Beta)' : undefined}
-          disabled={readOnly && tab !== 'read'}
-          onClick={(e) => {
-            if (tab !== mode) change(tab, e.currentTarget);
-          }}
-        >
-          {labels[tab]}
-        </button>
-      ))}
-    </div>
+    <>
+      <div class="options note-tabs" role="group" aria-label={l('Markdown view')}>
+        {orders[defaultEditor].map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            aria-pressed={mode === tab}
+            title={tab === 'visual' ? l('Visual (Beta)') : undefined}
+            disabled={readOnly && tab !== 'read'}
+            onClick={(e) => {
+              if (tab !== mode) change(tab, e.currentTarget);
+            }}
+          >
+            {l(labels[tab])}
+          </button>
+        ))}
+        {account && (
+          <button
+            class="icon"
+            type="button"
+            disabled={!account.ready && !account.failed}
+            aria-label={account.failed ? l('Reload profile') : l('Editor settings')}
+            onClick={() => (account.failed ? account.reload() : configure(true))}
+          >
+            <Settings />
+          </button>
+        )}
+      </div>
+      {account && settings && <EditorSettings account={account} close={() => configure(false)} />}
+    </>
   );
 }

@@ -1,13 +1,21 @@
+import { l, language } from './i18n.ts';
 const weekdays = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const names = ['sonntag', 'montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag'];
 const longDays = names.map((name) => name[0].toUpperCase() + name.slice(1));
-const weekdayPattern = [...longDays, ...weekdays].join('|');
+const englishDays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const shortDays = englishDays.map((name) => name.slice(0, 3));
+const fullNames = [...longDays, ...englishDays];
+const weekdayPattern = [...fullNames, ...shortDays, ...weekdays].join('|');
+const fullIndex = (name: string) =>
+  fullNames.findIndex((day) => day.toLowerCase() === name.toLowerCase()) % 7;
 const dayIndex = (name: string) =>
-  weekdays.findIndex((day) => day.toLowerCase() === name.slice(0, 2).toLowerCase());
+  [...weekdays, ...shortDays, ...fullNames].findIndex(
+    (day) => day.toLowerCase() === name.toLowerCase(),
+  ) % 7;
 const pad = (n: number) => String(n).padStart(2, '0');
 
 export function writtenDate(date: Date, year = true, weekday = true) {
-  const prefix = weekday ? weekdays[date.getDay()] + ', ' : '';
+  const prefix = weekday ? (language === 'de' ? weekdays : shortDays)[date.getDay()] + ', ' : '';
   return (
     prefix +
     pad(date.getDate()) +
@@ -19,7 +27,11 @@ export function writtenDate(date: Date, year = true, weekday = true) {
 }
 
 export function relativeDates(today = new Date()) {
-  return ['heute', 'morgen', 'übermorgen', 'gestern'].map((name, i) => {
+  return (
+    language === 'de'
+      ? ['heute', 'morgen', 'übermorgen', 'gestern']
+      : ['today', 'tomorrow', 'day after tomorrow', 'yesterday']
+  ).map((name, i) => {
     const date = new Date(
       today.getFullYear(),
       today.getMonth(),
@@ -49,7 +61,18 @@ export function daysBetween(a: Date, b: Date) {
 }
 
 function weekdayLike(sample: string, index: number) {
-  const name = (sample.length > 2 ? longDays : weekdays)[index];
+  const english = englishDays.some(
+    (day) => day.toLowerCase().startsWith(sample.toLowerCase()) && sample.length >= 3,
+  );
+  const name = (
+    english
+      ? sample.length === 3
+        ? shortDays
+        : englishDays
+      : sample.length > 2
+        ? longDays
+        : weekdays
+  )[index];
   return sample === sample.toUpperCase()
     ? name.toUpperCase()
     : sample === sample.toLowerCase()
@@ -205,14 +228,17 @@ export function dateChoices(input: string, today = new Date()) {
   const options = relativeDates(today);
   for (let i = 1; i <= 7; i++) {
     const date = offset(i);
-    options.push({ name: names[date.getDay()], date: writtenDate(date) });
+    options.push({
+      name: language === 'de' ? names[date.getDay()] : englishDays[date.getDay()].toLowerCase(),
+      date: writtenDate(date),
+    });
   }
   return options.filter((o) => o.name.startsWith(term));
 }
 
 // A full weekday is unambiguous. Short names need a comma to avoid ordinary words like "so".
 export const dateFragment = new RegExp(
-  String.raw`(?:^|[\s|(])((?:${longDays.join('|')})|(?:${weekdayPattern})(?:, *| +(?=\d))(?:\d{1,2}(?:\.[\d.]{0,6})?)?|\d{1,2}\.[\d.]{0,6})$`,
+  String.raw`(?:^|[\s|(])((?:${fullNames.join('|')})|(?:${weekdayPattern})(?:, *| +(?=\d))(?:\d{1,2}(?:\.[\d.]{0,6})?)?|\d{1,2}\.[\d.]{0,6})$`,
   'i',
 );
 const partialDate = new RegExp(
@@ -226,7 +252,7 @@ const weekdayStart = new RegExp(String.raw`^(${weekdayPattern})(, *| +)(\d{0,2})
 export function completeDate(fragment: string, previous = '', today = new Date()) {
   const next = nextDate(previous, today);
   const start = weekdayStart.exec(fragment);
-  const index = start ? dayIndex(start[1]) : names.indexOf(fragment.toLowerCase());
+  const index = start ? dayIndex(start[1]) : fullIndex(fragment);
   if (index >= 0) {
     const earliest =
       next?.date ?? new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1, 12);
@@ -305,11 +331,11 @@ export function daySuggestion(term: string, today = new Date()) {
 export function dateRange(from: string, to: string, linked = false) {
   const date = calendarDate(from),
     end = calendarDate(to);
-  if (!date || !end) throw Error('Bitte gültige Daten wählen.');
-  if (end < date) throw Error('Das Ende liegt vor dem Beginn.');
+  if (!date || !end) throw Error(l('Choose valid dates.'));
+  if (end < date) throw Error(l('The end date is before the start date.'));
   const dates: string[] = [];
   while (date <= end) {
-    if (dates.length === 366) throw Error('Bitte höchstens 366 Tage auswählen.');
+    if (dates.length === 366) throw Error(l('Select up to 366 days.'));
     dates.push(linked ? dayLink(date) : writtenDate(date));
     date.setDate(date.getDate() + 1);
   }
@@ -323,7 +349,7 @@ export function dateOptions(fragment: string, previous = '', today = new Date())
     if (/^\d+\.\d+$/.test(fragment)) return [];
     const result = completeDate(fragment, previous, today);
     if (!result) return [];
-    const weekday = names.indexOf(fragment.toLowerCase());
+    const weekday = fullIndex(fragment);
     if (weekday < 0 || nextDate(previous, today)) return [result];
     const days = (today.getDay() - weekday + 7) % 7 || 7;
     const past = offsetDays(today, -days);
@@ -348,5 +374,7 @@ export function dateOptions(fragment: string, previous = '', today = new Date())
     const styled = sample.format(date);
     return styled === fragment ? [] : [styled];
   }
-  return partial ? [plain] : [plain, longDays[date.getDay()] + ', ' + plain];
+  return partial
+    ? [plain]
+    : [plain, (language === 'de' ? longDays : englishDays)[date.getDay()] + ', ' + plain];
 }

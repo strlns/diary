@@ -1,3 +1,4 @@
+import { l } from './i18n.ts';
 import { attachment } from './api';
 import type { Bytes } from './crypto';
 
@@ -9,12 +10,12 @@ const magic = encoder.encode('DIMG0001');
 const MiB = 1024 * 1024;
 export const quota = 128 * MiB;
 const maxImage = 4 * MiB;
-const invalid = 'Bild fehlt oder ist beschädigt.';
-const unsupported = 'Bitte ein einzelnes JPEG oder PNG ohne Animation auswählen.';
+const invalid = 'Missing or damaged image.';
+const unsupported = 'Choose one non-animated JPEG or PNG.';
 
 export function checkImages(images: ImageMeta[]) {
   if (images.length > 1024 || images.reduce((n, i) => n + i.size, 0) > quota) {
-    throw Error('Bildspeicher voll (128 MiB oder 1024 Bilder).');
+    throw Error(l('Image storage full (128 MiB or 1024 images).'));
   }
   for (const { id, size, digest, secret } of images) {
     if (
@@ -26,7 +27,7 @@ export function checkImages(images: ImageMeta[]) {
       secret.length !== 44 ||
       atob(secret).length !== 32
     )
-      throw Error(invalid);
+      throw Error(l(invalid));
   }
 }
 
@@ -35,7 +36,7 @@ function raster(bytes: Bytes, output = false) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
   function checked(type: string, w: number, h: number) {
     if (!w || !h || w * h > 32_000_000 || Math.max(w, h) > (output ? 2048 : 16384)) {
-      throw Error('Bild zu groß. Maximal 32 Megapixel und 16.384 Pixel pro Seite.');
+      throw Error(l('Image too large. Maximum 32 megapixels and 16,384 pixels per side.'));
     }
     return type;
   }
@@ -47,7 +48,7 @@ function raster(bytes: Bytes, output = false) {
     view.getUint32(12) === 0x49484452
   ) {
     for (let p = 33; p + 12 <= bytes.length; p += 12 + view.getUint32(p)) {
-      if (view.getUint32(p + 4) === 0x6163544c) throw Error(unsupported); // acTL
+      if (view.getUint32(p + 4) === 0x6163544c) throw Error(l(unsupported)); // acTL
     }
     return checked('image/png', view.getUint32(16), view.getUint32(20));
   }
@@ -64,15 +65,15 @@ function raster(bytes: Bytes, output = false) {
       p += length;
     }
   }
-  throw Error(unsupported);
+  throw Error(l(unsupported));
 }
 
 export async function resize(file: File, profile = false) {
-  if (file.size > 16 * MiB) throw Error('Bild größer als 16 MiB.');
+  if (file.size > 16 * MiB) throw Error(l('Image exceeds 16 MiB.'));
   const bytes = new Uint8Array(await file.arrayBuffer());
   const type = raster(bytes);
   const bitmap = await createImageBitmap(new Blob([bytes], { type })).catch(() => {
-    throw Error(unsupported);
+    throw Error(l(unsupported));
   });
   const canvas = document.createElement('canvas');
   try {
@@ -96,7 +97,7 @@ export async function resize(file: File, profile = false) {
           dimensions: { width: canvas.width, height: canvas.height },
         };
     }
-    throw Error('Bild konnte nicht verkleinert werden.');
+    throw Error(l('Couldn’t resize the image.'));
   } finally {
     bitmap.close();
     canvas.width = canvas.height = 0;
@@ -139,7 +140,7 @@ export async function checkCipher(ref: ImageRef, data: Bytes) {
     !magic.every((v, i) => data[i] === v) ||
     (await digest(data)) !== ref.digest
   )
-    throw Error(invalid);
+    throw Error(l(invalid));
 }
 
 export async function decodeImage(meta: ImageMeta, data: Bytes) {
@@ -148,7 +149,7 @@ export async function decodeImage(meta: ImageMeta, data: Bytes) {
   const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
   const plain = new Uint8Array(
     await crypto.subtle.decrypt(params(meta.id, data), key, data.subarray(20)).catch(() => {
-      throw Error(invalid);
+      throw Error(l(invalid));
     }),
   );
   return new Blob([plain], { type: raster(plain, true) });
@@ -162,7 +163,7 @@ export async function loadImage(csrf: string, id: string, pending: Pending[]) {
 export async function publish(csrf: string, images: ImageMeta[], pending: Pending[]) {
   for (const { id, data } of pending) {
     const meta = images.find((image) => image.id === id);
-    if (!meta) throw Error(invalid);
+    if (!meta) throw Error(l(invalid));
     const bytes = new Uint8Array(await data.arrayBuffer());
     await checkCipher(meta, bytes);
     await attachment(csrf, id, bytes);

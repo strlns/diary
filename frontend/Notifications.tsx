@@ -1,3 +1,4 @@
+import { l } from './i18n.ts';
 import { useLayoutEffect, useState } from 'preact/hooks';
 import { ChevronDown, ChevronUp, CircleAlert, CircleCheck, Info, X } from 'lucide-preact';
 
@@ -54,10 +55,10 @@ export function Notifications({ items, close }: ReturnType<typeof useNotificatio
   const [folded, fold] = useState(false);
   if (!items.length) return null;
   return (
-    <section class="notifications" aria-label="Benachrichtigungen">
+    <section class="notifications" aria-label={l('Notifications')}>
       <button class="notice-toggle" aria-expanded={!folded} onClick={() => fold(!folded)}>
         {folded ? <ChevronUp /> : <ChevronDown />}
-        {folded ? 'Meldungen (' + items.length + ')' : 'Einklappen'}
+        {folded ? l('Notifications (') + items.length + ')' : l('Collapse')}
       </button>
       {!folded &&
         items.map(({ id, title, detail, kind, progress, action }) => (
@@ -73,7 +74,7 @@ export function Notifications({ items, close }: ReturnType<typeof useNotificatio
               <strong class="grow" aria-live="polite">
                 {title}
               </strong>
-              <button class="icon" aria-label="Meldung ausblenden" onClick={() => close(id)}>
+              <button class="icon" aria-label={l('Dismiss notification')} onClick={() => close(id)}>
                 <X />
               </button>
             </div>

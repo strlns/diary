@@ -77,12 +77,14 @@ function caretReader() {
 
 export function JournalSource({
   book,
+  inputId,
   raw,
   body,
   save,
   read,
 }: {
   book: Book;
+  inputId: string;
   raw: RefObject<HTMLTextAreaElement>;
   body: string;
   save: (value: string) => boolean;
@@ -138,7 +140,7 @@ export function JournalSource({
       />
       <textarea
         ref={raw}
-        id="journal-markdown"
+        id={inputId}
         autoComplete="off"
         rows={4}
         value={body}

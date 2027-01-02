@@ -1,3 +1,4 @@
+import { l } from '../i18n.ts';
 import type { VisualLink } from '../editor/VisualEditor';
 import { LinkDialog } from '../editor/LinkDialog';
 import type { Book } from '../database';
@@ -23,18 +24,18 @@ import {
 } from 'lucide-preact';
 
 const tools = [
-  ['Überschrift 1', Heading1, '# '],
-  ['Überschrift 2', Heading2, '## '],
-  ['Fett', Bold, '**', '**'],
-  ['Kursiv', Italic, '*', '*'],
-  ['Durchstreichen', Strikethrough, '~~', '~~'],
-  ['Inline-Code', CodeXml, '`', '`'],
-  ['Zitat', Quote, '> '],
-  ['Liste', List, '- '],
-  ['Nummerierte Liste', ListOrdered, '1. '],
-  ['Aufgabenliste', ListChecks, '- [ ] '],
-  ['Link einfügen', Link2, '['],
-  ['Tabelle einfügen', Table2, '| ', ' |  |\n| --- | --- |\n|  |  |\n'],
+  ['Heading 1', Heading1, '# '],
+  ['Heading 2', Heading2, '## '],
+  ['Bold', Bold, '**', '**'],
+  ['Italic', Italic, '*', '*'],
+  ['Strikethrough', Strikethrough, '~~', '~~'],
+  ['Inline code', CodeXml, '`', '`'],
+  ['Quote', Quote, '> '],
+  ['List', List, '- '],
+  ['Numbered list', ListOrdered, '1. '],
+  ['Task list', ListChecks, '- [ ] '],
+  ['Insert link', Link2, '['],
+  ['Insert table', Table2, '| ', ' |  |\n| --- | --- |\n|  |  |\n'],
 ] as const;
 
 export function JournalTools({
@@ -86,14 +87,14 @@ export function JournalTools({
       <div
         class="tools journal-tools"
         role="group"
-        aria-label="Markdown-Werkzeuge"
+        aria-label={l('Markdown tools')}
         onMouseDown={(e) => e.preventDefault()}
       >
         {tools.map(([label, Icon, before, after]) => (
           <button
             type="button"
             class="icon"
-            aria-label={label}
+            aria-label={l(label)}
             onClick={() => insert(before, after)}
           >
             <Icon />
@@ -101,14 +102,14 @@ export function JournalTools({
         ))}
         {(
           [
-            ['Rückgängig', Undo2, 'undo'],
-            ['Wiederholen', Redo2, 'redo'],
+            ['Undo', Undo2, 'undo'],
+            ['Redo', Redo2, 'redo'],
           ] as const
         ).map(([label, Icon, command]) => (
           <button
             type="button"
             class="icon"
-            aria-label={label}
+            aria-label={l(label)}
             onClick={() => {
               input.current?.focus();
               document.execCommand(command);
@@ -128,8 +129,7 @@ export function JournalTools({
           }}
           save={(text) => {
             const el = input.current!;
-            if (el.value !== link.original)
-              throw Error('Auswahl geändert. Öffne den Dialog erneut.');
+            if (el.value !== link.original) throw Error(l('Selection changed. Reopen the dialog.'));
             el.focus();
             el.setSelectionRange(link.from, link.to);
             if (!document.execCommand('insertText', false, text)) {
@@ -140,7 +140,7 @@ export function JournalTools({
               el.value !==
               link.original.slice(0, link.from) + text + link.original.slice(link.to)
             )
-              throw Error('Link konnte nicht gespeichert werden.');
+              throw Error(l('Couldn’t save the link.'));
             setLink(undefined);
           }}
         />
@@ -157,7 +157,7 @@ export function JournalTools({
           insert={(dates, range) => {
             const el = input.current!;
             if (el.value.slice(calendar.from, calendar.to) !== calendar.label)
-              throw Error('Auswahl geändert. Markiere das Datum erneut.');
+              throw Error(l('Selection changed. Select the date again.'));
             el.focus();
             el.setSelectionRange(calendar.from, calendar.to);
             const text = range ? dates.join('\n') : dates[0];

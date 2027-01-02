@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-import { privateRoot } from './deploy-config.mjs';
+import { privateRoot, settings } from './deploy-config.mjs';
 import { execFileSync } from 'node:child_process';
 import {
+  appendFileSync,
   copyFileSync,
   cpSync,
   lstatSync,
@@ -20,8 +21,57 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = join(root, 'dist/apache');
 
+// Only the two validated durations may cross from the local environment into the package.
+export function timeouts(get = settings()) {
+  const values = JSON.parse(
+    execFileSync(
+      'php',
+      [
+        '-r',
+        'echo json_encode(require $argv[1], JSON_THROW_ON_ERROR);',
+        join(root, 'src/timeouts.php'),
+      ],
+      { encoding: 'utf8' },
+    ),
+  );
+  for (const key of Object.keys(values)) {
+    const value = get(key) ?? String(values[key]);
+    if (!/^[1-9]\d{0,6}$/.test(value) || Number(value) > 2592000)
+      throw Error(key + ' muss zwischen 1 und 2592000 Sekunden liegen.');
+    values[key] = Number(value);
+  }
+  return values;
+}
+
+function writeTimeouts(home, web, values) {
+  const entries = Object.entries(values);
+  // CLI maintenance and FPM without mod_env use the same release settings.
+  writeFileSync(
+    join(home, 'src/timeouts.php'),
+    [
+      '<?php',
+      'declare(strict_types=1);',
+      'return [',
+      ...entries.map(([key, seconds]) => `    '${key}' => ${seconds},`),
+      '];',
+      '',
+    ].join('\n'),
+  );
+  appendFileSync(
+    join(web, '.htaccess'),
+    [
+      '',
+      '<IfModule mod_env.c>',
+      ...entries.map(([key, seconds]) => `    SetEnv ${key} ${seconds}`),
+      '</IfModule>',
+      '',
+    ].join('\n'),
+  );
+}
+
 // The returned file list is also the deployment allowlist.
-export function assemble(target, composerDir) {
+export function assemble(target, composerDir, get = settings()) {
+  const durations = timeouts(get);
   const filesBuilt = [];
   const home = join(target, privateRoot);
   const web = join(target, 'httpdocs/diary');
@@ -92,6 +142,7 @@ export function assemble(target, composerDir) {
     )
       unlinkSync(join(assets, name));
   }
+  writeTimeouts(home, web, durations);
   const release = join(home, 'release.json');
   const metadata = execFileSync(
     'php',

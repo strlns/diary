@@ -1,3 +1,4 @@
+import { l } from '../i18n.ts';
 import { imageInsert } from '../editor/imageInsert';
 import type { AccountProfile } from '../Profile';
 import { ResizeHandle } from '../ResizeHandle';
@@ -30,6 +31,7 @@ export function JournalMarkdown({
   account,
   defaultEditor,
   readOnly,
+  inputId = 'journal-markdown',
   initialMode,
   rememberMode,
 }: {
@@ -41,6 +43,7 @@ export function JournalMarkdown({
   account: AccountProfile;
   defaultEditor: DefaultEditor;
   readOnly: boolean;
+  inputId?: string;
   initialMode?: MarkdownMode;
   rememberMode: (mode: MarkdownMode) => void;
 }) {
@@ -101,6 +104,7 @@ export function JournalMarkdown({
   return (
     <section class="journal-markdown">
       <MarkdownTabs
+        account={mode === 'visual' ? undefined : account}
         mode={mode}
         defaultEditor={defaultEditor}
         readOnly={readOnly}
@@ -110,6 +114,7 @@ export function JournalMarkdown({
       <div class="paper-content">
         {mode === 'source' && (
           <JournalSource
+            inputId={inputId}
             book={book}
             raw={raw}
             body={body}
@@ -124,7 +129,7 @@ export function JournalMarkdown({
             body={body}
             open={openNote}
             openDay={openDay}
-            empty="Keine Tagesnotizen."
+            empty={l('No daily notes.')}
           />
         )}
         {mode === 'visual' && (

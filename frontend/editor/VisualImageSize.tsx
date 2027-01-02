@@ -1,3 +1,4 @@
+import { l } from '../i18n.ts';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { imageMarkdown, type ImageSize } from '../imageMarkdown';
 import { message } from '../common';
@@ -20,7 +21,7 @@ export function VisualImageSize({
     dialog.current?.showModal();
   }, []);
   return (
-    <dialog closedby="any" ref={dialog} aria-label="Anzeigegröße ändern" onClose={close}>
+    <dialog closedby="any" ref={dialog} aria-label={l('Change display size')} onClose={close}>
       <form
         class="stack visual-image-size"
         onSubmit={(e) => {
@@ -41,16 +42,18 @@ export function VisualImageSize({
         }}
       >
         <p>
-          Breite und Höhe ändern die Darstellung in der Notiz. Die gespeicherte Bilddatei bleibt
-          unverändert. {table && 'Tabellenbilder sind höchstens 144 × 144 Pixel groß.'}
+          {l(
+            'Width and height only change how the image appears in your note. The saved file stays the same.',
+          )}{' '}
+          {table && l('Table images are limited to 144 × 144 pixels.')}
         </p>
         <label>
-          Alternativtext
+          {l('Alt text')}
           <input name="alt" defaultValue={image.alt} maxLength={1024} />
         </label>
         <div class="row wrap">
           <label>
-            Breite (px)
+            {l('Width (px)')}
             <input
               type="number"
               inputMode="numeric"
@@ -61,7 +64,7 @@ export function VisualImageSize({
             />
           </label>
           <label>
-            Höhe (px)
+            {l('Height (px)')}
             <input
               type="number"
               inputMode="numeric"
@@ -74,9 +77,9 @@ export function VisualImageSize({
         </div>
         {error && <p role="alert">{error}</p>}
         <div class="row wrap">
-          <button class="primary">Anzeigegröße speichern</button>
+          <button class="primary">{l('Save display size')}</button>
           <button type="button" onClick={close}>
-            Abbrechen
+            {l('Cancel')}
           </button>
         </div>
       </form>

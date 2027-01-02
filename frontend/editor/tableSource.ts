@@ -1,3 +1,4 @@
+import { l } from '../i18n.ts';
 import { standaloneImage } from './visualSource';
 import { cellParts, formattedText, blockPrefix, type Piece, type CellBlock } from './cellFormat';
 import { GFM, parser } from '@lezer/markdown';
@@ -20,7 +21,7 @@ export type Cell = {
 export type Grid = { rows: Cell[][]; rules: string[]; ends: string[] };
 export type Alignment = 'left' | 'center' | 'right';
 export type Operation = 'addRow' | 'addCol' | 'removeRow' | 'removeCol' | Alignment;
-export const unsupported = 'Diese Tabelle bitte in Markdown bearbeiten.';
+export const unsupported = 'Edit this table in Markdown.';
 
 export function alignment(rule: string) {
   const value = rule.trim();
@@ -73,7 +74,7 @@ export function parseGrid(value: string, table?: HTMLTableElement): Grid {
     node.prevSibling ||
     !lines.every((line) => line.startsWith('|'))
   )
-    throw Error(unsupported);
+    throw Error(l(unsupported));
   const rules = lines[1]
     .slice(1)
     .replace(/\|[ \t]*$/, '')
@@ -89,7 +90,7 @@ export function parseGrid(value: string, table?: HTMLTableElement): Grid {
     nodes.length + 1 !== lines.length ||
     rules.some((r) => !/^\s*:?-+:?\s*$/.test(r))
   )
-    throw Error(unsupported);
+    throw Error(l(unsupported));
   const token = marked.lexer(value)[0] as Tokens.Table;
   if (
     token?.type !== 'table' ||
@@ -97,12 +98,12 @@ export function parseGrid(value: string, table?: HTMLTableElement): Grid {
     token.header.length !== rules.length ||
     token.align.some((a, i) => a !== alignment(rules[i]))
   )
-    throw Error(unsupported);
+    throw Error(l(unsupported));
   const rows = nodes.map((row, i) => {
     const spans = cells(row);
     const parsed = i ? token.rows[i - 1] : token.header;
     if (spans.length !== rules.length || (table && table.rows[i]?.cells.length !== rules.length))
-      throw Error(unsupported);
+      throw Error(l(unsupported));
     return spans.map(({ from, to }, j) => {
       const raw = value.slice(from, to);
       const text = raw.trim();
@@ -120,7 +121,7 @@ export function parseGrid(value: string, table?: HTMLTableElement): Grid {
           start: raw.length - raw.trimStart().length,
           image: text,
         };
-      if (cell?.querySelector('[data-image]')) throw Error(unsupported);
+      if (cell?.querySelector('[data-image]')) throw Error(l(unsupported));
       const block = /^:diary-(ul|ol|quote): /.exec(text)?.[1] as CellBlock | undefined;
       const parts = !/[\\|]|\[\[|&(?:#\w+|\w+);/.test(text)
         ? cellParts(parsed[j].tokens)
@@ -154,7 +155,7 @@ export function parseGrid(value: string, table?: HTMLTableElement): Grid {
     });
   });
   const grid = { rows, rules, ends };
-  if (serialize(grid) !== value) throw Error(unsupported);
+  if (serialize(grid) !== value) throw Error(l(unsupported));
   return grid;
 }
 
@@ -175,7 +176,7 @@ export function restructure(grid: Grid, op: Operation, row: number, col: number)
       ends.splice(row + 2, 0, '|');
       break;
     case 'removeRow':
-      if (!row || rows.length <= 2) throw Error('Kopfzeile und eine Datenzeile bleiben erhalten.');
+      if (!row || rows.length <= 2) throw Error(l('Keep the header and at least one data row.'));
       rows.splice(row, 1);
       ends.splice(row + 1, 1);
       break;
@@ -184,7 +185,7 @@ export function restructure(grid: Grid, op: Operation, row: number, col: number)
       for (const r of rows) r.splice(col + 1, 0, blank());
       break;
     case 'removeCol':
-      if (rules.length === 1) throw Error('Eine Spalte muss erhalten bleiben.');
+      if (rules.length === 1) throw Error(l('Keep at least one column.'));
       rules.splice(col, 1);
       for (const r of rows) r.splice(col, 1);
       break;
@@ -203,9 +204,9 @@ export function changeCell(
   block?: CellBlock,
 ) {
   const old = grid.rows[i][j];
-  if (old.locked) throw Error('Formatierte Zellen bitte in Markdown bearbeiten.');
+  if (old.locked) throw Error(l('Edit formatted cells in Markdown.'));
   if (/[\r\n|\\]/.test(text))
-    throw Error('Mehrere Zeilen und Sonderzeichen bitte in Markdown einfügen.');
+    throw Error(l('Insert multiple lines and special characters in Markdown.'));
   const { raw, start } = old;
   const content = blockPrefix(block) + (parts ? formattedText(parts) : text);
   const oldLength =

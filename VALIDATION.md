@@ -132,7 +132,7 @@ composer audit --locked --format=json
 Zeitpunkt, Anwendungsstand, Versionen, Prüfsummen, Befehle und vollständige
 JSON-Ausgaben zusammen unter `tests/evidence/` mit neuem Datum ablegen.
 Bei fehlender Verbindung die Prüfung als offen vermerken. Die lokale
-Archivprüfung bleibt unabhängig davon möglich. Der [Auditbericht](SECURITY-AUDIT.md)
+Archivprüfung bleibt unabhängig davon möglich. Der [Auditbericht](concepts-archive/SECURITY-AUDIT.md)
 beschreibt den Umfang und die offenen Prüfungen am Hostingziel.
 
 ## Ordner, Passwörter und Offline-Build
@@ -140,7 +140,7 @@ beschreibt den Umfang und die offenen Prüfungen am Hostingziel.
 - Die Browserprüfungen benennen einen übergeordneten Ordner bei offenem Editor um, schreiben anschließend weiter und prüfen beide Pins nach erneutem Entsperren. Der Test für Notizlinks prüft auch den aktuellen Titel in den Tagesnotizen.
 - Die Datumstests prüfen die Grenze zwischen `1.1` und `1.1.`, die Position des visuellen Editors und die Auswahl der zweiten Variante im Markdown-Editor. Bei zwei identischen Kalenderlinks wird mit emuliertem Touch nur das zweite Ziel geändert. Die Textauswahl legt der Test programmatisch an.
 - Die Touch-Tests prüfen das Linkmenü auch bei unterdrücktem `click` auf dem Textlink sowie die Datumsaktion bei einer rückwärts markierten zweiten Datumsangabe weit unten im Text. Sie messen den Leistenrand während des Scrollens, den Seitenwechsel, Ausblenden und Wiedererscheinen sowie den DOM-Treffer vor einem Tap per Bildschirmkoordinaten. Zusätzlich werden internes Scrollen des Markdown-Textfelds und der Seitenwechsel am visuellen Cursor geprüft.
-- Der Test verändert Höhe und Versatz des Visual Viewport in Chrome mit Touch-Emulation, teilweise ohne Ereignis. Die native Tastaturanimation und eine Überdeckung durch das Kopiermenü bleiben auf iPhone und Android zu prüfen. [Geräteprüfung und Quellen](MOBILE-VORSCHLAEGE.md#abnahme-auf-physischen-geräten)
+- Der Test verändert Höhe und Versatz des Visual Viewport in Chrome mit Touch-Emulation, teilweise ohne Ereignis. Die native Tastaturanimation und eine Überdeckung durch das Kopiermenü bleiben auf iPhone und Android zu prüfen. [Geräteprüfung und Quellen](concepts-archive/MOBILE-VORSCHLAEGE.md#abnahme-auf-physischen-geräten)
 - Die Linktests in Chrome und Playwright-WebKit prüfen einen Tap ohne nachfolgenden Klick, eine programmatisch veränderte Auswahl während des Taps und eine Teilauswahl im zweiten von zwei gleichen Weblinks nach dem Scrollen. Ein Kalenderlink mit spitzen Klammern im Markdown bleibt auch in der geschützten Vorschau bearbeitbar. Die native Textauswahl und das Kopiermenü in Safari auf einem iPhone stehen zur Geräteprüfung aus.
 - Die Positionierung verwendet Browser-APIs und lokale Berechnungen. Der npm-Paketbestand ist unverändert. `npm run deps:check` und eine isolierte Installation mit leerem Cache über `npm ci --offline --ignore-scripts --no-audit` prüfen die lokalen Archive.
 - „workspace history“ prüft bei 390 Pixeln eine Kette aus Notiz, Tagesnotizen und Rückverweis. Sie prüft den Abstand der Zurück-Schaltfläche in beiden Details, Wechsel über die Modulleiste, Browser-Zurück und -Vorwärts, einen direkten Kalender-Hash und den Verlauf nach erneutem Entsperren.
@@ -497,3 +497,166 @@ Playwright-Fälle in `tests/ui.spec.ts` erzeugen Screenshots unter `test-results
 - „inline title“ prüft Speichern, Escape, doppelte Titel und einen 160 Zeichen langen Titel bei 375 Pixeln. „search nested folders“ verwendet 22 Ordnerebenen und prüft das Zurücksetzen der Vorbelegung beim Verlassen der Notizen.
 - „image drop at start“ verschiebt ein Bild vor den ersten Buchstaben einer Überschrift, zieht die Breite von 120 auf 180 Pixel und lädt die Notiz erneut. Der zweite Fall setzt einen 200 × 200 Pixel großen Rahmen zwischen zwei Buchstaben der Überschrift. Geprüft werden Zeilenhöhe und Bildbreite sowie ein langer Rückverweis in der Galerie.
 - „large directory“ importiert 85 Notizen und prüft den Seitenwechsel im Importbericht und in der Notizliste. Die Tastaturauswahl geht über die ersten 40 Vorschläge hinaus. Die verfeinerte Suche wird anschließend über das gespeicherte Linkziel geprüft.
+
+## Blättermodus und Schreibzeilen
+
+Im ersten Chrome-Lauf mit isoliertem PHP-Server bestanden 85 von 89 Tests. Zwei Erwartungen wurden an den Sitzungswechsel und die zusätzlichen Galerie-Schaltflächen angepasst. Der Schließen-Knopf der Großansicht verwendet einen nativen Titel, damit Escape sofort schließt. Die Messung im Textfeld übernimmt die Schriftattribute einzeln. Im gezielten Nachlauf bestanden alle sechs Tests einschließlich der vier zuvor fehlgeschlagenen Fälle.
+
+In der Abschlussprüfung vom 01.01.2027 bestanden die Offline-Installation, TypeScript, ESLint, Prettier, PHPStan, PHP-Formatierung, PHP-Syntax, der Produktionsbuild und alle 26 Node-Tests. Die lokalen Tests für das Apache-Paket, Apache mit HTTPS und PHP-FPM, SSH-Sitzungen, die Konto-CLI und die Login-Limits bestanden ebenfalls. Vite meldete die Größenwarnung für das Hauptbundle. PHP-CS-Fixer lief mit PHP 8.6.1 und warnte, dass diese Version über seiner offiziell unterstützten Spanne liegt.
+
+Im ersten Gesamtlauf der Abschlussprüfung bestanden in Chrome 159 mit frischen Testkonten 88 von 89 Playwright-Tests. Nach dem zweiten Restore eines knapp 32 MiB großen Testtresors zeigte der Status nach fünf Sekunden noch „Lokal verschlüsselt“. Alle drei neuen Bedienprüfungen bestanden. Im isolierten Einzellauf bestand der Tresortest mit der bisherigen Wartezeit. Der Trace zeigte HTTP 200 für den zweiten vollständigen Upload. Nur für diese Serverbestätigung wartet der Test jetzt bis zu 15 Sekunden. Die Anwendung verwendet dieselben Synchronisationsfristen wie zuvor.
+
+Im abschließenden Lauf von `npm test` bestanden 26 von 26 Node-Tests und 89 von 89 Playwright-Tests. Die Browserfälle liefen in Chrome 159 mit einem neuen temporären Datenverzeichnis und einem PHP-Testserver auf `127.0.0.1:18746`. Die Suite umfasst Desktop- und Mobilgrößen, CSP/WASM, Login, CSRF, Nutzertrennung, Autosave, Reload, Konflikte und Restore. Die Abnahme auf dem Produktionsserver steht aus.
+
+Die neuen Tests in `tests/ui.spec.ts` prüfen getrennte Tagesinhalte, Blättern, Modulwechsel, Rückkehr zur Monatsansicht nach Reload, Editor-Einstellungen, SVG-Symbole und die Bildvergrößerung per Tastatur. Der Schreibtest verwendet 260 und 1100 Pixel Editorhöhe bei 720 Pixel Fensterhöhe. Er misst die umbrochenen Textzeilen bis zur Auswahl in beiden Schreibmodi für Notizen und Tage. Für das Textfeld spiegelt er den Text mit denselben Schriftmaßen und derselben Breite. Die sichtbare Fläche berücksichtigt Scrollposition, Fensterausschnitt und Werkzeugleisten.
+
+Auf echten Geräten bleiben die Bildschirmtastatur, Zoom und große Überschriften zu prüfen. Bei zu wenig Platz für drei Zeilen muss der Cursor sichtbar bleiben.
+
+## Farbige Feldsymbole und offene Tage
+
+Die Symbolauswahl zeigt im geschlossenen Dropdown das gewählte Motiv neben
+seinem Namen. Die Vorschau wurde in Chrome bei 1400 und 375 Pixeln geprüft.
+Der SVG-Test vergleicht zwei Motivpaletten, ändert Kontur und Hintergrund,
+prüft beide Farben nach dem Neuladen und setzt sie wieder zurück. Im
+Standarddesign liegt der berechnete Konturkontrast der neun Motivpaletten
+auf ihrem jeweiligen Hintergrund bei mindestens 4,88:1.
+
+„field markers in calendar and list“ prüft den Standard bis gestern und das
+Zuschalten von heute und morgen. Die Desktop- und Mobilfälle prüfen getrennte
+Ja-, Nein- und Offen-Zustände sowie die gespeicherte Einstellung nach Reload.
+Der Restore-Test öffnet ältere Tresorschemata. Für eigene Symbolfarben wird
+das Tresorschema erst beim Speichern auf Version 9 erweitert.
+
+Produktionsbuild, TypeScript, ESLint, Prettier, alle 26 Node-Tests und acht
+ausgewählte Playwright-Tests gegen einen isolierten PHP-Server bestanden.
+Die Mobilansicht wurde in Chrome geprüft. Die Abnahme auf echten Geräten
+bleibt offen.
+
+## Sortierung und Zeitstempel von Notizen
+
+Der Browserfall „note sorting and dates in a populated directory“ benutzt
+48 synthetische Notizen in sechs verschachtelten Ordnern. Er prüft die
+Sortierung nach Name, Ordner, Erstellung und Änderung, die umgekehrte
+Ordnerreihenfolge, Ordner- und Volltextfilter sowie Zeitstempel nach einem
+Neuladen. Die Aufnahmen zeigen das Notizregister bei 1400 und 390 Pixeln
+Fensterbreite. Der Test vergleicht den Abstand zwischen Feld und Button in
+Suche und Sortierung und prüft das Padding am mobilen Liste-Pfeil.
+
+Der Restore-Fall prüft die Migration eines synthetischen Altbestands. Das
+nachgetragene Erstelldatum zeigt den Migrationszeitpunkt und bleibt beim
+Bearbeiten erhalten. Beim fehlenden Änderungsdatum erscheint bis zur
+Bearbeitung „Unbekannt“. Die Migration ist Teil der üblichen verschlüsselten
+Synchronisation. Bei Platzmangel wird sie zurückgerollt. Der Test mit dem
+knapp 32 MiB großen Alttresor prüft weiterhin Restore, Export und
+Wiederherstellung nach abgewiesenem Wachstum.
+
+Produktionsbuild, TypeScript, ESLint, Prettier und 26 Node-Tests waren
+erfolgreich. Die 18 ausgewählten Browserfälle bestanden über die
+Prüfläufe hinweg mit isolierten Daten. Nach der letzten CSS-Korrektur
+bestanden der Sortierfall mit Bildschirmaufnahmen und der Ordnerfall
+erneut. Echte Mobilgeräte wurden nicht geprüft.
+
+## Eingefügte Strichlisten im visuellen Editor
+
+„visual dash list paste and conversion preserve editable Markdown“ simuliert
+die Zwischenablage bei 390 × 844 Pixeln. Ein zusammenhängender Block aus
+zwei Strichpunkten mit CRLF und HTML-Absatzhüllen wird im leeren Editor
+als editierbare Liste eingefügt. Geprüft sind der Cursor im letzten Punkt,
+die Bearbeitung, der Wechsel zu Markdown und zurück sowie das Fehlen eines
+zusätzlichen Absatzes oder geschützten Blocks. Die manuelle Umwandlung
+einer vollständig markierten Liste mit literalen Bindestrichen erzeugt
+genau einen Marker je Punkt. Der Rechenblock mit einzelnen Strichzeilen
+bleibt beim Einfügen und beim Moduswechsel Text.
+
+Produktionsbuild, ESLint, Prettier, 26 Node-Tests und acht gezielte
+Playwright-Fälle mit isoliertem PHP-Server bestanden. Dazu zählen
+verschachtelte Listen, Tastenkürzel, formatiertes und unformatiertes
+Einfügen sowie feste Zeilenumbrüche. Das native Einfügen auf echten
+Mobilgeräten und die sporadischen Fälle ohne reproduzierbaren Ablauf
+bleiben offen.
+
+## Lokaler HTML-Import
+
+Geprüft mit Node 24, Produktionsbuild (`COMPOSER_DISABLE_NETWORK=1 composer build`),
+TypeScript, ESLint, Prettier und 29 Node-Tests. Die drei Fälle in
+[recipe.test.mjs](tests/recipe.test.mjs) prüfen die Reihenfolge der Rezepte,
+Mengen, gruppierte Schritte, unvollständige Einträge, literale Felder und
+Größenlimits mit synthetischem JSON-LD.
+
+Der Browserlauf verwendet Chrome und den isolierten PHP-Server aus
+[tests/server.mjs](tests/server.mjs). Die vier HTML-Fälle starten über
+das Notizregister. Der englische Sprachtest prüft zusätzlich die englische
+Vorschau. Der folgende Aufruf wiederholt die neun direkt betroffenen Fälle
+einschließlich der bestehenden Markdown- und Einfügewege.
+
+```sh
+node_modules/.bin/playwright test -g 'HTML (recipe|stays|mobile|limits)|English by default|visual dash list|paste choice|batch Markdown import|Markdown import, rename'
+```
+
+- Bei 1400 × 980 Pixeln Rezept aus dem HTML-Kopf wählen, Menge korrigieren,
+  erneute Vorschau erzwingen, in neuem Unterordner anlegen und Zeitstempel
+  bei Bestätigung sowie nach Editorwechsel und Reload vergleichen.
+- Bei 390 × 844 Pixeln mehrere Rezepte, fehlende Schritte, Abschnittsüberschrift,
+  Wechsel zum Seitentext, manuelle Titelwahl und Bearbeitung einer Liste über
+  „Visuell“ und „MD bearbeiten“ prüfen. Aufnahmen entstehen in den jeweiligen
+  Testausgaben.
+- Testmarker aus Dateiname, Skripten und Ressourcen bleiben vor dem Anlegen
+  aus den beobachteten Anfragen, der Konsole, der Adresse und Web Storage.
+  Markdown-Ziele, Referenzdefinitionen und rohes HTML sperren die Freigabe.
+  Ein Codebeispiel bleibt möglich. Abbrechen legt keine Notiz an.
+- Ungültiges UTF-8, NUL, zu große, tiefe oder leere Dokumente abweisen.
+  Fehlerhaftes JSON-LD und vereinfachte Tabellen erkennbar melden.
+  Ein verspätetes Dateiergebnis nach Abbruch ändert den neuen Dialog nicht.
+  Titelkollisionen lassen den Entwurf offen. Eine HTML-Datei am
+  Markdown-Eingang wird abgewiesen.
+
+Im erweiterten Lauf bestanden 19 ausgewählte Browserfälle, darunter
+Ordner und Sortierung, CSP/WASM, Login, CSRF, Nutzertrennung, Autosave,
+verzögerter Upload, Konflikt, Sperre, Wiederherstellung und voller Tresor.
+Nach der letzten Härtung der Eingabegrenzen und des Abbruchs wurden die
+neun direkt betroffenen Fälle erneut erfolgreich geprüft.
+
+Offen bleiben echte Mobilgeräte, Safari und Firefox sowie Laufzeit und
+Spitzenverbrauch bei komplexen Seiten. Die Netzprüfung erfasst die
+synthetischen Marker im Browser. Sie ist kein vollständiger Nachweis für
+alle Eingaben und Speicherformen. Der gesamte Playwright-Bestand und ein
+Deployment waren nicht Teil dieses Prüfstands.
+
+## Blättermodus bei schmaler Fensterbreite
+
+Chrome prüft zwei nebeneinander liegende Seiten bei 1000 Pixeln und die
+Rückkehr zur Einzelansicht bei 999 Pixeln. Eine unmittelbar vor dem
+Verkleinern eingegebene Änderung am Folgetag bleibt erhalten. Der
+ausgewählte Tag, die Einzelansicht nach Neuladen und die Kalenderansicht
+beim Modulwechsel waren ebenfalls Teil der Prüfung.
+
+Die Aufnahme bei 375 Pixeln zeigt drei gleich große, bündige
+Tagessteuerungen mit gleichmäßigen Abständen. Der Produktionsbuild,
+ESLint, Prettier, 29 Node-Tests und acht ausgewählte Playwright-Fälle
+bestanden mit dem lokalen Testserver. Geprüft wurde die Fensterbreite
+in Chrome. Echte Mobilgeräte wurden nicht verwendet.
+
+## Metadaten unter geöffneten Notizen
+
+Der Notiztest misst den Abstand zwischen Editor und Metadaten bei 1400
+und 390 Pixeln. Er prüft Autosave und Neuladen, die Datumsreihenfolge in
+der Liste und den Sprachwechsel von Deutsch zu Englisch. Die Metadaten
+stehen in beiden Größen direkt unter dem Notizinhalt. Der Produktionsbuild
+und die drei Browserfälle zu Notizen, Sprache und Restore bestanden.
+
+## Bildplatzhalter und responsive Anzeigemaße
+
+Das lokale Beweisvideo wurde anhand anonymisierter Geometrieaufnahmen
+ausgewertet. Mit synthetischen Testbildern und verzögertem Anhangsdownload
+prüft „Markdown image dimensions“ den reservierten Rahmen in der
+Leseansicht bei 1400 und 360 Pixeln. Die Breite und Höhe entsprechen
+dem Bildrahmen nach dem Laden. Beide folgen derselben responsiven
+Begrenzung. „image drop at start“ prüft im visuellen Editor, dass nach
+dem Ziehen beide Maße gespeichert werden. Nach einem Neuladen bleiben
+Platzhalter, Bild und Höhe der Überschrift gleich. Für Altverweise ohne
+bekanntes Seitenverhältnis bleibt die exakte Höhe bis zum Laden offen.
+
+Produktionsbuild, ESLint, Prettier, 29 Node-Tests und sechs ausgewählte
+Playwright-Fälle bestanden. Darunter waren verschlüsselte Bildanhänge mit
+Retry, Neuladen und Restore sowie Bilder in Tabellen und Großansicht.
+Die Mobilgröße wurde in Chrome geprüft.

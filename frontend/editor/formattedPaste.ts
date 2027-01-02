@@ -5,14 +5,28 @@ export function formattedPaste(html: string) {
   if (!html || html.length > 1000000 || html.includes('\0')) return '';
   const template = document.createElement('template');
   template.innerHTML = html;
-  const root = template.content;
+  return formattedContent(template.content);
+}
+
+export class UnsupportedTable extends Error {}
+
+export function formattedContent(
+  root: DocumentFragment,
+  literal = (text: string) => linkLabel(text).replace(/([#+.-])/g, '\\$1'),
+  maxLength = Infinity,
+) {
   root
     .querySelectorAll(
       'script,style,svg,math,noscript,iframe,object,embed,template,head,title,[hidden]',
     )
     .forEach((n) => n.remove());
   function children(node: Node): string {
-    return Array.from(node.childNodes, render).join('');
+    let result = '';
+    for (const child of node.childNodes) {
+      result += render(child);
+      if (result.length > maxLength) throw new RangeError();
+    }
+    return result;
   }
   function render(node: Node): string {
     if (node.nodeType === Node.TEXT_NODE) {
@@ -24,9 +38,7 @@ export function formattedPaste(html: string) {
           style ?? '',
         );
       const lines = preserve ? text.split(/\r\n?|[\n\u2028]/) : [text];
-      return lines
-        .map((line) => linkLabel(line.replace(/\s+/g, ' ')).replace(/([#+.-])/g, '\\$1'))
-        .join('  \n');
+      return lines.map((line) => literal(line.replace(/\s+/g, ' '))).join('  \n');
     }
     if (node.nodeType !== Node.ELEMENT_NODE) return '';
     const el = node as HTMLElement;
@@ -34,7 +46,10 @@ export function formattedPaste(html: string) {
     if (tag === 'pre' || tag === 'code') {
       const text = el.textContent ?? '';
       const fence = '`'.repeat(
-        Math.max(tag === 'pre' ? 3 : 1, ...(text.match(/`+/g) ?? []).map((s) => s.length + 1)),
+        Math.max(
+          tag === 'pre' ? 3 : 1,
+          (text.match(/`+/g) ?? []).reduce<number>((max, run) => Math.max(max, run.length + 1), 0),
+        ),
       );
       return tag === 'pre'
         ? '\n\n' + fence + '\n' + text.replace(/\n$/, '') + '\n' + fence + '\n\n'
@@ -44,14 +59,15 @@ export function formattedPaste(html: string) {
     if (tag === 'table') {
       const rows = Array.from((el as HTMLTableElement).rows, (r) =>
         Array.from(r.cells, (c) => {
-          if (c.colSpan !== 1 || c.rowSpan !== 1 || c.querySelector('table')) throw Error();
+          if (c.colSpan !== 1 || c.rowSpan !== 1 || c.querySelector('table'))
+            throw new UnsupportedTable();
           return children(c)
             .trim()
             .replace(/\s*\n\s*/g, ' ');
         }),
       );
       const width = rows[0]?.length;
-      if (!width || rows.some((r) => r.length !== width)) throw Error();
+      if (!width || rows.some((r) => r.length !== width)) throw new UnsupportedTable();
       if (!el.querySelector('tr:first-child th')) rows.unshift(Array(width).fill(''));
       rows.splice(1, 0, Array(width).fill('---'));
       return '\n\n' + rows.map((row) => '| ' + row.join(' | ') + ' |').join('\n') + '\n\n';

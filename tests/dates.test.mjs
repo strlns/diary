@@ -1,7 +1,9 @@
+import { setLanguage } from '../frontend/i18n.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { followingDay, relativeDates } from '../frontend/noteDates.ts';
 
+setLanguage('de');
 test('Local dates in lists preserve the format across calendar boundaries', () => {
   const today = new Date(2026, 11, 19, 12);
   assert.equal(followingDay('- Mi, 23.12.: Suppe', today), 'Do, 24.12.: ');

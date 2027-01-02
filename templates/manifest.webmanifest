@@ -1,7 +1,7 @@
 {
-  "name": "diary · Privates Tagebuch",
+  "name": "diary · Private diary",
   "short_name": "diary",
-  "lang": "de",
+  "lang": "en",
   "id": "./",
   "start_url": "./",
   "scope": "./",

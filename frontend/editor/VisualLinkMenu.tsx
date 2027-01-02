@@ -1,3 +1,4 @@
+import { l } from '../i18n.ts';
 import { createPortal } from 'preact/compat';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { clipped } from './popupPlacement';
@@ -215,16 +216,16 @@ export function VisualLinkMenu({
         (activation === 'tap' || activation === 'selection' ? ' link-dock' : '')
       }
       role="group"
-      aria-label="Linkaktionen"
+      aria-label={l('Link actions')}
       onPointerDown={(event) => {
         if (event.pointerType === 'touch' || event.pointerType === 'pen') event.preventDefault();
       }}
     >
       <button type="button" onClick={open}>
-        Link öffnen
+        {l('Open link')}
       </button>
       <button type="button" onClick={edit}>
-        Link bearbeiten
+        {l('Edit link')}
       </button>
     </div>,
     anchor.ownerDocument.body,

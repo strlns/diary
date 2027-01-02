@@ -1,3 +1,4 @@
+import { l } from './i18n.ts';
 import { linkPrivacy } from './linkPrivacy';
 import { calendarDate } from './noteDates';
 import DOMPurify from 'dompurify';
@@ -18,7 +19,7 @@ export function markdown(source: string, title?: (id: string) => string | undefi
     return render(source, title);
   } catch {
     return {
-      html: '<p>Vorschau nicht möglich. Der Markdown-Text bleibt erhalten.</p>',
+      html: '<p>' + escape(l('Preview unavailable. Your Markdown is preserved.')) + '</p>',
       targets: [] as NoteTarget[],
       days: new Set<string>(),
       images: new Map<string, string>(),
@@ -40,7 +41,23 @@ class DiaryTokenizer extends Tokenizer {
   }
 }
 
-function render(source: string, title?: (id: string) => string | undefined) {
+// Fail closed for imports. The normal preview intentionally catches parser errors
+// and renders some unsupported destinations as plain labels.
+export function importPreview(source: string) {
+  const result = render(source, undefined, true);
+  const template = document.createElement('template');
+  template.innerHTML = result.html;
+  if (
+    result.targets.length ||
+    result.days.size ||
+    result.images.size ||
+    template.content.querySelector('a,button,[data-image]')
+  )
+    throw Error();
+  return result.html;
+}
+
+function render(source: string, title?: (id: string) => string | undefined, importing = false) {
   const targets: NoteTarget[] = [];
   const days = new Set<string>(),
     images = new Map<string, string>();
@@ -75,7 +92,7 @@ function render(source: string, title?: (id: string) => string | undefined) {
             const id = token.text;
             return noteButton(
               { id },
-              escape(title?.(id) ?? 'Verknüpfte Notiz'),
+              escape(title?.(id) ?? l('Linked note')),
               token.raw,
               'diary-note:' + id,
             );
@@ -122,7 +139,7 @@ function render(source: string, title?: (id: string) => string | undefined) {
         const id = linkId(token.href);
         if (id) {
           const label =
-            this.parser.parseInline(token.tokens) || escape(title?.(id) ?? 'Verknüpfte Notiz');
+            this.parser.parseInline(token.tokens) || escape(title?.(id) ?? l('Linked note'));
           return noteButton({ id }, label, token.raw, token.href);
         }
         const label = this.parser.parseInline(token.tokens);
@@ -133,7 +150,9 @@ function render(source: string, title?: (id: string) => string | undefined) {
           return (
             '<button type="button" data-day="' +
             day +
-            '" title="Im Tagebuch öffnen"' +
+            '" title="' +
+            escape(l('Open in diary')) +
+            '"' +
             linkSource(token.raw, token.href) +
             '>' +
             (label || day) +
@@ -158,6 +177,12 @@ function render(source: string, title?: (id: string) => string | undefined) {
     },
   });
   parser.setOptions({ tokenizer: new DiaryTokenizer() });
+  if (importing)
+    parser.use({
+      walkTokens(token) {
+        if (['def', 'link', 'image', 'wiki', 'html'].includes(token.type)) throw Error();
+      },
+    });
   const html = DOMPurify.sanitize(parser.parse(source, { async: false }), {
     ALLOWED_TAGS: [
       'p',

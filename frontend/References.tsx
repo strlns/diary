@@ -1,3 +1,4 @@
+import { l } from './i18n.ts';
 import { usePages } from './lists';
 import { OverflowText } from './OverflowText';
 import { useMemo } from 'preact/hooks';
@@ -69,7 +70,7 @@ export function Backlinks({
   }, [book, target]);
   return items.length ? (
     <div class="row wrap backlinks">
-      <small>Rückverweise</small>
+      <small>{l('Backlinks')}</small>
       <Origins items={items} {...nav} />
     </div>
   ) : null;

@@ -1,3 +1,4 @@
+import { l, language as locale } from '../i18n.ts';
 import { formattedPaste } from './formattedPaste';
 import { PasteChoice } from './PasteChoice';
 import { visualFocus } from './visualFocus';
@@ -88,6 +89,14 @@ const imageReference = (raw: string) =>
   standaloneImage({ text: raw, from: 0, to: raw.length, locked: true });
 const imageDragType = 'application/x-diary-image-move';
 
+function dashListPrefixes(lines: string[]) {
+  if (lines.length < 2) return;
+  const markers = lines.map((line) => /^( {0,3})- {1,4}(?=\S)/.exec(line));
+  const indent = markers[0]?.[1];
+  if (indent === undefined || !markers.every((marker) => marker?.[1] === indent)) return;
+  return markers.map((marker) => marker![0].length);
+}
+
 export type VisualLink = { from: number; to: number; target: string; label: string };
 
 type Action =
@@ -107,8 +116,8 @@ type Action =
   | 'rule'
   | 'undo'
   | 'redo';
-const unavailable = 'Dieser Text lässt sich visuell nicht sicher öffnen. Verwende MD bearbeiten.';
-const stale = 'Der Markdown-Text hat sich geändert. Wechsle erneut zu Visuell.';
+const unavailable = 'This text can’t be safely opened in Visual mode. Choose Edit Markdown.';
+const stale = 'The Markdown text has changed. Switch to Visual again.';
 const emptyParagraph = (node: Node) => node.type.name === 'paragraph' && !node.childCount;
 
 function sameNode(left: Node, right: Node): boolean {
@@ -231,7 +240,7 @@ function controller(
   }
   let draggedImage: { doc: Node; node: Node; pos: number } | undefined;
   const check = () => {
-    if (!live || !source.dom.isConnected || source.state.doc !== snapshot) throw Error(stale);
+    if (!live || !source.dom.isConnected || source.state.doc !== snapshot) throw Error(l(stale));
   };
   const calendarLink = $markSchema('calendar_link', () => ({
     attrs: { href: {}, title: { default: null } },
@@ -396,7 +405,7 @@ function controller(
         editable: () => false,
         attributes: {
           tabindex: '0',
-          'aria-label': 'Visueller Text',
+          'aria-label': l('Visual text'),
           role: 'textbox',
           'aria-multiline': 'true',
         },
@@ -446,7 +455,7 @@ function controller(
             const destroy = renderImage?.(dom, node.attrs.raw, (raw) => {
               const pos = getPos();
               if (pos === undefined || view.state.doc.nodeAt(pos) !== node || !imageReference(raw))
-                throw Error(stale);
+                throw Error(l(stale));
               if (raw === node.attrs.raw) return;
               structure = true;
               const prev = view.state.doc;
@@ -455,8 +464,7 @@ function controller(
               } finally {
                 structure = false;
               }
-              if (view.state.doc === prev)
-                throw Error('Anzeigegröße konnte nicht gespeichert werden.');
+              if (view.state.doc === prev) throw Error(l('Couldn’t save the display size.'));
               view.focus();
             });
             dom.addEventListener(canDrag ? 'click' : 'mousedown', (e) => {
@@ -534,7 +542,7 @@ function controller(
                   table={table.table}
                   begin={() => {
                     const block = locate();
-                    if (!block) throw Error(stale);
+                    if (!block) throw Error(l(stale));
                     return beginTable(block, table.table);
                   }}
                 />,
@@ -821,8 +829,7 @@ function controller(
         ...(image ? [imageInsert.of(image)] : []),
       ],
     });
-    if (source.state.doc === snapshot)
-      throw Error('Änderung nicht gespeichert. Bitte prüfe den Speicherplatz.');
+    if (source.state.doc === snapshot) throw Error(l('Change not saved. Check available storage.'));
     snapshot = source.state.doc;
     current = next;
     wrote = true;
@@ -844,9 +851,9 @@ function controller(
       node instanceof Element && node.querySelector<HTMLImageElement>('img[src^="blob:"]');
     const doc = view.state.doc;
     try {
-      if (!img) throw Error('Das Bild ist noch nicht verfügbar.');
+      if (!img) throw Error(l('The image isn’t available yet.'));
       if (!navigator.clipboard?.write || typeof ClipboardItem !== 'function')
-        throw Error('Dieser Browser kann keine Bilddaten in die Zwischenablage kopieren.');
+        throw Error(l('This browser can’t copy image data to the clipboard.'));
       const item = new ClipboardItem({
         'image/png': imageAsPng(img),
         'text/plain': new Blob([raw], { type: 'text/plain' }),
@@ -855,17 +862,17 @@ function controller(
         () => {
           if (!cut || !live) return;
           if (doc !== view.state.doc || !selection.eq(view.state.selection)) {
-            fail('Das Bild wurde kopiert. Zum Ausschneiden wähle es erneut aus.');
+            fail(l('Image copied. Select it again to cut it.'));
             return;
           }
           view.dispatch(view.state.tr.deleteSelection().setMeta('paste', true).scrollIntoView());
         },
         () => {
-          if (live) fail('Die Bilddaten konnten nicht in die Zwischenablage kopiert werden.');
+          if (live) fail(l('Couldn’t copy image data to the clipboard.'));
         },
       );
     } catch (e) {
-      fail(e instanceof Error ? e.message : 'Das Bild konnte nicht kopiert werden.');
+      fail(e instanceof Error ? e.message : l('Couldn’t copy the image.'));
     }
     return true;
   }
@@ -877,11 +884,11 @@ function controller(
     canvas.height = img.naturalHeight;
     try {
       const context = canvas.getContext('2d');
-      if (!context) throw Error('Das Bild konnte nicht als PNG gelesen werden.');
+      if (!context) throw Error(l('Couldn’t read the image as a PNG.'));
       context.drawImage(img, 0, 0);
       return await new Promise<Blob>((resolve, reject) =>
         canvas.toBlob((blob) =>
-          blob ? resolve(blob) : reject(Error('Das Bild konnte nicht als PNG gelesen werden.')),
+          blob ? resolve(blob) : reject(Error(l('Couldn’t read the image as a PNG.'))),
         ),
       );
     } finally {
@@ -907,7 +914,9 @@ function controller(
         const parsed = parse(next);
         if (!parsed || !sameContent(serializable(state.doc), parsed) || next.length > 256000)
           throw Error(
-            'Die letzte Änderung wurde nicht gespeichert. Beim Umwandeln in Markdown würde sich der Inhalt ändern.',
+            l(
+              'The last change wasn’t saved because converting to Markdown would change the content.',
+            ),
           );
         write(
           next,
@@ -924,7 +933,7 @@ function controller(
       selectionChanged();
     } catch (e) {
       view.updateState(view.state);
-      fail(e instanceof Error ? e.message : unavailable, proposed);
+      fail(e instanceof Error ? e.message : l(unavailable), proposed);
     }
   }
 
@@ -937,7 +946,7 @@ function controller(
     const next = tr.state.sliceDoc();
     const doc = parse(next);
     source.dispatch(tr);
-    if (source.state.doc === snapshot) throw Error('Änderung nicht gespeichert.');
+    if (source.state.doc === snapshot) throw Error(l('Change not saved.'));
     snapshot = source.state.doc;
     wrote = false;
 
@@ -980,7 +989,7 @@ function controller(
         structure = false;
       }
     } catch (e) {
-      fail(e instanceof Error ? e.message : unavailable);
+      fail(e instanceof Error ? e.message : l(unavailable));
     }
   }
 
@@ -1033,15 +1042,41 @@ function controller(
     // have a hierarchy and do not participate in this normalization.
     const range = tr.selection;
     const indents: { start: number; size: number }[] = [];
+    const selected: { start: number; text: string }[] = [];
+    let wholeParagraphs = true;
     tr.doc.nodesBetween(range.from, range.to, (node, pos) => {
-      if (node.type === list_item) return false;
+      if (node.type === list_item) {
+        wholeParagraphs = false;
+        return false;
+      }
       if (node.type !== paragraph || pos + 1 === range.to) return;
       const text = node.textBetween(0, node.content.size, '', '\0');
+      const start = pos + 1;
+      if (
+        range.from <= start &&
+        range.to >= start + node.content.size &&
+        !node.firstChild?.marks.some((mark) => mark.type.spec.code)
+      )
+        selected.push({ start, text });
+      else wholeParagraphs = false;
       const size = /^[ \t\u00a0]+/.exec(text)?.[0].length;
-      if (size) indents.push({ start: pos + 1, size });
+      if (size) indents.push({ start, size });
       return false;
     });
-    for (const { start, size } of indents.reverse()) tr.delete(start, start + size);
+    const { $from, $to } = range;
+    const prefixes =
+      wholeParagraphs &&
+      (($from.depth === 1 &&
+        $to.depth === 1 &&
+        selected.length === $to.index(0) - $from.index(0) + 1) ||
+        (range.from === 0 &&
+          range.to === tr.doc.content.size &&
+          selected.length === tr.doc.childCount)) &&
+      dashListPrefixes(selected.map(({ text }) => text));
+    const remove = prefixes
+      ? selected.map(({ start }, index) => ({ start, size: prefixes[index] }))
+      : indents;
+    for (const { start, size } of remove.reverse()) tr.delete(start, start + size);
     if (!tr.docChanged) return command(state, dispatch);
     return runListCommand(toggleBulletListCommand.key, tr);
   }
@@ -1155,7 +1190,7 @@ function controller(
           return true;
       }
     } catch (e) {
-      fail(e instanceof Error ? e.message : unavailable);
+      fail(e instanceof Error ? e.message : l(unavailable));
       return false;
     } finally {
       structure = false;
@@ -1184,12 +1219,12 @@ function controller(
     const pos = selection.head;
     const parent = doc.resolve(pos).parent;
     if (!parent.inlineContent || parent.type.spec.code) {
-      fail('Setze den Cursor in den Text, um ein Bild einzufügen.');
+      fail(l('Place the cursor in text to insert an image.'));
       return;
     }
     return (image) => {
       if (!live || active.state.doc !== doc || editingTable)
-        throw Error('Bild nicht eingefügt. Die Notiz hat sich geändert.');
+        throw Error(l('Image not inserted. The note has changed.'));
       const { state } = active;
       const node = state.schema.nodes.diary_image.create({
         raw: insertedImageMarkdown(image),
@@ -1408,7 +1443,7 @@ function controller(
       view.composing ||
       current.slice(block.from, block.to) !== block.text
     )
-      throw Error(stale);
+      throw Error(l(stale));
     const session = tableSession(source, block.from, block.text, table);
     const outer = view;
     editingTable = true;
@@ -1434,7 +1469,7 @@ function controller(
           }
           fail('');
         } catch {
-          fail(unsupported);
+          fail(l(unsupported));
         } finally {
           outer.setProps({ editable: () => true });
           if (focus) outer.focus();
@@ -1449,8 +1484,7 @@ function controller(
     try {
       check();
       const at = afterVisualBlock(source, block);
-      if (at === undefined)
-        throw Error('Hier lässt sich keine Tabelle einfügen. Verwende MD bearbeiten.');
+      if (at === undefined) throw Error(l('Can’t insert a table here. Choose Edit Markdown.'));
       const prefix = at ? '\n\n' : '';
       const suffix = at < current.length ? '\n\n' : '';
       const insert = prefix + emptyTable + suffix;
@@ -1466,7 +1500,7 @@ function controller(
         break;
       }
     } catch (e) {
-      fail(e instanceof Error ? e.message : unsupported);
+      fail(e instanceof Error ? e.message : l(unsupported));
     }
   }
 
@@ -1557,6 +1591,17 @@ function controller(
       const code = selection.$from.parent.type.spec.code;
       function insert(formatted: boolean) {
         if (!live || !view || view.state.doc !== doc || !view.state.selection.eq(selection)) return;
+        const plain = text.replace(/\r\n?|\u2028/g, '\n').replace(/\u2029/g, '\n\n');
+        const lines = plain.replace(/^\n+|\n+$/g, '').split('\n');
+        const { $from, $to } = selection;
+        const prefixes =
+          !code &&
+          !plain.includes('\0') &&
+          $from.depth === 1 &&
+          $to.depth === 1 &&
+          $from.parent.type.name === 'paragraph' &&
+          $to.parent.type.name === 'paragraph' &&
+          dashListPrefixes(lines);
         if (formatted && html && !code) {
           try {
             const value = formattedPaste(html);
@@ -1566,7 +1611,21 @@ function controller(
                 parsed.childCount === 1 && parsed.firstChild?.type.name === 'paragraph';
               const slice = new Slice(parsed.content, inline ? 1 : 0, inline ? 1 : 0);
               const tr = view.state.tr.replaceSelection(slice).setMeta('paste', true);
-              if (sameContent(serializable(tr.doc), parse(serialize(tr.doc)))) {
+              let textOnly = true;
+              let protectedBlock = false;
+              if (prefixes)
+                parsed.descendants((node) => {
+                  if (node.type.name === 'preserved_markdown') protectedBlock = true;
+                  if (
+                    node.marks.length ||
+                    (!node.isText && !['paragraph', 'hardbreak'].includes(node.type.name))
+                  )
+                    textOnly = false;
+                });
+              if (
+                !(prefixes && (textOnly || protectedBlock)) &&
+                sameContent(serializable(tr.doc), parse(serialize(tr.doc)))
+              ) {
                 dispatch(tr.scrollIntoView());
                 return;
               }
@@ -1576,7 +1635,32 @@ function controller(
           }
         }
         if (!text || text.includes('\0')) return;
-        const plain = text.replace(/\r\n?|\u2028/g, '\n').replace(/\u2029/g, '\n\n');
+        if (prefixes) {
+          try {
+            const { schema, tr } = view.state;
+            const { bullet_list, list_item, paragraph } = schema.nodes;
+            const list = bullet_list.create(
+              { marker: '-', spread: false },
+              lines.map((line, index) =>
+                list_item.create(
+                  { spread: false },
+                  paragraph.create(null, schema.text(line.slice(prefixes[index]).trimEnd())),
+                ),
+              ),
+            );
+            if ($from.sameParent($to) && !$from.parent.content.size) {
+              const start = $from.before();
+              tr.replaceWith(start, $from.after(), list);
+              tr.setSelection(TextSelection.near(tr.doc.resolve(start + list.nodeSize), -1));
+            } else tr.replaceSelection(new Slice(Fragment.from(list), 0, 0));
+            if (sameContent(serializable(tr.doc), parse(serialize(tr.doc)))) {
+              dispatch(tr.setMeta('paste', true).scrollIntoView());
+              return;
+            }
+          } catch {
+            /* Fall back to plain text if the structure does not round-trip. */
+          }
+        }
         if (code || !plain.includes('\n')) return view.pasteText(plain);
         const { schema, tr } = view.state;
         const paragraphs = plain
@@ -1609,19 +1693,19 @@ function controller(
 }
 
 const actions = [
-  ['bold', 'Fett', Bold],
-  ['italic', 'Kursiv', Italic],
-  ['strike', 'Durchstreichen', Strikethrough],
-  ['code', 'Inline-Code', CodeXml],
-  ['quote', 'Zitat', Quote],
-  ['bullet', 'Aufzählung', List],
-  ['ordered', 'Nummerierte Liste', ListOrdered],
-  ['task', 'Aufgabenliste', ListChecks],
-  ['indent', 'Einrücken', IndentIncrease],
-  ['outdent', 'Ausrücken', IndentDecrease],
-  ['rule', 'Trennlinie', Minus],
-  ['undo', 'Rückgängig', Undo2],
-  ['redo', 'Wiederholen', Redo2],
+  ['bold', 'Bold', Bold],
+  ['italic', 'Italic', Italic],
+  ['strike', 'Strikethrough', Strikethrough],
+  ['code', 'Inline code', CodeXml],
+  ['quote', 'Quote', Quote],
+  ['bullet', 'Bulleted list', List],
+  ['ordered', 'Numbered list', ListOrdered],
+  ['task', 'Task list', ListChecks],
+  ['indent', 'Indent', IndentIncrease],
+  ['outdent', 'Outdent', IndentDecrease],
+  ['rule', 'Divider', Minus],
+  ['undo', 'Undo', Undo2],
+  ['redo', 'Redo', Redo2],
 ] as const;
 
 function VisualDocument({
@@ -1694,7 +1778,7 @@ function VisualDocument({
         onReady(instance.focus);
       },
       () => {
-        if (active.current === instance) setFailure({ message: unavailable });
+        if (active.current === instance) setFailure({ message: l(unavailable) });
       },
     );
     const stop = trackLinkActivation(
@@ -1724,6 +1808,9 @@ function VisualDocument({
       instance.destroy();
     };
   }, []);
+  useLayoutEffect(() => {
+    active.current?.prose()?.dom.setAttribute('aria-label', l('Visual text'));
+  }, [ready, locale]);
   let selection: ReturnType<ReturnType<typeof controller>['sourceRange']>;
   if (ready && tools) {
     try {
@@ -1772,10 +1859,10 @@ function VisualDocument({
   }
   function formatTools(link?: ComponentChildren) {
     return (
-      <div class="row visual-tools" role="group" aria-label="Formatierung">
+      <div class="row visual-tools" role="group" aria-label={l('Formatting')}>
         <select
-          aria-label="Absatzformat"
-          title="Absatzformat ändern"
+          aria-label={l('Paragraph style')}
+          title={l('Change paragraph style')}
           disabled={!ready}
           value={format}
           onChange={(e) => {
@@ -1788,10 +1875,10 @@ function VisualDocument({
           <option value="" disabled>
             Format
           </option>
-          <option value="0">Absatz</option>
+          <option value="0">{l('Paragraph')}</option>
           {[1, 2, 3, 4, 5, 6].map((level) => (
             <option key={level} value={level}>
-              Überschrift {level}
+              {l('Heading')} {level}
             </option>
           ))}
         </select>
@@ -1800,7 +1887,7 @@ function VisualDocument({
             <button
               type="button"
               class="icon"
-              aria-label={label}
+              aria-label={l(label)}
               disabled={!ready}
               data-action={action}
               aria-pressed={pressed(action)}
@@ -1825,7 +1912,7 @@ function VisualDocument({
         <button
           type="button"
           class="icon"
-          aria-label="Codeblock"
+          aria-label={l('Code block')}
           disabled={!ready}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
@@ -1838,7 +1925,7 @@ function VisualDocument({
         <button
           type="button"
           class="icon"
-          aria-label="Tabelle einfügen"
+          aria-label={l('Insert table')}
           disabled={!ready}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => active.current?.addTable(context)}
@@ -1849,7 +1936,7 @@ function VisualDocument({
     );
   }
   return (
-    <section class="visual-block-editor" aria-label="Visuelle Bearbeitung">
+    <section class="visual-block-editor" aria-label={l('Visual editing')}>
       <div class="visual-bar" inert={editingTable}>
         {ready && active.current && context && tools
           ? tools(
@@ -1937,7 +2024,7 @@ function VisualDocument({
               active.current?.focus();
           }}
           save={(value) => {
-            if (source.state.doc !== editingLink.doc || !active.current) throw Error(stale);
+            if (source.state.doc !== editingLink.doc || !active.current) throw Error(l(stale));
             active.current.replaceLink(editingLink.link, value);
             setEditingLink(undefined);
             if (editingLink.activation === 'keyboard' || editingLink.activation === 'mouse')
@@ -1950,12 +2037,12 @@ function VisualDocument({
           <p role="alert">{failure.message}</p>
           {failure.draft !== undefined && (
             <label>
-              Kopiere den Entwurf vor dem Wechsel zu Markdown.
+              {l('Copy your draft before switching to Markdown.')}
               <textarea readOnly rows={3} value={failure.draft} />
             </label>
           )}
           <button type="button" onClick={write}>
-            In Markdown weiterbearbeiten
+            {l('Continue in Markdown')}
           </button>
         </div>
       )}
@@ -1993,8 +2080,8 @@ export function VisualEditor({
       live = false;
     };
   }, []);
-  if (failed) return <p role="alert">Visueller Editor nicht verfügbar. Verwende MD bearbeiten.</p>;
-  if (!kit || !initial.current) return <small>Editor wird geladen …</small>;
+  if (failed) return <p role="alert">{l('Visual editor unavailable. Choose Edit Markdown.')}</p>;
+  if (!kit || !initial.current) return <small>{l('Loading editor …')}</small>;
   return <VisualDocument {...props} source={initial.current} kit={kit} />;
 }
 
@@ -2094,7 +2181,7 @@ function VisualDates({
               from: range.from,
               pos: range.to,
               fragment: selected,
-              options: ['Mit Tagebuch verlinken'],
+              options: [l('Link to diary')],
               links: [dayLink(day.date, selected)],
             }
           : undefined

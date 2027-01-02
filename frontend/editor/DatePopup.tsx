@@ -1,3 +1,4 @@
+import { l } from '../i18n.ts';
 import { createPortal } from 'preact/compat';
 import { CalendarDays, X } from 'lucide-preact';
 import { followAnchor } from './floatingPosition';
@@ -96,7 +97,7 @@ export function DatePopup({
       ref={popup}
       class={'date-popup visual-dates' + (mode === 'touch-selection' ? ' date-dock' : '')}
       role="group"
-      aria-label="Datumsvorschläge"
+      aria-label={l('Date suggestions')}
       onPointerDown={(e) => e.preventDefault()}
     >
       {options.map((date, i) => (
@@ -114,7 +115,7 @@ export function DatePopup({
       {selection && touch && (
         <button
           class="dock-close icon"
-          aria-label="Datumsvorschlag schließen"
+          aria-label={l('Close date suggestion')}
           type="button"
           onClick={close}
         >

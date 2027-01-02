@@ -1,4 +1,5 @@
-import type { HeadingFont, HeadingGap, WritingFont } from './typography';
+import { englishKey, l } from './i18n.ts';
+import type { HeadingFont, HeadingGap, MarkdownFont, WritingFont } from './typography';
 import { patch } from './pages';
 import type { Bytes } from './crypto';
 
@@ -37,7 +38,7 @@ async function request(path: string, csrf?: string, init: RequestInit = {}) {
       signal: AbortSignal.timeout(init.body instanceof Uint8Array ? 180000 : 30000),
     });
   } catch {
-    throw Error('Server nicht erreichbar. Verbindung prüfen und erneut versuchen.');
+    throw Error(l('Can’t reach the server. Check your connection and try again.'));
   }
   if (response.status === 413 && path === 'vault' && csrf && init.body instanceof Uint8Array) {
     // A proxy can reject a large request before PHP sees it. Never forward its body or error text.
@@ -46,7 +47,7 @@ async function request(path: string, csrf?: string, init: RequestInit = {}) {
     }
     throw new HttpError(
       413,
-      'Upload zu groß für den Server (HTTP 413). Backup exportieren und das Größenlimit prüfen.',
+      l('Upload too large for the server (HTTP 413). Export a backup and check the size limit.'),
     );
   }
   if (!response.ok) {
@@ -61,7 +62,9 @@ async function request(path: string, csrf?: string, init: RequestInit = {}) {
     }
     throw new HttpError(
       response.status,
-      typeof data?.error === 'string' ? data.error : 'Serverfehler (' + response.status + ')',
+      typeof data?.error === 'string'
+        ? l(englishKey(data.error))
+        : l('Server error (') + response.status + ')',
     );
   }
   return response;
@@ -86,7 +89,7 @@ export async function download(csrf: string, metadataOnly = false): Promise<Snap
   const response = await request('vault', csrf, { method: metadataOnly ? 'HEAD' : 'GET' });
   const rev = response.headers.get('X-Vault-Revision');
   if (!rev || !/^\d+$/.test(rev) || (response.status === 204) !== (Number(rev) === 0)) {
-    throw Error('Ungültige Serverantwort.');
+    throw Error(l('Invalid server response.'));
   }
   return { revision: Number(rev), bytes: new Uint8Array(await response.arrayBuffer()) };
 }
@@ -115,12 +118,13 @@ export async function upload(
     },
   });
   const result = await response.json();
-  if (result.revision !== revision + 1) throw Error('Upload nicht bestätigt.');
+  if (result.revision !== revision + 1) throw Error(l('Upload unconfirmed.'));
   return result.revision as number;
 }
 
 export async function attachment(csrf: string, id: string, body?: Bytes) {
-  if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id)) throw Error('Ungültige Bild-ID.');
+  if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id))
+    throw Error(l('Invalid image ID.'));
   const response = await request(
     'attachments/' + id,
     csrf,
@@ -132,8 +136,8 @@ export async function attachment(csrf: string, id: string, body?: Bytes) {
         }
       : {},
   );
-  if (body && response.status !== 204) throw Error('Bild-Upload nicht bestätigt.');
-  if (Number(response.headers.get('Content-Length')) > 4194304) throw Error('Bild zu groß.');
+  if (body && response.status !== 204) throw Error(l('Image upload unconfirmed.'));
+  if (Number(response.headers.get('Content-Length')) > 4194304) throw Error(l('Image too large.'));
   return new Uint8Array(await response.arrayBuffer());
 }
 
@@ -161,6 +165,7 @@ export type Profile = {
   headingGap: HeadingGap;
   accentBold?: boolean;
   font?: WritingFont;
+  markdownFont?: MarkdownFont;
   defaultEditor: 'visual' | 'source';
   readOlderEntries: boolean;
   pasteMode?: 'ask' | 'plain' | 'formatted';
@@ -194,5 +199,5 @@ export async function changeLoginPassword(csrf: string, old: string, next: strin
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ old, next }),
   });
-  if (!(await result.json()).ok) throw Error('Login-Änderung nicht bestätigt.');
+  if (!(await result.json()).ok) throw Error(l('Login change unconfirmed.'));
 }

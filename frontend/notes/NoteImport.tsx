@@ -1,3 +1,4 @@
+import { l } from '../i18n.ts';
 import { usePages } from '../lists';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { message } from '../common';
@@ -9,13 +10,14 @@ export function markdownTitle(file: File) {
 }
 
 export async function readMarkdownFile(file: File) {
-  if (file.size > 4 * 1024 * 1024) throw Error('Markdown-Datei größer als 4 MiB.');
+  if (/\.(html?|pdf)$/i.test(file.name)) throw Error(l('Select a Markdown file.'));
+  if (file.size > 4 * 1024 * 1024) throw Error(l('Markdown file exceeds 4 MiB.'));
   try {
     const body = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
     if (body.includes('\0')) throw Error();
     return body;
   } catch {
-    throw Error('Keine lesbare UTF-8-Datei.');
+    throw Error(l('Unreadable UTF-8 file.'));
   }
 }
 
@@ -72,12 +74,12 @@ export function NoteImport({
       try {
         const title = noteTitle(markdownTitle(file));
         const key = title.toLowerCase();
-        if (titles.has(key)) throw Error('Diesen Titel gibt es schon.');
+        if (titles.has(key)) throw Error(l('This title is already in use.'));
         const body = await readMarkdownFile(file);
         // Navigation or an automatic lock can close the vault during the file read.
         if (!element.isConnected || !element.open) return;
         if (!book.saveNote(title, destination, body))
-          throw Error('Die Notiz konnte im Tresor nicht gespeichert werden.');
+          throw Error(l('Couldn’t save the note in your vault.'));
         titles.add(key);
         log.push({ name });
       } catch (error) {
@@ -95,7 +97,7 @@ export function NoteImport({
     <dialog
       closedby="any"
       class="link-dialog note-import"
-      aria-label="Markdown-Import"
+      aria-label={l('Markdown import')}
       ref={dialog}
       onCancel={(event) => {
         event.preventDefault();
@@ -105,22 +107,22 @@ export function NoteImport({
       {results ? (
         <div class="stack">
           <h2 ref={summary} tabIndex={-1}>
-            Import abgeschlossen
+            {l('Import complete')}
           </h2>
           <p>
-            {count} importiert · {results.length - count} nicht importiert
+            {l('{count} imported · {skipped} skipped', { count, skipped: results.length - count })}
           </p>
           {controls}
           <ul>
             {visible.map(({ name, reason }, index) => (
               <li key={index}>
                 <strong>{name}</strong>
-                <small>{reason ? 'Nicht importiert · ' + reason : 'Importiert'}</small>
+                <small>{reason ? l('Skipped · ') + reason : l('Imported')}</small>
               </li>
             ))}
           </ul>
           <button type="button" class="primary" onClick={dismiss}>
-            Schließen
+            {l('Close')}
           </button>
         </div>
       ) : (
@@ -132,19 +134,21 @@ export function NoteImport({
             void run(new FormData(event.currentTarget));
           }}
         >
-          <h2>Markdown-Dateien importieren</h2>
-          <p>{files.length} Dateien ausgewählt. Doppelte Titel werden übersprungen.</p>
+          <h2>{l('Import Markdown files')}</h2>
+          <p>
+            {files.length} {l('files selected. Duplicate titles will be skipped.')}
+          </p>
           <fieldset class="stack" disabled={busy}>
             <NoteFolderFields folders={folders} folder={folder} />
           </fieldset>
           {error && <p role="alert">{error}</p>}
-          {busy && <p role="status">Dateien werden importiert …</p>}
+          {busy && <p role="status">{l('Importing files …')}</p>}
           <div class="row wrap">
             <button type="submit" class="primary" disabled={busy}>
-              Importieren
+              {l('Import')}
             </button>
             <button type="button" disabled={busy} onClick={dismiss}>
-              Abbrechen
+              {l('Cancel')}
             </button>
           </div>
         </form>

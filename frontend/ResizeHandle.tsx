@@ -1,10 +1,11 @@
+import { l } from './i18n.ts';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 
 const panes = {
-  calendar: ['Kalenderbreite', 310, 540],
-  register: ['Breite der Notizliste', 270, 500],
-  note: ['Höhe der Notiz', 200, 1400],
-  paper: ['Höhe der Tagesnotizen', 200, 1400],
+  calendar: ['Calendar width', 310, 540],
+  register: ['Note list width', 270, 500],
+  note: ['Note height', 200, 1400],
+  paper: ['Daily notes height', 200, 1400],
 } as const;
 
 // Only numeric layout preferences are stored. No account or document identifiers.
@@ -52,8 +53,8 @@ export function ResizeHandle({ pane }: { pane: keyof typeof panes }) {
       type="button"
       ref={ref}
       class={'resize-handle resize-' + pane}
-      aria-label={label + ' ändern'}
-      data-hint={label + ' ändern · Ziehen oder Pfeiltasten · Doppelklick zum Zurücksetzen'}
+      aria-label={l(label) + l(' adjustment')}
+      data-hint={l(label) + l(' · Drag or use arrow keys · Double-click to reset')}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         e.currentTarget.setPointerCapture(e.pointerId);

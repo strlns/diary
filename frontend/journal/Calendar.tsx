@@ -1,3 +1,5 @@
+import { FieldIcon } from './FieldIcon';
+import { l, language } from '../i18n.ts';
 import { Fragment } from 'preact';
 import { TextPreview } from '../TextPreview';
 import { useState } from 'preact/hooks';
@@ -11,7 +13,7 @@ import {
   List,
   PenLine,
 } from 'lucide-preact';
-import { type Book, type Field, icons, indicator } from '../database';
+import { type Book, type Field, iconName, indicator } from '../database';
 import { date, format, iso, longDate, offset, calendarWeek } from '../calendarDates';
 
 type Props = {
@@ -19,6 +21,8 @@ type Props = {
   book: Book;
   month: string;
   day: string;
+  selectedMode: CalendarMode;
+  choose: (mode: CalendarMode) => void;
   overview: boolean;
   jump: (day: string) => void;
   shift: (months: number) => void;
@@ -26,31 +30,32 @@ type Props = {
   write: () => void;
 };
 const modes = { Monat: CalendarDays, Woche: CalendarRange, Liste: List };
-type CalendarMode = keyof typeof modes;
-const modeKey = 'diary.layout.calendarMode';
+export type CalendarMode = keyof typeof modes;
 
-function savedMode(): CalendarMode {
-  try {
-    const mode = localStorage.getItem(modeKey);
-    if (mode === 'Woche' || mode === 'Liste') return mode;
-  } catch {
-    // Storage may be disabled.
-  }
-  return 'Monat';
+function calendarLabels() {
+  const shortDate = new Intl.DateTimeFormat(language, {
+    weekday: 'short',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+  const weekdays =
+    language === 'de'
+      ? ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
+      : ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+  return { weekdays, shortDate };
 }
-
-const shortDate = new Intl.DateTimeFormat('de-DE', {
-  weekday: 'short',
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-});
-const weekdays = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 function meaning(field: Field, value?: string) {
   return (
     field.name +
     ' · ' +
-    (field.kind === 'text' ? 'Text vorhanden' : !value ? 'Offen' : value === 'yes' ? 'Ja' : 'Nein')
+    (field.kind === 'text'
+      ? l('Contains text')
+      : !value
+        ? l('Open')
+        : value === 'yes'
+          ? l('Yes')
+          : l('No'))
   );
 }
 const previewKey = 'diary.layout.calendarPreview';
@@ -68,6 +73,8 @@ export function Calendar({
   book,
   month,
   day,
+  selectedMode,
+  choose,
   overview,
   jump,
   shift,
@@ -75,19 +82,11 @@ export function Calendar({
   write,
   backlinks,
 }: Props) {
-  const [selectedMode, setMode] = useState<CalendarMode>(savedMode);
+  const { weekdays, shortDate } = calendarLabels();
+
   const [preview, setPreview] = useState(savedPreview);
   const titles = book.noteTitles();
   const mode = overview ? selectedMode : 'Monat';
-  function choose(next: CalendarMode) {
-    setMode(next);
-    try {
-      localStorage.setItem(modeKey, next);
-    } catch {
-      // The switch still works without persistent storage.
-    }
-  }
-
   const week = mode === 'Woche';
   const first = week ? day : month + '-01';
   const lead = (date(first).getDay() + 6) % 7;
@@ -101,24 +100,24 @@ export function Calendar({
   const today = iso();
   const days = Array.from({ length: count }, (_, i) => {
     const key = offset(start, i);
-    const markers: string[] = [],
+    const markers: Array<{ value: string; colors?: string }> = [],
       labels: string[] = [];
     const text = entries.get(key) ?? '';
     const summary: string[] = [];
     for (const field of fields) {
       const value = answers.get(key + '/' + field.id);
       if (value) summary.push(field.kind === 'text' ? field.name : meaning(field, value));
-      const symbol = indicator(field, key > today, value);
-      if (symbol) {
+      const symbol = indicator(field, key >= today, value);
+      if (symbol?.value) {
         markers.push(symbol);
         labels.push(meaning(field, value));
       }
     }
     const label = [
       longDate.format(date(key)),
-      ...(text ? ['Tagesnotizen vorhanden'] : []),
+      ...(text ? [l('Contains daily notes')] : []),
       ...labels,
-      ...(summary.length && !labels.length ? ['Feldantwort vorhanden'] : []),
+      ...(summary.length && !labels.length ? [l('Contains a field answer')] : []),
     ].join(', ');
     return {
       key,
@@ -132,7 +131,7 @@ export function Calendar({
   const filled = days.filter((item) => item.inside && (item.text || item.summary.length));
   const move = (n: number) => (week ? jump(offset(day, n * 7)) : shift(n));
   const title = week
-    ? 'KW ' +
+    ? l('W ') +
       calendarWeek(day) +
       ' · ' +
       format(start, { day: 'numeric', month: 'short' }) +
@@ -144,15 +143,15 @@ export function Calendar({
       <h2 class="grow">{title}</h2>
       <button
         class="icon"
-        aria-label={week ? 'Vorige Woche' : 'Voriger Monat'}
+        aria-label={week ? l('Previous week') : l('Previous month')}
         onClick={() => move(-1)}
       >
         <ChevronLeft />
       </button>
-      {overview && <button onClick={() => jump(today)}>Heute</button>}
+      {overview && <button onClick={() => jump(today)}>{l('Today')}</button>}
       <button
         class="icon"
-        aria-label={week ? 'Nächste Woche' : 'Nächster Monat'}
+        aria-label={week ? l('Next week') : l('Next month')}
         onClick={() => move(1)}
       >
         <ChevronRight />
@@ -161,7 +160,7 @@ export function Calendar({
   );
   const grid = (
     <div class={'grid' + (week ? ' weekly' : overview && !preview ? ' compact-month' : '')}>
-      {!week && <b class="week-number">KW</b>}
+      {!week && <b class="week-number">{l('W')}</b>}
       {weekdays.map((d) => (
         <b key={d}>{d}</b>
       ))}
@@ -181,7 +180,9 @@ export function Calendar({
               {date(key).getDate()}
             </span>
             <small>
-              {markers.slice(0, 3).join('')}
+              {markers.slice(0, 3).map((symbol) => (
+                <FieldIcon {...symbol} />
+              ))}
               {markers.length > 3 && '+'}
             </small>
             {text ? (
@@ -201,7 +202,7 @@ export function Calendar({
   );
   const list = (
     <div class="entry-list">
-      {filled.length === 0 && <p>In diesem Monat gibt es noch keine Einträge.</p>}
+      {filled.length === 0 && <p>{l('No entries this month yet.')}</p>}
       {filled
         .slice()
         .reverse()
@@ -221,48 +222,51 @@ export function Calendar({
   if (!overview)
     return (
       <div class="journal-rail">
-        <section class="panel calendar" aria-label="Monatskalender">
+        <section class="panel calendar" aria-label={l('Monthly calendar')}>
           {controls}
           {grid}
           <div class="dates row">
             <input
-              aria-label="Datum auswählen"
+              aria-label={l('Choose date')}
               type="date"
               value={day}
               min="1000-01-01"
               max="9999-12-31"
               onChange={(e) => jump(e.currentTarget.value)}
             />
-            <button onClick={() => jump(today)}>Heute</button>
-            <button class="icon" aria-label="Kalender öffnen" onClick={expand}>
+            <button onClick={() => jump(today)}>{l('Today')}</button>
+            <button class="icon" aria-label={l('Open calendar')} onClick={expand}>
               <Expand />
             </button>
           </div>
           <details>
-            <summary>Kalenderzeichen</summary>
+            <summary>{l('Calendar symbols')}</summary>
             <p>
-              Heute ist unterstrichen, die Auswahl hinterlegt. Ein Punkt steht für Tagesnotizen oder
-              Antworten ohne Zeichen, ein + für weitere Zeichen.
+              {l(
+                'Today is underlined. The selected day is highlighted. A dot marks daily notes or answers without a symbol. A + indicates more symbols.',
+              )}
             </p>
             {fields.flatMap((f) =>
-              [f.yes, f.no, f.archived ? '' : f.empty_icon].map(
-                (icon, i) =>
-                  icon && (
-                    <p>
+              (f.kind === 'choice' ? ['yes', 'no', ''] : ['yes']).map((answer) => {
+                const symbol = indicator(f, false, answer);
+                return (
+                  symbol?.value && (
+                    <p key={f.id + '/' + answer}>
                       <strong>
-                        {icon} {icons[icon]}
+                        <FieldIcon {...symbol} /> {iconName(symbol.value)}
                       </strong>{' '}
-                      · {meaning(f, ['yes', 'no', ''][i])}
+                      · {meaning(f, answer)}
                     </p>
-                  ),
-              ),
+                  )
+                );
+              }),
             )}
           </details>
         </section>
         {filled.length > 0 && (
           <section class="month-entries">
             <h3>
-              Einträge im Monat <span>{filled.length}</span>
+              {l('Entries this month')} <span>{filled.length}</span>
             </h3>
             {list}
           </section>
@@ -274,7 +278,7 @@ export function Calendar({
   return (
     <section class="calendar-page">
       <header class="row wrap">
-        <h1 class="grow">Kalender</h1>
+        <h1 class="grow">{l('Calendar')}</h1>
         {mode === 'Monat' && (
           <button
             aria-pressed={preview}
@@ -288,23 +292,23 @@ export function Calendar({
             }}
           >
             <Text />
-            Vorschau
+            {l('Preview')}
           </button>
         )}
-        <div class="options calendar-modes" role="group" aria-label="Kalenderansicht">
+        <div class="options calendar-modes" role="group" aria-label={l('Calendar view')}>
           {(Object.keys(modes) as CalendarMode[]).map((name) => {
             const Icon = modes[name];
             return (
               <button aria-pressed={mode === name} key={name} onClick={() => choose(name)}>
                 <Icon />
-                {name}
+                {l({ Monat: 'Month', Woche: 'Week', Liste: 'List' }[name])}
               </button>
             );
           })}
         </div>
       </header>
       <div class="overview">
-        <section aria-label="Kalenderübersicht">
+        <section aria-label={l('Calendar overview')}>
           {controls}
           {mode === 'Liste' ? list : grid}
         </section>
@@ -312,8 +316,8 @@ export function Calendar({
           <div>
             <h2>{longDate.format(date(day))}</h2>
             <small>
-              {format(day, { weekday: 'long' })} · KW {calendarWeek(day)}
-              {day === today ? ' · Heute' : ''}
+              {format(day, { weekday: 'long' })} {l('· W')} {calendarWeek(day)}
+              {day === today ? l(' · Today') : ''}
             </small>
           </div>
           {body.trim() && (
@@ -327,16 +331,16 @@ export function Calendar({
               value && (
                 <div key={f.id} class="detail-field">
                   <small>{f.name}</small>
-                  <p>{f.kind === 'choice' ? (value === 'yes' ? 'Ja' : 'Nein') : value}</p>
+                  <p>{f.kind === 'choice' ? (value === 'yes' ? l('Yes') : l('No')) : value}</p>
                 </div>
               )
             );
           })}
-          {!body.trim() && !values.size && <p>Noch kein Eintrag für diesen Tag.</p>}
+          {!body.trim() && !values.size && <p>{l('No entry for this day yet.')}</p>}
           {backlinks}
           <button onClick={write}>
             <PenLine />
-            Im Tagebuch öffnen
+            {l('Open in diary')}
           </button>
         </section>
       </div>

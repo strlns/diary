@@ -1,3 +1,4 @@
+import { l } from '../i18n.ts';
 import { useState } from 'preact/hooks';
 import { iso } from '../calendarDates';
 import { dateRange, selectedDay } from '../noteDates';
@@ -43,13 +44,13 @@ export function DateInsert({
     >
       <div class="row wrap">
         <label>
-          {range ? 'Von' : 'Datum'}
+          {range ? l('From') : l('Date')}
           <input
             type="date"
             min="1000-01-01"
             max="9999-12-31"
             required
-            aria-label="Datum für die Notiz"
+            aria-label={l('Date for the note')}
             value={start}
             onInput={(e) => {
               setStart(e.currentTarget.value);
@@ -59,7 +60,7 @@ export function DateInsert({
         </label>
         {range && (
           <label>
-            Bis einschließlich
+            {l('Through')}
             <input
               type="date"
               min={start}
@@ -74,7 +75,7 @@ export function DateInsert({
           </label>
         )}
         <button class="primary">
-          {!range ? 'Einfügen' : table ? 'Spalte füllen' : 'Tabelle anlegen'}
+          {!range ? l('Insert') : table ? l('Fill column') : l('Create table')}
         </button>
         {!linkByDefault && (
           <button
@@ -85,12 +86,12 @@ export function DateInsert({
               fail('');
             }}
           >
-            {range ? 'Einzeldatum' : 'Zeitraum'}
+            {range ? l('Single date') : l('Date range')}
           </button>
         )}
         {linkByDefault && (
           <button type="button" onClick={close}>
-            Abbrechen
+            {l('Cancel')}
           </button>
         )}
       </div>
@@ -100,14 +101,14 @@ export function DateInsert({
           checked={linked}
           onChange={(e) => setLinked(e.currentTarget.checked)}
         />
-        Mit Tagebuch verlinken
+        {l('Link to diary')}
       </label>
       {range && (
         <small>
           {table
-            ? 'Ab der leeren Zelle nach unten. Fehlende Zeilen werden ergänzt.'
-            : 'Neue Tabelle mit Datum und Notiz, eine Zeile pro Tag.'}{' '}
-          Bis zu 366 Tage.
+            ? l('Fill down from the empty cell. Missing rows will be added.')
+            : l('New table with a date and a note for each day.')}{' '}
+          {l('Up to 366 days.')}
         </small>
       )}
       {error && <span role="alert">{error}</span>}

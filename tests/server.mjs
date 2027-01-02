@@ -12,6 +12,16 @@ const env = {
   DIARY_LOGIN_MAX_SECONDS: '7200',
 };
 for (const name of [
+  'htmlrecipe',
+  'htmlsafe',
+  'htmlphone',
+  'htmlerrors',
+  'dashpaste',
+  'notesort',
+  'spread',
+  'lines',
+  'zoompictures',
+  'languages',
   'revfolders',
   'revbreak',
   'revplain',

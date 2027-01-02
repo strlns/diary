@@ -1,3 +1,4 @@
+import { l } from '../i18n.ts';
 import { ordinal } from '../calendarDates';
 
 export function YearDay({ day }: { day: string }) {
@@ -9,7 +10,7 @@ export function YearDay({ day }: { day: string }) {
       class="year-day"
       viewBox="0 0 64 64"
       role="img"
-      aria-label={year + ', Tag ' + number + ' von ' + total}
+      aria-label={year + l(', day ') + number + l(' of ') + total}
     >
       <g fill="none" stroke="currentColor" stroke-width="2.5">
         <circle cx="32" cy="32" r="30" opacity=".18" />

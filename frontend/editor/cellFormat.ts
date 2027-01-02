@@ -1,3 +1,4 @@
+import { l } from '../i18n.ts';
 import type { Token } from 'marked';
 import type { Node } from '@milkdown/prose/model';
 
@@ -49,7 +50,7 @@ export function formattedText(parts: Piece[]) {
 export function paragraphParts(node: Node) {
   const parts: Piece[] = [];
   node.forEach((child) => {
-    if (!child.isText) throw Error('Bitte nur einzeiligen Text verwenden.');
+    if (!child.isText) throw Error(l('Use a single line of text.'));
     parts.push({
       type: 'text',
       text: child.text!,

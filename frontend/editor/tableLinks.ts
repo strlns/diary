@@ -1,3 +1,4 @@
+import { l } from '../i18n.ts';
 import { GFM, parser } from '@lezer/markdown';
 import { markdown } from '../markdown';
 import { legacyWiki } from '../noteLinks';
@@ -72,7 +73,7 @@ export function applyCellLink(
   const links = rendered && cellLinks(raw, rendered);
   const saved = links?.find((l) => l.from === link.from && l.to === link.from + insert.length);
   if (!rendered || !links || !saved)
-    throw Error('Dieser Link lässt sich hier nicht einfügen. Verwende MD bearbeiten.');
+    throw Error(l('Can’t insert this link here. Choose Edit Markdown.'));
   const rows = grid.rows.slice();
   rows[row] = rows[row].slice();
   rows[row][col] = {

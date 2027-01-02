@@ -1,3 +1,4 @@
+import { l } from './i18n.ts';
 import { bundle } from './backup';
 import { imageChanges, publicRefs, publish, type ImageRef } from './images';
 import { download, upload, stageImages, HttpError } from './api';
@@ -81,18 +82,20 @@ export class Sync {
   }
 
   async changePassword(old: string, next: string) {
-    if (!(await this.flush(true)).clean) throw Error('Zuerst den aktuellen Stand synchronisieren.');
+    if (!(await this.flush(true)).clean) throw Error(l('Sync your changes first.'));
     // Check the active key locally, including after opening a recovery copy.
     await unseal(await sealPages(this.secret, new Uint8Array(4096)), old);
     const secret = await derive(next);
-    if (this.closed || !this.status.clean) throw Error('Stand geändert. Bitte erneut versuchen.');
+    if (this.closed || !this.status.clean) throw Error(l('Data changed. Try again.'));
     this.secret = secret;
     this.previous = undefined;
     this.server = undefined;
     this.change();
     if (!(await this.flush()).clean) {
       throw Error(
-        'Wechsel nicht bestätigt. Dieser Tab verwendet bereits das neue Tresor-Passwort. Beide Passwörter aufbewahren und Backup exportieren.',
+        l(
+          'Password change unconfirmed. This tab already uses the new vault password. Keep both passwords and export a backup.',
+        ),
       );
     }
   }
@@ -104,7 +107,7 @@ export class Sync {
   get status(): Status {
     const clean = this.confirmed === this.generation;
     const local = !clean && this.cached === this.generation;
-    const label = clean ? 'Synchronisiert' : local ? 'Lokal verschlüsselt' : 'Änderungen offen';
+    const label = clean ? 'Synced' : local ? 'Encrypted locally' : 'Pending changes';
     return { label, clean, local, error: this.error, conflict: this.conflict };
   }
 
@@ -153,7 +156,7 @@ export class Sync {
     }
     this.writing = this.capture()
       .catch(() => {
-        this.error = 'Verschlüsselung fehlgeschlagen. Bitte erneut versuchen.';
+        this.error = l('Encryption failed. Try again.');
       })
       .finally(() => {
         this.writing = undefined;
@@ -194,7 +197,7 @@ export class Sync {
         // New images must have a local retry copy before publishing.
         this.cached = 0;
         if (pending.length) {
-          this.error = 'Bild nicht lokal gesichert. Speicherplatz prüfen oder Backup exportieren.';
+          this.error = l('Image not saved locally. Check available space or export a backup.');
           return;
         }
       }
@@ -212,8 +215,8 @@ export class Sync {
     this.sending = this.send(this.ready)
       .catch((e: unknown) => {
         this.conflict = e instanceof HttpError && e.status === 409;
-        this.error = e instanceof Error ? e.message : 'Upload fehlgeschlagen.';
-        if (!this.cached) this.error += ' Kein lokaler Speicher verfügbar. Backup herunterladen!';
+        this.error = e instanceof Error ? e.message : l('Upload failed.');
+        if (!this.cached) this.error += l(' No local storage available. Download a backup!');
       })
       .finally(() => {
         this.sending = undefined;
@@ -230,7 +233,7 @@ export class Sync {
     const images = draft.images ?? [];
     const changes = await imageChanges(this.baseImages, images);
     if (changes && (await stageImages(this.csrf, changes.body)) !== changes.hash) {
-      throw Error('Bildänderungen nicht bestätigt.');
+      throw Error(l('Image changes unconfirmed.'));
     }
     try {
       this.revision = await upload(

@@ -1,3 +1,4 @@
+import { l } from './i18n.ts';
 import { useState } from 'preact/hooks';
 import { ChevronLeft, ChevronRight } from 'lucide-preact';
 
@@ -10,7 +11,7 @@ export function usePages<T>(items: T[], size = 50, scope = '', active = -1) {
     <div class="row pages">
       <button
         type="button"
-        aria-label="Vorherige Seite"
+        aria-label={l('Previous page')}
         disabled={!index}
         onClick={() => setPage({ scope, index: index - 1 })}
       >
@@ -21,7 +22,7 @@ export function usePages<T>(items: T[], size = 50, scope = '', active = -1) {
       </small>
       <button
         type="button"
-        aria-label="Nächste Seite"
+        aria-label={l('Next page')}
         disabled={index + 1 === count}
         onClick={() => setPage({ scope, index: index + 1 })}
       >

@@ -23,10 +23,10 @@ Reserve erlaubt keine zusätzlichen SQLite-Seiten. Beim Einlesen die Länge,
 das Format und die Seitenzahl vor großen Speicherzuweisungen prüfen. Beim
 PATCH gelten die Grenzen sowohl für die Anfrage als auch für das Ergebnis.
 
-Im Ausgangsstand begrenzte [database.ts](frontend/database.ts) SQLite auf 8.191 Seiten.
+Im Ausgangsstand begrenzte [database.ts](../frontend/database.ts) SQLite auf 8.191 Seiten.
 Für exakt 32 MiB steigt `max_page_count` um eine Seite auf 8.192. Diese
 Grenze beim Öffnen, nach dem Export und beim Import durchsetzen. Bisher
-wechselte [sync.ts](frontend/sync.ts) ab 8.137 Seiten zur Ganzdateiverschlüsselung.
+wechselte [sync.ts](../frontend/sync.ts) ab 8.137 Seiten zur Ganzdateiverschlüsselung.
 Dieser Zweig entfällt. Auch bei voller Datenbank bleibt PATCH möglich.
 
 ### Umstellung ohne vorsorgliches Überschreiben
@@ -37,10 +37,10 @@ Dieser Zweig entfällt. Auch bei voller Datenbank bleibt PATCH möglich.
    löst keine Konvertierung auf dem Server aus.
 2. **Schreiben.** Bei der nächsten regulären Speicherung lokal einen
    `DIARY002`-Stand mit frischen Nonces erstellen. Auch die lokale Prüfung
-   beim Passwortwechsel und neue Backups in [sync.ts](frontend/sync.ts)
+   beim Passwortwechsel und neue Backups in [sync.ts](../frontend/sync.ts)
    verwenden künftig `sealPages()`. Danach kann der alte Verschlüsseler
    entfallen. Der Leser bleibt erhalten.
-3. **Sichern.** Bei Bildern bleibt [DIARY003](frontend/backup.ts) die äußere
+3. **Sichern.** Bei Bildern bleibt [DIARY003](../frontend/backup.ts) die äußere
    Backup-Hülle. Darin steckt künftig ein `DIARY002`-Tresor. Das separate
    Bildkontingent bleibt unverändert. Im gesperrten Zustand muss eine
    vorhandene Rettungskopie weiterhin bytegetreu exportierbar sein, auch
@@ -51,10 +51,10 @@ Dieser Zweig entfällt. Auch bei voller Datenbank bleibt PATCH möglich.
    kleiner. Erstübertragung und Schlüsselwechsel benötigen ebenfalls PUT.
    PHP darf bestehende Altstände ausliefern und muss neue PUTs mit
    `DIARY001` ablehnen. Alte Tabs müssen ihre Arbeit lokal retten können.
-5. **Grenzen abstimmen.** Die Prüfungen in [crypto.ts](frontend/crypto.ts),
-   [pages.ts](frontend/pages.ts), Backup-Import, [Vault.php](src/Vault.php)
-   und [ApiController.php](src/Controller/ApiController.php) zusammen anpassen.
-   [Apache](public/.htaccess), vorgeschaltete Proxys und PHP müssen 33 MiB
+5. **Grenzen abstimmen.** Die Prüfungen in [crypto.ts](../frontend/crypto.ts),
+   [pages.ts](../frontend/pages.ts), Backup-Import, [Vault.php](../src/Vault.php)
+   und [ApiController.php](../src/Controller/ApiController.php) zusammen anpassen.
+   [Apache](../public/.htaccess), vorgeschaltete Proxys und PHP müssen 33 MiB
    durchlassen. Vor Freigabe den kompletten Uploadpfad prüfen und
    Fehlermeldungen, Betriebsanleitung und Tests aktualisieren.
 
@@ -108,17 +108,17 @@ mit wiederverwendeten Seiten kann der Hoster identische Seiten erkennen.
 
 ## Ausgangsstand vor der Umstellung
 
-- [crypto.ts](frontend/crypto.ts) leitet lokal mit PBKDF2-SHA-256 und 600.000
+- [crypto.ts](../frontend/crypto.ts) leitet lokal mit PBKDF2-SHA-256 und 600.000
   Iterationen einen AES-256-GCM-Schlüssel ab. `seal()` authentifiziert bei
   `DIARY001` die ersten 36 Headerbytes als Zusatzdaten und verschlüsselt die
   gesamte Datenbank mit einer frischen zufälligen 96-Bit-Nonce und 128-Bit-Tag.
-- [pages.ts](frontend/pages.ts) bindet bei `DIARY002` Format, Salt und Index
+- [pages.ts](../frontend/pages.ts) bindet bei `DIARY002` Format, Salt und Index
   an jede Seite. Das Manifest authentifiziert den Headerpräfix und die
   geordnete Folge aus Nonces und Tags. Identische Seiten am selben Index
   können unter demselben Schlüssel unverändert übernommen werden.
-- [sync.ts](frontend/sync.ts) nutzt oberhalb von 8.136 Seiten bereits
+- [sync.ts](../frontend/sync.ts) nutzt oberhalb von 8.136 Seiten bereits
   `seal()`, damit große Bestandsdateien in die 32-MiB-Grenze passen.
-  [api.ts](frontend/api.ts) und [Vault.php](src/Vault.php) unterstützen
+  [api.ts](../frontend/api.ts) und [Vault.php](../src/Vault.php) unterstützen
   beide Formate. Ein PATCH setzt zwei kompatible Seitencontainer voraus.
 
 Die Verschlüsselung bleibt vollständig im Browser. Login und Tresor bleiben
@@ -133,7 +133,7 @@ Zeichen 4.184 Bytes für die Notiz und 103.256 Bytes für den Tag. Nach
 Im eigenen Versuch ließ sich der Unterschied qualitativ bestätigen. Die
 103.256 Bytes traten dabei nicht exakt auf.
 
-Verglichen wurden [setEntry()](frontend/database.ts) mit dem bisherigen
+Verglichen wurden [setEntry()](../frontend/database.ts) mit dem bisherigen
 `INSERT OR REPLACE`, ein direktes `UPDATE` und folgendes
 [SQLite-UPSERT](https://www.sqlite.org/lang_upsert.html) auf identischen
 Kopien derselben Ausgangsdatenbank.
@@ -192,7 +192,7 @@ also kein allgemeines Versprechen.
 
 ### Umsetzung und weitere Messungen
 
-[writeEntry()](frontend/entry.ts) vergleicht die Bytelängen mit SQLite
+[writeEntry()](../frontend/entry.ts) vergleicht die Bytelängen mit SQLite
 `octet_length()`. Identische Tageswerte lösen keine Änderung aus. Bei
 gleicher Bytelänge aktualisiert ein UPDATE die vorhandene Zeile, sonst bleibt
 INSERT OR REPLACE erhalten. Die nachfolgenden Kriterien gelten auch für
@@ -219,7 +219,7 @@ hervorheben. Daraus folgt kein zusätzlicher Vertraulichkeitsschutz.
 
 ## Abnahme vor Freigabe
 
-Nur synthetische Daten und isolierte Konten gemäß [VALIDATION.md](VALIDATION.md)
+Nur synthetische Daten und isolierte Konten gemäß [VALIDATION.md](../VALIDATION.md)
 verwenden. Keine echten Tagebuchinhalte, Passwörter oder Schlüssel protokollieren.
 
 - **SQL-Vergleich.** Kurze und lange Texte, UTF-8, Ersetzen bei gleicher

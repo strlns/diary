@@ -9,6 +9,9 @@ Preact-Frontend aus TypeScript, CSS und WebAssembly. Node und npm bauen das
 Frontend. Composer installiert die PHP-Pakete und startet den gemeinsamen
 Build. Auf dem Webserver läuft PHP. Das gebaute Frontend läuft im Browser.
 
+Die Oberfläche startet auf Englisch. Über „Language“ bei der Anmeldung oder
+im Profil wechselst du auf [Deutsch](docs/MANUAL.md#sprache).
+
 ## Screenshots
 
 Die Aufnahmen zeigen ein temporäres Tagebuch mit fiktiven Einträgen. Ein Klick öffnet das PNG in Originalgröße.
@@ -171,6 +174,23 @@ Editor, Bilder, Tabellen sowie Backup und Wiederherstellung.
 `npm run lint` prüft das Frontend, `composer analyse` das PHP-Backend.
 `npm test` startet die verfügbaren Tests mit gebauten Assets und Chrome.
 Weitere Prüfungen stehen in [VALIDATION.md](VALIDATION.md).
+
+### Übersetzungen
+
+`frontend/i18n.ts` stellt `l()` bereit. Der englische Wortlaut ist Schlüssel
+und Fallback. Deutsche Übersetzungen stehen in `frontend/de.ts`. Beispiel
+für einen Feldnamen mit frei positionierbarem Platzhalter ist
+`l('Edit {name}', { name: field.name })`. Nur Anwendungstexte als Schlüssel
+verwenden. Benutzereingaben bleiben Werte. Texte beim Rendern übersetzen,
+damit ein Sprachwechsel offene Editoren erhält. URLs und gespeicherte
+Kennungen sind sprachunabhängig.
+
+Die Sprachwahl wird als `diary.language` lokal im Browser abgelegt.
+Die Versionsfreigabe in `templates/boot.js` läuft vor dem Laden des
+App-Bundles und enthält deshalb ihre eigenen kurzen Übersetzungen.
+Die englischen Emoji-Bezeichnungen in `frontend/emoji-en.tsv` basieren auf
+Unicode-Zeichennamen (Unicode 17). Flaggen nutzen die englischen
+Regionsnamen des Browsers.
 
 ### Formatierung
 

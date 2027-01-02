@@ -44,6 +44,13 @@ not be used in advertising or otherwise to promote the sale, use or other
 dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 
+## Locally bundled Markdown fonts (CC0 1.0)
+
+- [Unispace](https://www.dafont.com/unispace.font) and [NK57 Monospace](https://www.dafont.com/nk57-monospace.font) by Raymond Larabie. The 2024 releases include the normal and condensed cuts used here.
+- [Modern DOS 8×16](https://www.dafont.com/modern-dos.font) by Jayvee Enaguas.
+
+The authors released these files under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/). The regular font files were converted to WOFF2 with their license metadata intact.
+
 ## Locally bundled fonts (Latin, SIL Open Font License 1.1)
 
 Source: @fontsource/dm-sans 5.3.0, locally bundled WOFF2 (Latin, Regular, Italic, Bold, Bold Italic).

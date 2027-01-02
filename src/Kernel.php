@@ -34,7 +34,7 @@ final class Kernel
         $request->headers->remove('X-HTTP-Method-Override');
         $routes = new RouteCollection();
         $api = function (Request $request, string $action, string $id = ''): Response {
-            $controller = new ApiController(\diary_timeout('DIARY_LOGIN_IDLE_SECONDS', 7200), $this->prefix . '/');
+            $controller = new ApiController(\diary_timeout('DIARY_LOGIN_IDLE_SECONDS'), $this->prefix . '/');
             return $controller($request, $action, $id);
         };
         foreach ([

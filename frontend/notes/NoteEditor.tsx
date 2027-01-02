@@ -1,3 +1,4 @@
+import { l, language } from '../i18n.ts';
 import { ResizeHandle } from '../ResizeHandle';
 import { EditorSettings } from '../editor/EditorSettings';
 import { LinkDialog } from '../editor/LinkDialog';
@@ -28,7 +29,7 @@ import {
   Heading2,
 } from 'lucide-preact';
 import { EditorView, keymap, highlightActiveLine, type Command } from '@codemirror/view';
-import { EditorState, Prec } from '@codemirror/state';
+import { Compartment, EditorState, Prec } from '@codemirror/state';
 import { imageInsert, insertedImageMarkdown, type ImagePlacement } from '../editor/imageInsert';
 import { standaloneImage } from '../editor/visualSource';
 import {
@@ -190,6 +191,15 @@ export function NoteEditor({ book, note, notes, preview, move, account, children
   const [movable, setMovable] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView>();
+  const [phrases] = useState(() => new Compartment());
+  const suggestionLabels = () =>
+    EditorState.phrases.of({
+      Completions: l('Suggestions'),
+      'Completion options': l('Suggestions'),
+    });
+  useLayoutEffect(() => {
+    editor.current?.dispatch({ effects: phrases.reconfigure(suggestionLabels()) });
+  }, [language]);
   const latest = useRef({ notes, tabMode: account.value.tabMode });
   latest.current = { notes, tabMode: account.value.tabMode };
   const picker = useRef(false);
@@ -206,9 +216,9 @@ export function NoteEditor({ book, note, notes, preview, move, account, children
   ) {
     const view = editor.current;
     if (!view || (guard && !guard())) return;
-    if (pendingImage.current) return fail('Bitte warte, bis das erste Bild eingefügt ist.');
-    if (!files.length) return fail('Bitte eine lokale JPEG- oder PNG-Datei ablegen.');
-    if (files.length !== 1) return fail('Bitte jeweils ein Bild einfügen.');
+    if (pendingImage.current) return fail(l('Wait until the first image has been inserted.'));
+    if (!files.length) return fail(l('Drop a local JPEG or PNG file.'));
+    if (files.length !== 1) return fail(l('Insert one image at a time.'));
     const initial = view.state;
     pendingImage.current = true;
     if (typeof position === 'number') insertion.current = position;
@@ -222,7 +232,7 @@ export function NoteEditor({ book, note, notes, preview, move, account, children
         return;
       }
       if (guard && (!guard() || initial.doc !== view.state.doc))
-        return fail('Bild nicht eingefügt. Die Auswahl hat sich geändert.');
+        return fail(l('Image not inserted. The selection has changed.'));
       const from = insertion.current!;
       const moved = view.state.doc !== initial.doc || !view.state.selection.eq(initial.selection);
       const before = view.state.doc;
@@ -236,7 +246,7 @@ export function NoteEditor({ book, note, notes, preview, move, account, children
         annotations: imageInsert.of(prepared),
         scrollIntoView: true,
       });
-      if (view.state.doc === before) return fail('Bild konnte nicht gespeichert werden.');
+      if (view.state.doc === before) return fail(l('Couldn’t save the image.'));
       if (!moved && view.dom.isConnected && !view.dom.closest('[hidden]')) view.focus();
     } catch (e) {
       fail(message(e));
@@ -271,7 +281,7 @@ export function NoteEditor({ book, note, notes, preview, move, account, children
           autocorrect: 'off',
           autocapitalize: 'off',
         }),
-        EditorState.phrases.of({ Completions: 'Vorschläge', 'Completion options': 'Vorschläge' }),
+        phrases.of(suggestionLabels()),
         // Keep ordinary typing grouped, but make each toolbar command a separate undo step.
         EditorState.transactionExtender.of((tr) =>
           tr.docChanged && !tr.isUserEvent('input.type') && !tr.isUserEvent('delete')
@@ -469,7 +479,9 @@ export function NoteEditor({ book, note, notes, preview, move, account, children
       }}
     >
       {dragging && (
-        <span class="drop-label">{preview ? 'Bild am Ende einfügen' : 'Bild hier einfügen'}</span>
+        <span class="drop-label">
+          {preview ? l('Insert image at the end') : l('Insert image here')}
+        </span>
       )}
       {children(() => editor.current, {
         busy: processing,
@@ -490,7 +502,7 @@ export function NoteEditor({ book, note, notes, preview, move, account, children
           save={(insert) => {
             const view = editor.current!;
             if (view.state.doc !== link.doc)
-              throw Error('Die Notiz hat sich geändert. Öffne den Dialog erneut.');
+              throw Error(l('The note has changed. Reopen the dialog.'));
             const { from, to } = link.link;
             if (view.state.sliceDoc(from, to) !== insert) {
               view.dispatch({
@@ -498,7 +510,7 @@ export function NoteEditor({ book, note, notes, preview, move, account, children
                 selection: { anchor: from + insert.length },
                 scrollIntoView: true,
               });
-              if (view.state.doc === link.doc) throw Error('Link konnte nicht gespeichert werden.');
+              if (view.state.doc === link.doc) throw Error(l('Couldn’t save the link.'));
             }
             setLink(undefined);
             view.focus();
@@ -523,14 +535,14 @@ export function NoteEditor({ book, note, notes, preview, move, account, children
               }}
             >
               <Scissors />
-              Auswahl verschieben
+              {l('Move selection')}
             </button>
           )}
-          <div class="tools" role="group" aria-label="Markdown-Werkzeuge">
+          <div class="tools" role="group" aria-label={l('Markdown tools')}>
             {tool('Wikilink', Link2, linkDialog)}
             <button
               class="icon"
-              aria-label="Datum einfügen"
+              aria-label={l('Insert date')}
               aria-expanded={calendar}
               onClick={() => toggleCalendar(!calendar)}
             >
@@ -538,7 +550,7 @@ export function NoteEditor({ book, note, notes, preview, move, account, children
             </button>
             <button
               class="icon"
-              aria-label="Bild einfügen"
+              aria-label={l('Insert image')}
               disabled={processing}
               onClick={() => input.current?.click()}
             >
@@ -549,7 +561,7 @@ export function NoteEditor({ book, note, notes, preview, move, account, children
               ref={input}
               type="file"
               accept="image/*"
-              aria-label="Bild auswählen"
+              aria-label={l('Choose image')}
               onChange={(e) => {
                 if (e.currentTarget.files)
                   void insertImage(
@@ -559,24 +571,24 @@ export function NoteEditor({ book, note, notes, preview, move, account, children
                 e.currentTarget.value = '';
               }}
             />
-            {tool('Fett', Bold, wrap('**'))}
-            {tool('Kursiv', Italic, wrap('*'))}
-            {tool('Überschrift', Heading2, prefix('## '))}
-            {tool('Liste', List, prefix('- '))}
-            {tool('Nummerierte Liste', ListOrdered, prefix('1. '))}
-            {tool('Aufgabenliste', ListChecks, prefix('- [ ] '))}
-            {tool('Einrücken', IndentIncrease, (v) => indentItem(v))}
-            {tool('Ausrücken', IndentDecrease, (v) => indentItem(v, true))}
-            {tool('Tabelle einfügen', Table2, insertTable)}
-            {tool('Rückgängig', Undo2, undo)}
-            {tool('Wiederholen', Redo2, redo)}
+            {tool(l('Bold'), Bold, wrap('**'))}
+            {tool(l('Italic'), Italic, wrap('*'))}
+            {tool(l('Heading'), Heading2, prefix('## '))}
+            {tool(l('List'), List, prefix('- '))}
+            {tool(l('Numbered list'), ListOrdered, prefix('1. '))}
+            {tool(l('Task list'), ListChecks, prefix('- [ ] '))}
+            {tool(l('Indent'), IndentIncrease, (v) => indentItem(v))}
+            {tool(l('Outdent'), IndentDecrease, (v) => indentItem(v, true))}
+            {tool(l('Insert table'), Table2, insertTable)}
+            {tool(l('Undo'), Undo2, undo)}
+            {tool(l('Redo'), Redo2, redo)}
           </div>
           <button
             class="icon help-trigger"
             type="button"
             aria-haspopup="dialog"
             disabled={!account.ready && !account.failed}
-            aria-label={account.failed ? 'Profil erneut laden' : 'Editor-Einstellungen'}
+            aria-label={account.failed ? l('Reload profile') : l('Editor settings')}
             onClick={() => (account.failed ? account.reload() : configure(true))}
           >
             <Settings2 />
@@ -616,23 +628,25 @@ export function NoteEditor({ book, note, notes, preview, move, account, children
         )}
         {table && (
           <div class="tools">
-            <button onClick={() => run((v) => editTable(v, 'format'))}>Ausrichten</button>
-            <button onClick={() => run((v) => editTable(v, 'insertRow'))}>+ Zeile</button>
-            <button onClick={() => run((v) => editTable(v, 'insertColumn'))}>+ Spalte</button>
+            <button onClick={() => run((v) => editTable(v, 'format'))}>{l('Align')}</button>
+            <button onClick={() => run((v) => editTable(v, 'insertRow'))}>{l('+ Row')}</button>
+            <button onClick={() => run((v) => editTable(v, 'insertColumn'))}>
+              {l('+ Column')}
+            </button>
           </div>
         )}
-        {processing && <small aria-live="polite">Bild wird verschlüsselt …</small>}
+        {processing && <small aria-live="polite">{l('Encrypting image …')}</small>}
         {error && <p role="alert">{error}</p>}
         <div class="editor" ref={host} />
         <small class="note-hints">
           <span>
-            <b>[[</b> Notiz
+            <b>[[</b> {l('Note')}
           </span>
           <span>
-            <b>Montag</b> Datum
+            <b>{l('Monday')}</b> {l('Date')}
           </span>
           <span>
-            <b>Esc → Tab</b> Editor verlassen
+            <b>Esc → Tab</b> {l('Leave editor')}
           </span>
         </small>
       </div>

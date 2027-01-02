@@ -17,8 +17,14 @@ if (!diary_php_supported(PHP_VERSION_ID) || !extension_loaded('pdo_sqlite') || !
 }
 require_once dirname(__DIR__) . '/vendor/autoload.php';
 
-function diary_timeout(string $variable, int $default): int
+function diary_timeout(string $variable): int
 {
+    static $defaults;
+    $defaults ??= require __DIR__ . '/timeouts.php';
+    // Older installations can still shorten the idle limit separately.
+    $default = $variable === 'DIARY_LOGIN_IDLE_SECONDS'
+        ? diary_timeout('DIARY_LOGIN_MAX_SECONDS')
+        : $defaults[$variable];
     $seconds = filter_var(getenv($variable), FILTER_VALIDATE_INT, [
         'options' => ['min_range' => 1, 'max_range' => 2592000],
     ]);

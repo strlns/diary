@@ -1,3 +1,4 @@
+import { l } from '../i18n.ts';
 import { prepareImage } from '../images';
 import { insertedImageMarkdown, type PreparedImage } from './imageInsert';
 import type { RenderImage } from './VisualEditor';
@@ -142,11 +143,10 @@ function controller(
   let active = true;
   let operation: Operation | undefined;
   let escapeTab = false;
-  const report = (e: unknown) => fail(e instanceof Error ? e.message : unsupported);
+  const report = (e: unknown) => fail(e instanceof Error ? e.message : l(unsupported));
 
   function setImage(at: Grid, row: number, col: number, raw: string, prepared?: PreparedImage) {
-    if (!active || grid !== at)
-      throw Error('Die Tabelle hat sich geändert. Bitte erneut versuchen.');
+    if (!active || grid !== at) throw Error(l('The table has changed. Try again.'));
     const rows = grid.rows.slice();
     rows[row] = rows[row].slice();
     rows[row][col] = { raw: ' ' + raw + ' ', text: '', locked: true, start: 1, image: raw };
@@ -177,7 +177,7 @@ function controller(
                   span,
                   image,
                   (value) => {
-                    if (grid.rows[i]?.[j]?.image !== image) throw Error(unsupported);
+                    if (grid.rows[i]?.[j]?.image !== image) throw Error(l(unsupported));
                     setImage(grid, i, j, value);
                   },
                   true,
@@ -192,7 +192,7 @@ function controller(
           marks.push(
             Decoration.inline(from + 2 + link.begin, from + 2 + link.end, {
               class: 'table-link',
-              title: 'Link mit dem Linksymbol bearbeiten',
+              title: l('Edit the link using the link icon'),
             }),
           );
         }
@@ -202,8 +202,8 @@ function controller(
               ? {
                   'data-locked': 'true',
                   title: links
-                    ? 'Link mit dem Linksymbol bearbeiten'
-                    : 'Formatierte Zelle · in Markdown bearbeiten',
+                    ? l('Edit the link using the link icon')
+                    : l('Formatted cell · Edit in Markdown'),
                 }
               : {}),
             ...(block ? { 'data-block': block } : {}),
@@ -234,8 +234,7 @@ function controller(
             );
         // Includes ProseMirror's appended table repairs and alignment transactions.
         const expected = state.schema.nodeFromJSON(documentJSON(next));
-        if (!state.doc.eq(expected))
-          throw Error('Bitte nur eine einfache Zelle auf einmal bearbeiten.');
+        if (!state.doc.eq(expected)) throw Error(l('Edit one simple cell at a time.'));
         session.save(next, operation ? undefined : row + '/' + col);
         grid = next;
         fail('');
@@ -272,9 +271,9 @@ function controller(
       const { row, col } = status(state, grid);
       const cell = grid.rows[row][col];
       if (cell.locked || !state.selection.$from.sameParent(state.selection.$to))
-        throw Error('Bitte eine einfache Zelle wählen.');
+        throw Error(l('Select a simple cell.'));
       if (kind === 'ul' || kind === 'ol' || kind === 'quote') {
-        if (!cell.text.trim()) throw Error('Schreibe zuerst etwas in die Zelle.');
+        if (!cell.text.trim()) throw Error(l('Write something in the cell first.'));
         const next = changeCell(
           grid,
           row,
@@ -303,7 +302,7 @@ function controller(
         show(restored, row, col);
       } else if (action === 'header') {
         if (grid.rows[0].some((c) => c.raw.trim())) {
-          if (!confirm('Kopfzeile leeren und beim Lesen ausblenden?')) return;
+          if (!confirm(l('Clear the header and hide it in reading view?'))) return;
           const rows = grid.rows.slice();
           rows[0] = grid.rules.map(() => ({ raw: '  ', text: '', locked: false, start: 1 }));
           const next = { ...grid, rows };
@@ -315,13 +314,13 @@ function controller(
       } else {
         const rect = selectedRect(state);
         if (rect.right !== col + 1 || rect.bottom !== row + 1)
-          throw Error('Bitte genau eine Zelle auswählen.');
+          throw Error(l('Select exactly one cell.'));
         if (action === 'removeRow' && (!row || grid.rows.length <= 2))
-          throw Error('Kopfzeile und eine Datenzeile bleiben erhalten.');
+          throw Error(l('Keep the header and at least one data row.'));
         if (action === 'removeCol' && grid.rules.length === 1)
-          throw Error('Eine Spalte muss erhalten bleiben.');
-        if (action === 'removeRow' && !confirm('Diese Zeile mit allen Inhalten entfernen?')) return;
-        if (action === 'removeCol' && !confirm('Diese Spalte mit allen Inhalten entfernen?'))
+          throw Error(l('Keep at least one column.'));
+        if (action === 'removeRow' && !confirm(l('Remove this row and all its contents?'))) return;
+        if (action === 'removeCol' && !confirm(l('Remove this column and all its contents?')))
           return;
         operation = action;
         const old = grid;
@@ -368,7 +367,7 @@ function controller(
       ctx.set(editorViewOptionsCtx, {
         handleScrollToSelection: focus.handleScrollToSelection,
         attributes: {
-          'aria-label': 'Tabelleninhalt',
+          'aria-label': l('Table contents'),
           spellcheck: 'false',
           autocorrect: 'off',
           autocapitalize: 'off',
@@ -456,13 +455,13 @@ function controller(
     async insertImage(file: File) {
       const { row, col } = status(view.state, grid);
       const at = grid;
-      if (grid.rows[row][col].raw.trim()) throw Error('Bitte eine leere Zelle auswählen.');
+      if (grid.rows[row][col].raw.trim()) throw Error(l('Select an empty cell.'));
       const prepared = await prepareImage(file);
       if (!active || !host.isConnected || host.closest('[inert]')) return;
       setImage(at, row, col, insertedImageMarkdown(prepared, true), prepared);
     },
     saveLink(draft: Draft, value: string, title: (id: string) => string | undefined) {
-      if (!active || draft.grid !== grid) throw Error('Öffne den Link erneut.');
+      if (!active || draft.grid !== grid) throw Error(l('Reopen the link.'));
       const { row, col, link } = draft;
       const next = applyCellLink(grid, row, col, link, value, title);
       session.save(next.grid);
@@ -524,7 +523,7 @@ export function VisualTable({
       start,
     );
     instance.current = editor;
-    void editor.ready.catch(() => fail(unsupported));
+    void editor.ready.catch(() => fail(l(unsupported)));
     const root = section.current!;
     function outside(e: Event) {
       if (root.isConnected && e.target instanceof Node && !root.contains(e.target)) close(false);
@@ -592,7 +591,7 @@ export function VisualTable({
     <section
       ref={section}
       class="visual-table"
-      aria-label="Tabelle bearbeiten"
+      aria-label={l('Edit table')}
       onKeyDown={(e) => {
         if (
           e.key === 'Escape' &&
@@ -610,7 +609,7 @@ export function VisualTable({
         ref={picker}
         type="file"
         accept="image/*"
-        aria-label="Bild für Tabellenzelle"
+        aria-label={l('Image for table cell')}
         onChange={async (e) => {
           const file = e.currentTarget.files?.[0];
           e.currentTarget.value = '';
@@ -619,23 +618,23 @@ export function VisualTable({
           try {
             await instance.current?.insertImage(file);
           } catch (error) {
-            fail(error instanceof Error ? error.message : unsupported);
+            fail(error instanceof Error ? error.message : l(unsupported));
           } finally {
             wait(false);
           }
         }}
       />
-      <div ref={toolbar} class="row table-toolbar" role="group" aria-label="Tabellenwerkzeuge">
+      <div ref={toolbar} class="row table-toolbar" role="group" aria-label={l('Table tools')}>
         <div class="row table-actions" onMouseDown={(e) => e.preventDefault()}>
           {(
             [
-              ['strong', 'Fett', Bold],
-              ['emphasis', 'Kursiv', Italic],
-              ['strike_through', 'Durchstreichen', Strikethrough],
-              ['inlineCode', 'Inline-Code', CodeXml],
-              ['ul', 'Aufzählung', List],
-              ['ol', 'Nummerierte Liste', ListOrdered],
-              ['quote', 'Zitat', Quote],
+              ['strong', l('Bold'), Bold],
+              ['emphasis', l('Italic'), Italic],
+              ['strike_through', l('Strikethrough'), Strikethrough],
+              ['inlineCode', l('Inline code'), CodeXml],
+              ['ul', l('Bulleted list'), List],
+              ['ol', l('Numbered list'), ListOrdered],
+              ['quote', l('Quote'), Quote],
             ] as const
           ).map(([kind, label, Icon]) => (
             <button
@@ -652,37 +651,37 @@ export function VisualTable({
             <button
               class="icon"
               type="button"
-              aria-label="Bild in leere Zelle einfügen"
+              aria-label={l('Insert image into empty cell')}
               disabled={pending || !state || !!state.grid.rows[state.row][state.col].raw.trim()}
               onClick={() => picker.current?.click()}
             >
               <ImagePlus />
             </button>
           )}
-          <button onClick={() => act('addRow')}>+ Zeile</button>
-          <button onClick={() => act('addCol')}>+ Spalte</button>
+          <button onClick={() => act('addRow')}>{l('+ Row')}</button>
+          <button onClick={() => act('addCol')}>{l('+ Column')}</button>
           <button
             disabled={!state?.row || state.grid.rows.length <= 2}
             onClick={() => act('removeRow')}
           >
-            − Zeile
+            {l('− Row')}
           </button>
           <button
             disabled={!state || state.grid.rules.length <= 1}
             onClick={() => act('removeCol')}
           >
-            − Spalte
+            {l('− Column')}
           </button>
           {(
             [
-              ['left', 'Links', AlignLeft],
-              ['center', 'Mittig', AlignCenter],
-              ['right', 'Rechts', AlignRight],
+              ['left', l('Align left'), AlignLeft],
+              ['center', l('Align center'), AlignCenter],
+              ['right', l('Align right'), AlignRight],
             ] as const
           ).map(([op, label, Icon]) => (
             <button
               class="icon"
-              aria-label={label + ' ausrichten'}
+              aria-label={label}
               aria-pressed={!!state && alignment(state.grid.rules[state.col]) === op}
               onClick={() => act(op)}
             >
@@ -692,7 +691,7 @@ export function VisualTable({
           <button
             type="button"
             class="icon"
-            aria-label={state?.link?.target ? 'Link bearbeiten' : 'Link einfügen'}
+            aria-label={state?.link?.target ? l('Edit link') : l('Insert link')}
             aria-haspopup="dialog"
             disabled={!state?.link}
             onClick={() => instance.current?.openLink()}
@@ -701,7 +700,7 @@ export function VisualTable({
           </button>
           <button
             class="icon"
-            aria-label="Rückgängig"
+            aria-label={l('Undo')}
             disabled={!session.canUndo}
             onClick={() => act('undo')}
           >
@@ -709,7 +708,7 @@ export function VisualTable({
           </button>
           <button
             class="icon"
-            aria-label="Wiederholen"
+            aria-label={l('Redo')}
             disabled={!session.canRedo}
             onClick={() => act('redo')}
           >
@@ -719,9 +718,7 @@ export function VisualTable({
             type="button"
             class="icon"
             aria-label={
-              state?.grid.rows[0].some((c) => c.raw.trim())
-                ? 'Kopfzeile entfernen'
-                : 'Kopfzeile bearbeiten'
+              state?.grid.rows[0].some((c) => c.raw.trim()) ? l('Remove header') : l('Edit header')
             }
             onClick={() => act('header')}
           >
@@ -737,15 +734,15 @@ export function VisualTable({
         <button
           type="button"
           class="icon"
-          aria-label="Tabelle löschen"
+          aria-label={l('Delete table')}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
-            if (!confirm('Die ganze Tabelle mit allen Inhalten löschen?')) return;
+            if (!confirm(l('Delete the entire table and all its contents?'))) return;
             try {
               session.remove();
               close();
             } catch (e) {
-              fail(e instanceof Error ? e.message : unsupported);
+              fail(e instanceof Error ? e.message : l(unsupported));
             }
           }}
         >
@@ -781,12 +778,14 @@ export function VisualTable({
       )}
       {pending && (
         <span class="table-pending" aria-live="polite">
-          <ImageIcon /> Bild wird vorbereitet …
+          <ImageIcon /> {l('Preparing image …')}
         </span>
       )}
       {error && <p role="alert">{error}</p>}
       {locked && (
-        <small>Gestrichelte Zellen sind geschützt. Links bearbeitest du über das Linksymbol.</small>
+        <small>
+          {l('Cells with dashed borders are protected. Use the link icon to edit links.')}
+        </small>
       )}
     </section>
   );

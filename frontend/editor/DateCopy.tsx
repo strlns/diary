@@ -1,3 +1,4 @@
+import { l } from '../i18n.ts';
 import { useRef, useState } from 'preact/hooks';
 import { CalendarPlus } from 'lucide-preact';
 import { syntaxTree } from '@codemirror/language';
@@ -148,7 +149,7 @@ export function DateCopy({
         }}
       >
         <CalendarPlus />
-        {pasted ? 'Eingefügte Daten anpassen' : 'Zeitraum kopieren'}
+        {pasted ? l('Adjust pasted dates') : l('Copy date range')}
       </button>
       {pasted && (
         <button
@@ -158,7 +159,7 @@ export function DateCopy({
             focus();
           }}
         >
-          Beibehalten
+          {l('Keep')}
         </button>
       )}
       <dialog
@@ -169,23 +170,23 @@ export function DateCopy({
         }}
         class="preferences"
         ref={dialog}
-        aria-label="Zeitraum anpassen"
+        aria-label={l('Adjust date range')}
       >
-        <h2>{pasted ? 'Daten anpassen' : 'Zeitraum kopieren'}</h2>
+        <h2>{pasted ? l('Adjust dates') : l('Copy date range')}</h2>
         <p>
-          {items.length} Daten · {writtenDate(first)} – {writtenDate(last)}
+          {items.length} {l('Dates ·')} {writtenDate(first)} – {writtenDate(last)}
         </p>
         <fieldset>
-          <legend>Wie soll es weitergehen?</legend>
+          <legend>{l('How should the dates continue?')}</legend>
           <button aria-pressed={!daily && delta === weeks * 7} onClick={repeatWeekdays}>
-            Gleiche Wochentage
+            {l('Same weekdays')}
           </button>
           <button aria-pressed={daily} onClick={() => setDaily(true)}>
-            Täglich fortsetzen
+            {l('Continue daily')}
           </button>
           {!daily && (
             <label>
-              Erstes Datum · Abstände erhalten
+              {l('First date · Keep intervals')}
               <input
                 type="date"
                 min="1000-01-01"
@@ -203,20 +204,22 @@ export function DateCopy({
                 {item.token} → <strong>{item.format(dates[i])}</strong>
               </div>
             ))}
-            {items.length > 4 && <small>… und {items.length - 4} weitere</small>}
+            {items.length > 4 && (
+              <small>{l('… and {count} more', { count: items.length - 4 })}</small>
+            )}
           </div>
         ) : (
-          <p role="alert">Bitte ein gültiges Startdatum wählen.</p>
+          <p role="alert">{l('Choose a valid start date.')}</p>
         )}
         <p>
           {pasted
-            ? 'Nur die eingefügten Datumsangaben ändern sich.'
-            : 'Die vollständigen Zeilen werden mit ihrem Inhalt direkt darunter kopiert.'}
+            ? l('Only the pasted dates will change.')
+            : l('The full rows and their contents will be copied directly below.')}
         </p>
         <div class="row wrap">
-          <button onClick={close}>Abbrechen</button>
+          <button onClick={close}>{l('Cancel')}</button>
           <button class="primary grow" disabled={!valid} onClick={apply}>
-            {pasted ? 'Übernehmen' : 'Kopie einfügen'}
+            {pasted ? l('Apply') : l('Insert copy')}
           </button>
         </div>
       </dialog>

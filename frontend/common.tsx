@@ -1,3 +1,4 @@
+import { l } from './i18n.ts';
 import logo from './diary-logo.svg?raw';
 import { linkPrivacy } from './linkPrivacy';
 import { useState } from 'preact/hooks';
@@ -7,16 +8,16 @@ import type { Bytes } from './crypto';
 export function LicenseLinks() {
   return (
     <div class="license-links">
-      <small>© 2026 diary contributors · Ohne Gewähr</small>
+      <small>{l('© 2026 diary contributors · No warranty')}</small>
       <div>
         <a href="https://github.com/strlns/diary" target="_blank" {...linkPrivacy}>
-          Quellcode auf GitHub
+          {l('Source code on GitHub')}
         </a>
         <a href="./license" target="_blank" {...linkPrivacy}>
           AGPL-3.0
         </a>
         <a href="./notices" target="_blank" {...linkPrivacy}>
-          Drittanbieter
+          {l('Third-party licenses')}
         </a>
       </div>
     </div>
@@ -31,10 +32,10 @@ export function Brand() {
 export function UpdateNotice({ reload }: { reload: () => void }) {
   return (
     <div class="row wrap update-notice" aria-live="polite">
-      <small>Update verfügbar</small>
+      <small>{l('Update available')}</small>
       <button class="plain" type="button" onClick={reload}>
         <RefreshCw />
-        Neu laden
+        {l('Reload')}
       </button>
     </div>
   );
@@ -69,7 +70,7 @@ export function Password({
         <button
           type="button"
           class="icon"
-          aria-label={visible ? 'Passwort verbergen' : 'Passwort anzeigen'}
+          aria-label={visible ? l('Hide password') : l('Show password')}
           onClick={() => show(!visible)}
         >
           {visible ? <EyeOff /> : <Eye />}
@@ -96,5 +97,5 @@ export function backupFile(bytes: Bytes | Blob) {
   saveFile('diary-' + new Date().toISOString().replace(/[:.]/g, '-') + '.diary', bytes);
 }
 export function message(e: unknown) {
-  return e instanceof Error ? e.message : 'Vorgang fehlgeschlagen.';
+  return e instanceof Error ? e.message : l('Operation failed.');
 }

@@ -1,3 +1,4 @@
+import { l, language } from './i18n.ts';
 import { FileText } from 'lucide-preact';
 import type { ComponentChildren } from 'preact';
 import { useMemo } from 'preact/hooks';
@@ -38,7 +39,7 @@ function lines(source: string, titles: Map<string, string>) {
           : undefined;
       if (title) line.push(title);
       else node.childNodes.forEach(visit);
-      line.push(<FileText class="preview-icon" aria-label="Notiz" />);
+      line.push(<FileText class="preview-icon" aria-label={l('Note')} />);
       return;
     }
     if (node.matches('tr')) {
@@ -72,6 +73,6 @@ export function TextPreview({
   titles: Map<string, string>;
   fallback?: string;
 }) {
-  const content = useMemo(() => (source ? lines(source, titles) : []), [source, titles]);
+  const content = useMemo(() => (source ? lines(source, titles) : []), [source, titles, language]);
   return <span class="text-preview">{content.length ? content : fallback}</span>;
 }

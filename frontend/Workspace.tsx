@@ -1,3 +1,5 @@
+import type { CalendarMode } from './journal/Calendar';
+import { l } from './i18n.ts';
 import { Gallery } from './Gallery';
 import { format } from './calendarDates';
 import { PasswordChange } from './PasswordChange';
@@ -65,6 +67,14 @@ type Props = {
   leave: (logout: boolean, broadcast: boolean, resume?: Route) => void;
   replace: (v: Vault) => void;
 };
+const pageLabels = {
+  Tagebuch: 'Diary',
+  Notizen: 'Notes',
+  Kalender: 'Calendar',
+  Bilder: 'Images',
+  Felder: 'Fields',
+  Sicherung: 'Backup',
+};
 const pages = {
   Tagebuch: BookOpen,
   Notizen: FileText,
@@ -106,7 +116,25 @@ export function Workspace({
   );
   const nav = useWorkspaceHistory(book, vault.resume);
   const { page, day, noteId } = nav.route;
+  const [calendarMode, chooseCalendarMode] = useState<CalendarMode>('Monat');
+  // Match the two-column spread in workspace.css.
+  const [spreadAvailable, setSpreadAvailable] = useState(
+    () => matchMedia('(min-width: 1000px)').matches,
+  );
+  const [spread, setSpread] = useState(false);
   const [large, enlarge] = useState(vault.resume?.large ?? false);
+  useLayoutEffect(() => {
+    const query = matchMedia('(min-width: 1000px)');
+    const update = () => setSpreadAvailable(query.matches);
+    query.addEventListener('change', update);
+    update();
+    return () => query.removeEventListener('change', update);
+  }, []);
+  useLayoutEffect(() => {
+    if (spreadAvailable || !spread) return;
+    setSpread(false);
+    enlarge(false);
+  }, [spreadAvailable, spread]);
   useLayoutEffect(() => {
     if (nav.restored) enlarge(false);
   }, [nav.restored]);
@@ -126,7 +154,6 @@ export function Workspace({
       ...current,
       page: next,
       noteId: id,
-      noteMode: next === 'Notizen' ? undefined : current.noteMode,
     });
   }
   function chooseNote(id: number, mode: MarkdownMode, linked = false) {
@@ -163,7 +190,10 @@ export function Workspace({
     sync.notify = () => update(sync.status);
     if (vault.scan && book.images().length) {
       const task = notices.show(
-        { title: 'Bildverweise prüfen', action: { label: 'Abbrechen', run: () => scan.abort() } },
+        {
+          title: l('Check image references'),
+          action: { label: l('Cancel'), run: () => scan.abort() },
+        },
         500,
       );
       void book
@@ -174,14 +204,14 @@ export function Workspace({
         .catch(() => {
           if (!scan.signal.aborted)
             notices.show({
-              title: 'Bildprüfung ausgesetzt',
+              title: l('Image check paused'),
               kind: 'warning',
-              detail: 'Beim nächsten Entsperren wird die Prüfung wiederholt.',
+              detail: l('The check will run again the next time you unlock your vault.'),
             });
         })
         .finally(task.close);
     }
-    if (!vault.revision || vault.draft || vault.restored) {
+    if (!vault.revision || vault.draft || vault.restored || book.noteDatesMigrated) {
       sync.change();
       void sync.flush();
     }
@@ -236,8 +266,11 @@ export function Workspace({
   // Cover immediately, even when a write or network request is still in flight.
   useLayoutEffect(() => {
     const seconds = Number(document.getElementById('app')?.dataset.vaultIdle);
-    const timeout =
-      (Number.isInteger(seconds) && seconds > 0 && seconds <= 2592000 ? seconds : 600) * 1000;
+    if (!Number.isInteger(seconds) || seconds <= 0 || seconds > 2592000) {
+      lock();
+      return;
+    }
+    const timeout = seconds * 1000;
     let deadline = Date.now() + timeout;
     let timer: number;
     const channel = new BroadcastChannel('diary-lock');
@@ -279,7 +312,7 @@ export function Workspace({
           setRescue(bytes);
         }
       }
-    })().catch(() => fail('Sicherung fehlgeschlagen. Tab offen lassen und erneut versuchen.'));
+    })().catch(() => fail(l('Backup failed. Keep this tab open and try again.')));
     return () => {
       active = false;
     };
@@ -299,7 +332,7 @@ export function Workspace({
     }
   }
   async function backup() {
-    const task = notices.show({ title: 'Backup erstellen' }, 500);
+    const task = notices.show({ title: l('Create backup') }, 500);
     try {
       backupFile(await sync.backup(task.progress));
     } finally {
@@ -309,7 +342,7 @@ export function Workspace({
   function reload() {
     if (
       !confirm(
-        'Änderungen synchronisieren und neu laden? Der Tresor wird gesperrt. Offene Formularentwürfe gehen verloren.',
+        l('Sync changes and reload? Your vault will lock and unsaved form entries will be lost.'),
       )
     )
       return;
@@ -326,13 +359,17 @@ export function Workspace({
           await backup();
           if (
             !confirm(
-              'Weder Upload noch lokaler Speicher verfügbar. Nur schließen, wenn du den Backup-Download geprüft hast. Jetzt schließen?',
+              l(
+                'Upload and local storage are unavailable. Only close after verifying your downloaded backup. Close now?',
+              ),
             )
           )
             return;
         } else if (
           !confirm(
-            'Upload nicht bestätigt. Der verschlüsselte Stand bleibt in diesem Browser zur Wiederherstellung. Trotzdem schließen?',
+            l(
+              'Upload unconfirmed. An encrypted copy will remain in this browser for recovery. Close anyway?',
+            ),
           )
         )
           return;
@@ -349,11 +386,12 @@ export function Workspace({
       const restored = await readBackup(file, pass);
       let adopted = false;
       try {
-        if (!(await sync.flush(true)).clean)
-          throw Error('Zuerst den aktuellen Stand synchronisieren.');
+        if (!(await sync.flush(true)).clean) throw Error(l('Sync your changes first.'));
         if (
           !confirm(
-            'Geprüftes Backup einspielen? Alle Notizen, Felder und Einträge werden ersetzt. Das aktuelle Tresor-Passwort bleibt gültig.',
+            l(
+              'Restore the verified backup? This will replace all notes, fields and entries. Your current vault password will still work.',
+            ),
           )
         )
           return;
@@ -381,30 +419,31 @@ export function Workspace({
     return (
       <main class="auth">
         <section class="panel stack">
-          <h1>Tresor gesperrt</h1>
+          <h1>{l('Vault locked')}</h1>
           {rescue ? (
             <>
               <p role="alert">
-                Änderungen sind nur in diesem Tab verfügbar. Lade vor dem Schließen das
-                verschlüsselte Backup herunter.
+                {l(
+                  'Your changes are only available in this tab. Download the encrypted backup before closing it.',
+                )}
               </p>
-              <button onClick={() => backupFile(rescue)}>Backup herunterladen</button>
+              <button onClick={() => backupFile(rescue)}>{l('Download backup')}</button>
               <button
                 onClick={() => {
-                  if (confirm('Backup gesichert? Ungesicherte Änderungen gehen verloren.'))
+                  if (confirm(l('Have you saved a backup? Unsaved changes will be lost.')))
                     leave(false, false);
                 }}
               >
-                Zur Anmeldung
+                {l('Back to sign-in')}
               </button>
             </>
           ) : error ? (
             <>
               <p role="alert">{error}</p>
-              <button onClick={() => run(async () => {})}>Erneut versuchen</button>
+              <button onClick={() => run(async () => {})}>{l('Try again')}</button>
             </>
           ) : (
-            <p>Änderungen werden gesichert …</p>
+            <p>{l('Saving changes …')}</p>
           )}
         </section>
       </main>
@@ -424,7 +463,7 @@ export function Workspace({
                   onClick={() => navigate(name)}
                 >
                   <Icon />
-                  {name}
+                  {l(pageLabels[name])}
                   {name === 'Tagebuch' && large && (
                     <small aria-hidden="true">
                       {format(day, { day: '2-digit', month: '2-digit', year: 'numeric' })}
@@ -439,17 +478,17 @@ export function Workspace({
             <span class="grow" title={user.username}>
               {user.username}
             </span>
-            <button class="icon" aria-label="Abmelden" onClick={() => exit(true)}>
+            <button class="icon" aria-label={l('Sign out')} onClick={() => exit(true)}>
               <LogOut />
             </button>
           </div>
           <span class="status" role="status">
             {status.clean ? <CloudCheck /> : <CloudUpload />}
-            {status.label}
+            {l(status.label)}
           </span>
-          <button class="lock" onClick={() => exit(false)} aria-label="Sperren">
+          <button class="lock" onClick={() => exit(false)} aria-label={l('Lock')}>
             <LockKeyhole />
-            <span>Sperren</span>
+            <span>{l('Lock')}</span>
           </button>
         </aside>
         <main>
@@ -457,25 +496,27 @@ export function Workspace({
             <div class="workspace-back">
               <button type="button" class="plain" onClick={() => history.back()}>
                 <ArrowLeft />
-                Zurück
+                {l('Back')}
               </button>
             </div>
           )}
           {page !== 'Tagebuch' && page !== 'Kalender' && (
             <header class="row">
-              <h1>{page}</h1>
+              <h1>{l(pageLabels[page])}</h1>
             </header>
           )}
           {updateAvailable && <UpdateNotice reload={reload} />}
           {book.nearlyFull && (
             <p class="muted">
-              Tresor zu mindestens 90 % belegt. Bitte bald ein Backup sichern und Platz schaffen.
+              {l('Your vault is at least 90% full. Make a backup and free up space soon.')}
             </p>
           )}
           {rejectedText && (
             <div class="stack panel">
               <label>
-                Abgewiesener Text zum Kopieren (fehlt im Backup und verfällt beim Sperren)
+                {l(
+                  'Copy the rejected text here. It’s missing from the backup and will be lost when you lock the vault.',
+                )}
                 <textarea
                   readOnly
                   autoComplete="off"
@@ -484,12 +525,12 @@ export function Workspace({
                   value={rejectedText}
                 />
               </label>
-              <button onClick={() => showRejected(undefined)}>Abgewiesenen Text verwerfen</button>
+              <button onClick={() => showRejected(undefined)}>{l('Discard rejected text')}</button>
             </div>
           )}
           {(error || status.error) && (
             <div role="alert" class="alert">
-              {error || status.error}
+              {l(error || status.error || '')}
               <div class="row wrap">
                 {status.error && !status.conflict && (
                   <button
@@ -499,13 +540,13 @@ export function Workspace({
                       })
                     }
                   >
-                    Erneut versuchen
+                    {l('Try again')}
                   </button>
                 )}
-                <button onClick={() => run(backup)}>Backup exportieren</button>
+                <button onClick={() => run(backup)}>{l('Export backup')}</button>
                 {status.error && (
                   <button onClick={() => exit(false)}>
-                    {status.conflict ? 'Serverstand laden' : 'Zur Anmeldung'}
+                    {status.conflict ? l('Load server copy') : l('Back to sign-in')}
                   </button>
                 )}
               </div>
@@ -513,6 +554,11 @@ export function Workspace({
           )}
           {(page === 'Tagebuch' || page === 'Kalender') && (
             <Journal
+              calendarMode={calendarMode}
+              chooseCalendarMode={chooseCalendarMode}
+              spreadAvailable={spreadAvailable}
+              spread={spreadAvailable && spread}
+              setSpread={setSpread}
               large={large}
               enlarge={enlarge}
               overview={page === 'Kalender'}
@@ -565,26 +611,29 @@ export function Workspace({
           {page === 'Felder' && <Fields book={book} />}
           {page === 'Sicherung' && (
             <section class="panel stack">
-              <h2>Verschlüsseltes Backup</h2>
+              <h2>{l('Encrypted backup')}</h2>
               <p>
-                Enthält alle Notizen, Bildanhänge, Tagesnotizen, Felder und Antworten. Bewahre die
-                Datei getrennt vom Tresor-Passwort auf.
+                {l(
+                  'Includes all notes, attached images, daily notes, fields and answers. Store the file separately from your vault password.',
+                )}
               </p>
               {book.images().length > 0 && (
                 <small>
-                  Bilder ohne Verweis bleiben bis zum nächsten regulären Entsperren im Tresor.
-                  Sichere sie bei Bedarf vorher.
+                  {l(
+                    'Unreferenced images remain in your vault until the next regular unlock. Save them beforehand if needed.',
+                  )}
                 </small>
               )}
               <button class="primary" onClick={() => run(backup)}>
                 <Download />
-                Backup herunterladen
+                {l('Download backup')}
               </button>
               <hr />
-              <h2>Wiederherstellen</h2>
+              <h2>{l('Restore')}</h2>
               <p>
-                Vor dem Ersetzen wird der aktuelle Stand als Backup heruntergeladen. Dein jetziges
-                Tresor-Passwort bleibt erhalten.
+                {l(
+                  'Your current data will download as a backup before it’s replaced. Your current vault password will stay the same.',
+                )}
               </p>
               <form
                 autoComplete="off"
@@ -595,22 +644,22 @@ export function Workspace({
                 }}
               >
                 <label>
-                  Backup-Datei
+                  {l('Backup file')}
                   <input type="file" required accept=".diary" />
                 </label>
-                <Password label="Passwort des Backups" />
+                <Password label={l('Backup password')} />
                 <button>
                   <Upload />
-                  Backup prüfen
+                  {l('Verify backup')}
                 </button>
               </form>
-              <h2>Passwörter</h2>
+              <h2>{l('Passwords')}</h2>
               <PasswordChange
                 kind="Login"
                 change={(old, next) =>
                   run(async () => {
                     await changeLoginPassword(csrf, old, next);
-                    notices.show({ kind: 'success', title: 'Login-Passwort geändert' });
+                    notices.show({ kind: 'success', title: l('Login password changed') });
                   })
                 }
               />
@@ -619,7 +668,7 @@ export function Workspace({
                 change={(old, next) =>
                   run(async () => {
                     await sync.changePassword(old, next);
-                    notices.show({ kind: 'success', title: 'Tresor-Passwort geändert' });
+                    notices.show({ kind: 'success', title: l('Vault password changed') });
                   })
                 }
               />
@@ -628,8 +677,9 @@ export function Workspace({
           )}
           {page === 'Tagebuch' && (
             <footer>
-              ← → Tag wechseln · ↑ ↓ Woche wechseln &nbsp; · &nbsp; Umschalt + ← → Monat wechseln
-              &nbsp; · &nbsp; H Heute &nbsp; · &nbsp; Strg / ⌘ + K Suche
+              {l(
+                '← → Change day · ↑ ↓ Change week · Shift + ← → Change month · H Today · Ctrl / ⌘ + K Search',
+              )}
             </footer>
           )}
         </main>

@@ -1,3 +1,4 @@
+import { l } from '../i18n.ts';
 import type { RenderImage } from './VisualEditor';
 import type { Book } from '../database';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -62,7 +63,7 @@ export function VisualTableBlock({
         if (request === pending.current && table.isConnected)
           setEditing({ ...begin(), kit, start });
       } catch (error) {
-        if (request === pending.current) fail(message(error) || unsupported);
+        if (request === pending.current) fail(message(error) || l(unsupported));
       }
     }
     table.addEventListener('mousedown', down);

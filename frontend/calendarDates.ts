@@ -1,3 +1,4 @@
+import { language } from './i18n.ts';
 export function iso(date = new Date()) {
   return [
     String(date.getFullYear()).padStart(4, '0'),
@@ -13,9 +14,11 @@ export function offset(value: string, days: number) {
   d.setDate(d.getDate() + days);
   return iso(d);
 }
-export const longDate = new Intl.DateTimeFormat('de-DE', { dateStyle: 'long' });
+export const longDate = {
+  format: (day: Date) => day.toLocaleDateString(language, { dateStyle: 'long' }),
+};
 export function format(value: string, options: Intl.DateTimeFormatOptions) {
-  return date(value).toLocaleDateString('de-DE', options);
+  return date(value).toLocaleDateString(language, options);
 }
 
 export function ordinal(day: string) {

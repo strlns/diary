@@ -1,3 +1,4 @@
+import { l } from './i18n.ts';
 import type { Bytes, Secret } from './crypto.ts';
 import { pageSize as page, maxPages, containerLimit } from './vaultLimits.ts';
 
@@ -51,7 +52,7 @@ async function batches(length: number, work: (i: number) => Promise<void>) {
 export async function sealPages(secret: Secret, plain: Bytes, previous?: PageState) {
   const length = plain.length / page;
   if (!Number.isInteger(length) || !length || length > maxPages || offset(length) > containerLimit)
-    throw Error('Ungültige Tresorgröße.');
+    throw Error(l('Invalid vault size.'));
   const bytes = new Uint8Array(offset(length));
   bytes.set(magic);
   bytes.set(secret.salt, 8);

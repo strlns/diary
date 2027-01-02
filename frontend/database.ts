@@ -1,6 +1,9 @@
+import { customFieldColors, drawingCatalogue } from './journal/FieldIcon';
+import { l, englishKey, language } from './i18n.ts';
 import { writeEntry } from './entry';
 import { databaseLimit, maxPages } from './vaultLimits';
 import { checkImages, type ImageMeta, type Pending } from './images';
+import emojiNames from './emoji-en.tsv?raw';
 import emoji from './emoji.tsv?raw';
 import initSqlJs, { type Database, type SqlValue } from 'sql.js';
 import wasm from 'sql.js/dist/sql-wasm-browser.wasm?url';
@@ -16,56 +19,113 @@ export type Field = {
   no: string;
   empty_icon: string;
   empty_all_days?: number;
+  yes_colors?: string;
+  no_colors?: string;
+  empty_colors?: string;
   archived: number;
 };
-export type Note = { id: number; title: string; body: string; folder: string; link_id: string };
+export type Note = {
+  id: number;
+  title: string;
+  body: string;
+  folder: string;
+  link_id: string;
+  created_at?: number | null;
+  updated_at?: number | null;
+};
 export type Answer = { day: string; field: number; value: string };
-export const catalogue = emoji.split('\n').map((line) => {
-  const [icon, name, group] = line.split('\t');
-  return { icon, name, group, search: line.toLowerCase() };
-});
+const symbols = new Map(
+  emojiNames.split('\n').map((line) => {
+    const [key, label] = line.split('\t');
+    return [key, label];
+  }),
+);
+const regions = new Intl.DisplayNames(['en'], { type: 'region' });
+function emojiName(icon: string) {
+  const parts = Array.from(icon, (c) => symbols.get(c)).filter(Boolean);
+  if (/^\p{Regional_Indicator}{2}$/u.test(icon))
+    return 'flag: ' + regions.of(parts.join('').toUpperCase());
+  return parts.join(' · ') || icon;
+}
+export const catalogue = [
+  ...drawingCatalogue,
+  ...emoji.split('\n').map((line) => {
+    const [icon, name, group] = line.split('\t');
+    const english = emojiName(icon);
+    return {
+      icon,
+      get name() {
+        return language === 'de' ? name : english;
+      },
+      group: englishKey(group),
+      search: line.toLowerCase() + ' ' + english,
+    };
+  }),
+];
 export const favorites: Record<string, string> = {
-  '': 'Kein Icon',
-  '✓': 'Haken',
-  '×': 'Kreuz',
-  '●': 'Punkt',
-  '♥': 'Herz',
-  '☀️': 'Sonne',
-  '📖': 'Lesen',
-  '💡': 'Idee',
-  '⭐': 'Goldstern',
-  '🌱': 'Pflanze',
-  '✏️': 'Stift',
+  '': 'No icon',
+  '✓': 'Check',
+  '×': 'Cross',
+  '●': 'Dot',
+  '♥': 'Heart',
+  '☀️': 'Sun',
+  '📖': 'Read',
+  '💡': 'Idea',
+  '⭐': 'Gold star',
+  '🌱': 'Plant',
+  '✏️': 'Pencil',
   '🎨': 'Palette',
-  '✅': 'Häkchen',
+  '✅': 'Check mark',
   '❌': 'X',
-  '❤️': 'Rotes Herz',
-  '★': 'Stern',
-  '☀': 'Sonne (Text)',
-  '☾': 'Mond',
-  '◆': 'Raute',
-  '▲': 'Dreieck',
-  '⚑': 'Fahne',
+  '❤️': 'Red heart',
+  '★': 'Star',
+  '☀': 'Sun (text)',
+  '☾': 'Moon',
+  '◆': 'Diamond',
+  '▲': 'Triangle',
+  '⚑': 'Flag',
 };
-export const icons: Record<string, string> = {
-  ...Object.fromEntries(catalogue.map((e) => [e.icon, e.name])),
-  ...favorites,
-};
-export function indicator(field: Field, future: boolean, value?: string) {
-  if (!value?.trim())
-    return field.kind === 'choice' && !field.archived && (!future || field.empty_all_days === 1)
-      ? field.empty_icon
-      : '';
-  return field.kind === 'text' || value === 'yes' ? field.yes : field.no;
+const icons = new Set([...Object.keys(favorites), ...catalogue.map((entry) => entry.icon)]);
+const byIcon = new Map(catalogue.map((entry) => [entry.icon, entry]));
+export function iconName(icon: string) {
+  return Object.hasOwn(favorites, icon) ? l(favorites[icon]) : (byIcon.get(icon)?.name ?? icon);
+}
+function validFieldIcons(
+  field: Pick<Field, 'yes' | 'no' | 'empty_icon' | 'yes_colors' | 'no_colors' | 'empty_colors'>,
+) {
+  return (
+    [
+      [field.yes, field.yes_colors],
+      [field.no, field.no_colors],
+      [field.empty_icon, field.empty_colors],
+    ] as const
+  ).every(
+    ([icon, colors]) =>
+      icons.has(icon) && (!colors || (icon.startsWith('svg:') && customFieldColors.test(colors))),
+  );
+}
+export function indicator(field: Field, todayOrFuture: boolean, value?: string) {
+  if (!value?.trim()) {
+    if (
+      field.kind === 'choice' &&
+      !field.archived &&
+      (!todayOrFuture || field.empty_all_days === 1)
+    )
+      return { value: field.empty_icon, colors: field.empty_colors };
+    return;
+  }
+  return field.kind === 'text' || value === 'yes'
+    ? { value: field.yes, colors: field.yes_colors }
+    : { value: field.no, colors: field.no_colors };
 }
 
 const templates = [
-  ['Gedanken', 'text', '', ''],
-  ['Tageshighlight', 'text', '', ''],
-  ['Draußen gewesen?', 'choice', '☀️', ''],
-  ['Gelesen?', 'choice', '📖', ''],
-  ['Etwas Neues gelernt?', 'choice', '💡', ''],
-  ['Zeit für mich genommen?', 'choice', '♥', ''],
+  ['Thoughts', 'text', '', ''],
+  ['Highlight of the day', 'text', '', ''],
+  ['Spent time outdoors?', 'choice', '☀️', ''],
+  ['Read anything?', 'choice', '📖', ''],
+  ['Learned something new?', 'choice', '💡', ''],
+  ['Made time for myself?', 'choice', '♥', ''],
 ];
 // Never edit an existing migration. Append the next schema change instead.
 const migrations = [
@@ -86,10 +146,22 @@ const migrations = [
   `CREATE TABLE recent_note(slot INTEGER PRIMARY KEY CHECK(slot=1),
      note INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE) STRICT;`,
   'ALTER TABLE fields ADD COLUMN empty_all_days INTEGER NOT NULL DEFAULT 0 CHECK(empty_all_days IN (0,1));',
+  `ALTER TABLE fields ADD COLUMN yes_colors TEXT NOT NULL DEFAULT '';
+   ALTER TABLE fields ADD COLUMN no_colors TEXT NOT NULL DEFAULT '';
+   ALTER TABLE fields ADD COLUMN empty_colors TEXT NOT NULL DEFAULT '';`,
+  `ALTER TABLE notes ADD COLUMN created_at INTEGER;
+   ALTER TABLE notes ADD COLUMN updated_at INTEGER;`,
 ];
 function migrate(db: Database, version: number, target = 4) {
   for (let i = version; i < target; i++) {
     db.run('BEGIN;' + migrations[i] + 'PRAGMA user_version = ' + (i + 1) + '; COMMIT;');
+  }
+}
+function rollback(db: Database) {
+  try {
+    db.run('ROLLBACK');
+  } catch {
+    /* SQLITE_FULL can roll back itself. */
   }
 }
 function settings(db: Database) {
@@ -106,7 +178,7 @@ function schema(db: Database) {
 }
 
 export async function openDatabase(data?: Bytes) {
-  if (data && data.length > databaseLimit) throw Error('SQLite-Datei größer als 32 MiB.');
+  if (data && data.length > databaseLimit) throw Error(l('SQLite file exceeds 32 MiB.'));
   const SQL = await initSqlJs({ locateFile: () => wasm });
   const db = new SQL.Database(data);
   try {
@@ -142,7 +214,7 @@ export async function openDatabase(data?: Bytes) {
       migrate(db, 0);
       templates.forEach(([name, kind, yes, no], i) =>
         db.run('INSERT INTO fields(name,kind,position,yes,no) VALUES (?,?,?,?,?)', [
-          name,
+          l(name),
           kind,
           i,
           yes,
@@ -159,26 +231,18 @@ export async function openDatabase(data?: Bytes) {
       throw Error();
     const book = new Book(db);
     checkImages(book.images());
-    if (
-      book
-        .fields()
-        .some(
-          (f) =>
-            !Object.hasOwn(icons, f.yes) ||
-            !Object.hasOwn(icons, f.no) ||
-            !Object.hasOwn(icons, f.empty_icon),
-        )
-    )
-      throw Error();
+    if (!book.fields().every(validFieldIcons)) throw Error();
+    book.prepareNoteDates();
     return book;
   } catch {
     db.close();
-    throw Error('SQLite-Struktur beschädigt oder Version nicht unterstützt.');
+    throw Error(l('Damaged SQLite database or unsupported version.'));
   }
 }
 
 export class Book {
   private db: Database;
+  noteDatesMigrated = false;
   changed = () => {};
   rejected: (reason: string, text?: string) => void = () => {};
   constructor(db: Database) {
@@ -224,8 +288,10 @@ export class Book {
       const full = error instanceof Error && error.message.includes('database or disk is full');
       this.rejected(
         full
-          ? 'Tresor voll (32 MiB). Die letzte Änderung wurde abgewiesen. Das Backup enthält alle zuvor gespeicherten Daten. Exportiere es, bevor du Platz schaffst.'
-          : 'Änderung nicht übernommen. Eingabe und Speicherplatz prüfen (max. 32 MiB).',
+          ? l(
+              'Vault full (32 MiB). The last change was rejected. Export a backup of all previously saved data before freeing up space.',
+            )
+          : l('Change rejected. Check your input and available space (maximum 32 MiB).'),
         text,
       );
       return false;
@@ -240,11 +306,7 @@ export class Book {
         work();
         this.db.run('COMMIT');
       } catch (error) {
-        try {
-          this.db.run('ROLLBACK');
-        } catch {
-          /* SQLITE_FULL can roll back itself. */
-        }
+        rollback(this.db);
         throw error;
       }
     }, text);
@@ -252,12 +314,21 @@ export class Book {
   fields() {
     return this.read<Field>('SELECT * FROM fields ORDER BY position,id');
   }
-  saveField(
-    field: Pick<Field, 'name' | 'kind' | 'yes' | 'no' | 'empty_icon' | 'empty_all_days'>,
-    id?: number,
-  ) {
-    const { name, kind, yes, no, empty_icon, empty_all_days = 0 } = field;
+  saveField(field: Omit<Field, 'id' | 'position' | 'archived'>, id?: number) {
+    const {
+      name,
+      kind,
+      yes,
+      no,
+      empty_icon,
+      empty_all_days = 0,
+      yes_colors = '',
+      no_colors = '',
+      empty_colors = '',
+    } = field;
+    const customColors = yes_colors || no_colors || empty_colors;
     return this.transaction(() => {
+      if (!validFieldIcons(field)) throw Error();
       if (id)
         this.db.run('UPDATE fields SET name=?,yes=?,no=?,empty_icon=? WHERE id=? AND kind=?', [
           name.trim(),
@@ -272,11 +343,20 @@ export class Book {
           'INSERT INTO fields(name,kind,yes,no,empty_icon,position) SELECT ?,?,?,?,?,coalesce(max(position),0)+1 FROM fields',
           [name.trim(), kind, yes, no, empty_icon],
         );
-      // Keep old vaults on their current schema until the first opt-out.
-      if (empty_all_days || Number(scalar(this.db, 'PRAGMA user_version')) >= 8) {
-        const fieldId = id ?? Number(scalar(this.db, 'SELECT last_insert_rowid()'));
+      const fieldId = id ?? Number(scalar(this.db, 'SELECT last_insert_rowid()'));
+      const schemaVersion = Number(scalar(this.db, 'PRAGMA user_version'));
+      if (empty_all_days || schemaVersion >= 8) {
         this.ensureSchema(8);
         this.db.run('UPDATE fields SET empty_all_days=? WHERE id=?', [empty_all_days, fieldId]);
+      }
+      if (customColors || schemaVersion >= 9) {
+        this.ensureSchema(9);
+        this.db.run('UPDATE fields SET yes_colors=?,no_colors=?,empty_colors=? WHERE id=?', [
+          yes_colors,
+          no_colors,
+          empty_colors,
+          fieldId,
+        ]);
       }
     });
   }
@@ -306,7 +386,7 @@ export class Book {
     this.pendingNote = { ...note, link_id };
     try {
       insert(noteLink(link_id));
-      if (this.pendingNote) throw Error('Notiz und Link konnten nicht gespeichert werden.');
+      if (this.pendingNote) throw Error(l('Couldn’t save the note and link.'));
     } finally {
       this.pendingNote = undefined;
     }
@@ -320,12 +400,7 @@ export class Book {
     )
       return transactional ? this.transaction(write, body) : this.update(write, body);
     const ok = this.transaction(() => {
-      this.db.run('INSERT INTO notes(title,folder,body,link_id) VALUES (?,?,?,?)', [
-        note.title,
-        note.folder,
-        note.body,
-        note.link_id,
-      ]);
+      this.insertNote(note.title, note.folder, note.body, note.link_id);
       write();
     }, body);
     if (ok) this.pendingNote = undefined;
@@ -468,7 +543,7 @@ export class Book {
         writeEntry(this.db, note, body);
         return;
       }
-      this.db.run('UPDATE notes SET body=? WHERE id=?', [body, note.id]);
+      this.writeNoteBody(note.id, body);
       if (this.db.getRowsModified() !== 1) throw Error();
     });
     if (ok) {
@@ -502,6 +577,25 @@ export class Book {
   private ensureSchema(version: number) {
     for (let i = Number(scalar(this.db, 'PRAGMA user_version')); i < version; i++) {
       this.db.run(migrations[i] + ' PRAGMA user_version=' + (i + 1));
+      if (i === 9)
+        this.db.run('UPDATE notes SET created_at=? WHERE created_at IS NULL', [Date.now()]);
+    }
+  }
+  prepareNoteDates() {
+    if (
+      Number(scalar(this.db, 'PRAGMA user_version')) >= 10 ||
+      !scalar(this.db, 'SELECT 1 FROM notes LIMIT 1')
+    )
+      return;
+    this.db.run('BEGIN');
+    try {
+      this.ensureSchema(10);
+      this.db.run('COMMIT');
+      this.noteDatesMigrated = true;
+    } catch (error) {
+      rollback(this.db);
+      if (!(error instanceof Error && error.message.includes('database or disk is full')))
+        throw error;
     }
   }
   private rememberNote(id: number) {
@@ -509,11 +603,27 @@ export class Book {
     this.ensureSchema(7);
     this.db.run('INSERT OR REPLACE INTO recent_note VALUES (1,?)', [id]);
   }
+  private insertNote(title: string, folder: string, body: string, link: string) {
+    this.ensureSchema(10);
+    const now = Date.now();
+    this.db.run(
+      'INSERT INTO notes(title,folder,body,link_id,created_at,updated_at) VALUES (?,?,?,?,?,?)',
+      [title, folder, body, link, now, now],
+    );
+    return Number(scalar(this.db, 'SELECT last_insert_rowid()'));
+  }
+  private writeNoteBody(id: number, body: string) {
+    this.ensureSchema(10);
+    this.db.run(
+      'UPDATE notes SET updated_at=CASE WHEN body IS NOT ? THEN ? ELSE updated_at END,body=? WHERE id=?',
+      [body, Date.now(), body, id],
+    );
+  }
   saveBody(id: number, body: string) {
     return this.saveText(
       body,
       () => {
-        this.db.run('UPDATE notes SET body=? WHERE id=?', [body, id]);
+        this.writeNoteBody(id, body);
         this.rememberNote(id);
       },
       true,
@@ -523,22 +633,13 @@ export class Book {
     this.titles = undefined;
     let row = id;
     const ok = this.transaction(() => {
-      if (id)
-        this.db.run('UPDATE notes SET title=?,folder=?,body=? WHERE id=?', [
-          title,
-          folder,
-          body,
-          id,
-        ]);
-      else {
-        this.db.run('INSERT INTO notes(title,folder,body,link_id) VALUES (?,?,?,?)', [
-          title,
-          folder,
-          body,
-          crypto.randomUUID(),
-        ]);
-        row = Number(scalar(this.db, 'SELECT last_insert_rowid()'));
-      }
+      if (id) {
+        this.ensureSchema(10);
+        this.db.run(
+          'UPDATE notes SET updated_at=CASE WHEN title COLLATE BINARY IS NOT ? OR folder IS NOT ? OR body IS NOT ? THEN ? ELSE updated_at END,title=?,folder=?,body=? WHERE id=?',
+          [title, folder, body, Date.now(), title, folder, body, id],
+        );
+      } else row = this.insertNote(title, folder, body, crypto.randomUUID());
       this.rememberNote(row!);
     });
     if (ok) return row;
@@ -564,7 +665,7 @@ export class Book {
   ) {
     const stored = this.read<{ body: string }>('SELECT body FROM notes WHERE id=?', [source.id])[0];
     if (stored?.body !== source.body || from < 0 || from > to || to > source.body.length) {
-      this.rejected('Die Ausgangsnotiz wurde geändert. Bitte wähle den Text erneut aus.');
+      this.rejected(l('The source note has changed. Select the text again.'));
       return;
     }
     if (target) {
@@ -574,7 +675,7 @@ export class Book {
         current?.body !== target.body ||
         current.link_id !== target.link_id
       ) {
-        this.rejected('Zielnotiz geändert. Bitte wähle das Ziel erneut aus.');
+        this.rejected(l('The target note has changed. Select the destination again.'));
         return;
       }
     }
@@ -598,31 +699,22 @@ export class Book {
             : target.body.endsWith('\n')
               ? '\n'
               : '\n\n';
-        this.db.run('UPDATE notes SET body=?,link_id=? WHERE id=?', [
-          target.body + separator + selected,
-          id,
-          target.id,
-        ]);
+        this.writeNoteBody(target.id, target.body + separator + selected);
+        this.db.run('UPDATE notes SET link_id=? WHERE id=?', [id, target.id]);
         row = target.id;
-      } else {
-        this.db.run('INSERT INTO notes(title,folder,body,link_id) VALUES (?,?,?,?)', [
-          title,
-          folder,
-          selected,
-          id,
-        ]);
-        row = Number(scalar(this.db, 'SELECT last_insert_rowid()'));
-      }
-      this.db.run('UPDATE notes SET body=? WHERE id=?', [remaining, source.id]);
+      } else row = this.insertNote(title, folder, selected, id);
+      this.writeNoteBody(source.id, remaining);
       this.rememberNote(row);
     });
     if (ok) return row;
   }
   renameFolder(from: string, to: string) {
     return this.transaction(() => {
+      if (from === to) return;
+      this.ensureSchema(10);
       this.db.run(
-        "UPDATE notes SET folder=? || substr(folder,length(?)+1) WHERE folder=? OR instr(folder,? || '/')=1",
-        [to, from, from, from],
+        "UPDATE notes SET folder=? || substr(folder,length(?)+1),updated_at=? WHERE folder=? OR instr(folder,? || '/')=1",
+        [to, from, Date.now(), from, from],
       );
       if (this.hasPins())
         this.db.run(
@@ -691,13 +783,11 @@ export class Book {
         if (note.id === target.id && !rename) continue;
         const body = upgradeLegacyLinks(note.body, target.title, id, ambiguous);
         if (note.id === target.id && rename) {
-          this.db.run('UPDATE notes SET title=?,folder=?,body=?,link_id=? WHERE id=?', [
-            rename.title,
-            rename.folder,
-            body,
-            id,
-            note.id,
-          ]);
+          this.ensureSchema(10);
+          this.db.run(
+            'UPDATE notes SET title=?,folder=?,body=?,link_id=?,updated_at=? WHERE id=?',
+            [rename.title, rename.folder, body, id, Date.now(), note.id],
+          );
           this.rememberNote(note.id);
         } else if (body !== note.body) {
           this.db.run('UPDATE notes SET body=? WHERE id=?', [body, note.id]);

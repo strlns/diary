@@ -10,7 +10,7 @@ function overflowLabel(control: HTMLElement) {
     : Array.from(control.querySelectorAll<HTMLElement>(overflowText));
   return texts
     .filter((text) => text.scrollWidth > text.clientWidth)
-    .map((text) => text.textContent)
+    .map((text) => text.dataset.overflowText || text.textContent)
     .join('\n');
 }
 

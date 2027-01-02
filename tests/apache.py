@@ -73,6 +73,7 @@ def verify():
     headers, body = request(https, '/diary/', 200)
     assert 'max-age=31536000' in headers['Strict-Transport-Security']
     assert "frame-ancestors 'none'" in headers['Content-Security-Policy']
+    assert b'data-vault-idle="3579"' in body
     assert headers['Referrer-Policy'] == 'no-referrer'
     release = sp.check_output(['php', home/'bin/console', 'system:release'], env=env).decode().strip()
     assert headers['X-Diary-Release'] == release and release.encode() in body
@@ -102,6 +103,7 @@ def verify():
     name = '__Host-diary_sub_session'
     sid = cookie(headers, name)
     assert json.loads(body)['user']['username'] == 'tester'
+    assert 603208 <= json.loads(body)['remainingSeconds'] <= 603210
     assert sid.split('=', 1)[1].encode() not in body
     csrf = json.loads(body)['csrf']
     auth = {'Cookie': sid, 'X-CSRF-Token': csrf, 'Content-Type': 'application/json'}
@@ -122,7 +124,7 @@ def verify():
 
 def configure():
     modules = Path(os.getenv('APACHE_MODULES', '/usr/libexec/apache2'))
-    names = 'mpm_prefork unixd authz_core dir mime rewrite headers socache_shmcb ssl proxy proxy_fcgi'
+    names = 'mpm_prefork unixd authz_core dir mime env rewrite headers socache_shmcb ssl proxy proxy_fcgi'
     apache = ''.join(f'LoadModule {name}_module "{modules}/mod_{name}.so"\n' for name in names.split())
     apache += f"""
 ServerName localhost
@@ -176,7 +178,7 @@ with tempfile.TemporaryDirectory(prefix='diary-', dir='/tmp') as tmp:
     env = dict(os.environ, DIARY_DATA_DIR=str(data))
     sp.run(['node', '--input-type=module', '-e',
             "import {assemble} from './bin/build.mjs'; assemble(process.argv[1], 'dist/apache/diary-app-data/vendor');",
-            root], check=True, env=env)
+            root], check=True, env=dict(env, DIARY_VAULT_IDLE_SECONDS='3579', DIARY_LOGIN_MAX_SECONDS='603210'))
     sp.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
             '-subj', '/CN=localhost', '-addext', 'subjectAltName=IP:127.0.0.1,DNS:localhost',
             '-addext', 'basicConstraints=critical,CA:FALSE', '-keyout', 'key.pem', '-out', 'cert.pem'], cwd=root, check=True, stderr=sp.PIPE)

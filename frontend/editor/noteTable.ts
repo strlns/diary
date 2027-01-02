@@ -1,3 +1,4 @@
+import { l } from '../i18n.ts';
 import { syntaxTree } from '@codemirror/language';
 import type { EditorView } from '@codemirror/view';
 import { Point, TableEditor, options } from '@susisu/mte-kernel';
@@ -104,7 +105,7 @@ export function fillDates(view: EditorView, dates: string[]) {
   const { state } = view;
   const start = tableCell(state);
   if (!start || !state.selection.main.empty)
-    throw Error('Setze den Cursor in eine leere Tabellenzelle.');
+    throw Error(l('Place the cursor in an empty table cell.'));
   const table = start.row.parent!;
   const width = cells(table.getChild('TableHeader')!).length;
   const changes = [];
@@ -115,9 +116,9 @@ export function fillDates(view: EditorView, dates: string[]) {
       const fields = cells(row);
       const field = fields[start.column];
       if (!field || fields.length !== width)
-        throw Error('Die Tabelle hat unterschiedlich viele Spalten.');
+        throw Error(l('Table rows have different numbers of columns.'));
       if (state.sliceDoc(field.from, field.to).trim())
-        throw Error('Der Zeitraum würde eine belegte Zelle überschreiben.');
+        throw Error(l('This date range would overwrite a populated cell.'));
       changes.push({ ...field, insert: ' ' + date + ' ' });
       row = row.nextSibling;
     } else {
@@ -136,10 +137,10 @@ export function fillDates(view: EditorView, dates: string[]) {
 }
 
 const emptyHeader = '|  |  |\n| --- | --- |\n';
-const dateTableHeader = '| Datum | Notiz |\n| --- | --- |\n';
+const dateTableHeader = '| Date | Note |\n| --- | --- |\n';
 export const emptyTable = emptyHeader + '|  |  |';
 export function dateTable(dates: string[]) {
-  return dateTableHeader + dates.map((date) => '| ' + date + ' |  |\n').join('');
+  return l(dateTableHeader) + dates.map((date) => '| ' + date + ' |  |\n').join('');
 }
 
 export function insertTable(view: EditorView, dates?: string[]) {
@@ -151,7 +152,7 @@ export function insertTable(view: EditorView, dates?: string[]) {
   const anchor =
     line.to +
     start.length +
-    (dates ? dateTableHeader.length + dates[0].length + 5 : emptyHeader.length + 2);
+    (dates ? l(dateTableHeader).length + dates[0].length + 5 : emptyHeader.length + 2);
   view.dispatch({
     changes: { from: line.to, insert },
     selection: { anchor },

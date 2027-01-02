@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 
-function settings() {
+export function settings() {
   let local = {};
   try {
     local = parseEnv(readFileSync(new URL('../.env', import.meta.url), 'utf8'));

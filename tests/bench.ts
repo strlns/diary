@@ -1,5 +1,14 @@
 import { test, expect } from '@playwright/test';
 import { unseal } from '../frontend/crypto';
+// Exercise the German UI, including the release prompt before app startup.
+test.use({
+  storageState: {
+    cookies: [],
+    origins: [
+      { origin: 'http://127.0.0.1:18746', localStorage: [{ name: 'diary.language', value: 'de' }] },
+    ],
+  },
+});
 
 test('single character edits on loopback', async ({ page }) => {
   test.setTimeout(150000);

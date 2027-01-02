@@ -107,7 +107,7 @@ final class ApiController
     {
         return min(
             $this->session->get('last_seen', 0) + $this->idleSeconds,
-            $this->session->get('started', 0) + \diary_timeout('DIARY_LOGIN_MAX_SECONDS', 86400),
+            $this->session->get('started', 0) + \diary_timeout('DIARY_LOGIN_MAX_SECONDS'),
         ) - time();
     }
 
@@ -211,6 +211,7 @@ final class ApiController
             'headingFont' => $current['serifHeadings'] ? 'serif' : 'space',
             'textHeadingFont' => $current['serifMarkdownHeadings'] ? 'serif' : 'space',
             'headingGap' => 'medium',
+            'markdownFont' => 'plex',
         ];
         unset($current['serifHeadings'], $current['serifMarkdownHeadings']);
         if ($request->isMethod('GET')) {
@@ -238,6 +239,7 @@ final class ApiController
         $headingFonts = [...$fonts, 'space'];
         $accentBold = $input['accentBold'] ?? $current['accentBold'];
         $font = $input['font'] ?? $current['font'] ?? 'atkinson';
+        $markdownFont = $input['markdownFont'] ?? $current['markdownFont'];
         $angle = $input['angle'] ?? $current['angle'] ?? 135;
         $tabMode = $input['tabMode'] ?? $current['tabMode'];
         $pasteMode = $input['pasteMode'] ?? $current['pasteMode'] ?? 'ask';
@@ -248,6 +250,7 @@ final class ApiController
             !is_bool($gradient) || !is_string($endColor) || !preg_match('/^#[a-fA-F0-9]{6}$/D', $endColor) ||
             !is_bool($input['serifHeadings'] ?? true) || !is_bool($input['serifMarkdownHeadings'] ?? false) ||
             !is_bool($accentBold) || !in_array($font, $fonts, true) ||
+            !in_array($markdownFont, ['plex', 'unispace', 'nk57', 'nk57condensed', 'dos'], true) ||
             !in_array($headingFont, $headingFonts, true) || !in_array($textHeadingFont, $headingFonts, true) ||
             !in_array($headingGap, ['small', 'medium', 'large'], true) ||
             !is_int($angle) || $angle < 0 || $angle > 360 ||
@@ -285,6 +288,7 @@ final class ApiController
             'endColor',
             'angle',
             'font',
+            'markdownFont',
             'headingFont',
             'textHeadingFont',
             'headingGap',

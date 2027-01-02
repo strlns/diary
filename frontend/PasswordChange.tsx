@@ -1,3 +1,4 @@
+import { l, language } from './i18n.ts';
 import { useState } from 'preact/hooks';
 
 export function PasswordChange({
@@ -8,14 +9,19 @@ export function PasswordChange({
   change: (old: string, next: string) => void;
 }) {
   const [error, fail] = useState('');
-  const title = kind + '-Passwort';
+  const title = kind === 'Login' ? l('Login password') : l('Vault password');
+  const password = language === 'en' ? title.toLowerCase() : title;
   return (
     <details>
-      <summary>{title} ändern</summary>
+      <summary>{l('Change {password}', { password })}</summary>
       <p>
         {kind === 'Login'
-          ? 'Andere Sitzungen laufen bei der nächsten Anfrage ab. Dein Tresor-Passwort bleibt gleich.'
-          : 'Der Browser verschlüsselt den offenen Tresor neu. Für ältere Backups und Entwürfe brauchst du weiterhin das bisherige Passwort.'}
+          ? l(
+              'Other sessions will expire on their next request. Your vault password will stay the same.',
+            )
+          : l(
+              'Your browser will re-encrypt the open vault. You’ll still need your old password for earlier backups and drafts.',
+            )}
       </p>
       <form
         class="stack"
@@ -28,21 +34,22 @@ export function PasswordChange({
             form.querySelectorAll('input'),
             (input) => input.value,
           );
-          if (next !== repeat) return fail('Neue Passwörter stimmen nicht überein.');
-          if (next === old) return fail('Wähle ein anderes Passwort.');
-          if (kind === 'Tresor' && next.length < 12) return fail('Mindestens 12 Zeichen eingeben.');
+          if (next !== repeat) return fail(l('The new passwords don’t match.'));
+          if (next === old) return fail(l('Choose a different password.'));
+          if (kind === 'Tresor' && next.length < 12)
+            return fail(l('Enter at least 12 characters.'));
           if (kind === 'Login') {
             const size = new TextEncoder().encode(next).length;
-            if (size < 12 || size > 72) return fail('Bitte 12–72 UTF-8-Bytes eingeben.');
+            if (size < 12 || size > 72) return fail(l('Enter 12–72 UTF-8 bytes.'));
           }
-          if (!confirm(title + ' wirklich ändern?')) return;
+          if (!confirm(l('Change {password}?', { password }))) return;
           form.reset();
           change(old, next);
         }}
       >
-        {['Bisheriges', 'Neues', 'Wiederholung für das neue'].map((label, i) => (
+        {[l('Current'), l('New'), l('Confirm new')].map((label, i) => (
           <label>
-            {label} {title}
+            {label} {password}
             <input
               type="password"
               required
@@ -51,7 +58,7 @@ export function PasswordChange({
           </label>
         ))}
         {error && <p role="alert">{error}</p>}
-        <button>{title} speichern</button>
+        <button>{l('Save {password}', { password })}</button>
       </form>
     </details>
   );

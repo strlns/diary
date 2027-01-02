@@ -1,5 +1,22 @@
 # Handbuch
 
+## Sprache
+
+diary startet auf Englisch. Meldet der Browser eine andere Hauptsprache,
+erscheint beim ersten Besuch „Choose language“. Wähle direkt „Deutsch“
+oder „English“. Du kannst auch gleich mit der Anmeldung auf Englisch fortfahren.
+
+Auf den Anmelde- und Entsperrseiten sowie unter „Profile and colors“
+(„Profil und Farben“) wechselst du die Sprache jederzeit. Die Auswahl
+gilt sofort für diesen Browser, auch wenn du die übrigen Profiländerungen
+abbrichst. Bei gesperrtem Browserspeicher gilt sie nur für den aktuellen Aufruf.
+
+Beim Anlegen eines Tresors erhalten die vorgegebenen Felder Namen in der
+gewählten Sprache. Ein späterer Wechsel lässt Feldnamen, Texte und Linkziele
+unverändert. Im englischen Editor kannst du zum Beispiel `tomorrow` oder
+`Monday` verwenden. Ausgeschriebene Daten in Listen behalten das Format
+ihrer Vorlage.
+
 ## Profil und Farben
 
 Öffne das Profil am Willkommensbild über den Stift oder in der App über
@@ -14,7 +31,9 @@ bei einem Bildwechsel erhalten.
 Unter „Lesen und Schreiben“ wählst du die Schrift für Einträge und Notizen.
 Ohne gespeicherte Auswahl verwendet diary Atkinson Hyperlegible. Daneben
 stehen DM Sans, Nunito, Source Serif 4, Lora, Alegreya, EB Garamond, Bitter,
-Literata, IBM Plex Mono und die Handschrift Caveat zur Wahl. Code bleibt in IBM Plex Mono.
+Literata, IBM Plex Mono und die Handschrift Caveat zur Wahl. Unter „Schrift für den
+Markdown-Editor“ wählst du die Monospace-Schrift für den Markdown-Quelltext
+in Tagesnotizen und Notizen. Standard ist IBM Plex Mono.
 Für „App-Überschriften“ und „Überschriften im Text“ kannst du die Schrift
 getrennt auswählen. Voreingestellt sind Source Serif 4 für die App und
 Space Grotesk für den Text. „Abstand darunter“ gibt es in drei Stufen
@@ -62,11 +81,15 @@ das Fenster, bleibt die Werkzeugleiste beim Scrollen am oberen Fensterrand
 sichtbar, bis du das Ende des Editors erreichst.
 
 - Im „Tagebuch“ blätterst du mit den Pfeilen am Tagesformular von Tag zu Tag.
+  Ab 1000 Pixeln Fensterbreite öffnet das Buchsymbol den „Blättermodus“
+  mit dem gewählten Tag und dem Folgetag nebeneinander. Die Pfeile blättern
+  um zwei Tage. Über das Buchsymbol oder beim Verkleinern des Fensters kommst
+  du zur Einzelansicht des gewählten Tags zurück.
   Im kleinen Monatskalender bleibt beim Blättern der ausgewählte Tag erhalten.
   Der Strich unter der Tageszahl markiert heute, die ausgefüllte Kachel die Auswahl.
   „Kalenderzeichen“ erklärt die eigenen Symbole.
 - Unter „Kalender“ kannst du den Monat, eine Woche oder eine Liste der Tage
-  mit Einträgen ansehen. Der Browser merkt sich die letzte Ansicht.
+  mit Einträgen ansehen. Die Ansicht bleibt beim Modulwechsel bis zum Sperren oder Neuladen erhalten.
   Mit „Vorschau“ blendest du in „Monat“ die Kacheltexte ein oder aus.
   Auf schmalen Bildschirmen sind sie anfangs ausgeblendet. Der Browser
   merkt sich die Einstellung. Das Notizsymbol neben einem Titel kennzeichnet
@@ -74,8 +97,15 @@ sichtbar, bis du das Ende des Editors erreichst.
   Wähle einen Tag für die Vorschau und wechsle mit
   „Im Tagebuch öffnen“ direkt zum Tagesformular.
 - „Bilder“ zeigt bis zu 20 Anhänge pro Seite mit Links zu ihren Fundstellen.
+  Hier und in „Lesen“ öffnest du ein Bild per Klick, Eingabe- oder Leertaste
+  in Großansicht. Escape oder das Kreuz schließt die Ansicht.
 - Unter „Felder“ die sechs Startfelder anpassen, sortieren, ergänzen oder
-  archivieren. „Falls leer“ zeigt bei offenen Ja/Nein-Fragen das gewählte Zeichen standardmäßig bis einschließlich heute. Die Anzeige für alle Tage kannst du je Feld aktivieren. Diese Auswahl benötigt Tresorschema 8. Es wird keine Antwort angelegt. Unter „Alle Emojis“ stehen die lokalen Unicode-18-Daten mit Suche und Kategorien bereit. Die Darstellung hängt von den installierten Schriften ab. „Offen“ entfernt die Antwort, „Nein“ ist eine eigene Antwort.
+  archivieren. „Falls leer“ zeigt bei offenen Ja/Nein-Fragen das gewählte Zeichen standardmäßig bis einschließlich gestern. Mit „Symbol auch heute und an zukünftigen Tagen anzeigen“ erweiterst du die Anzeige je Feld. Diese Auswahl benötigt Tresorschema 8. Es wird keine Antwort angelegt. Unter „Alle Emojis“ stehen die lokalen Unicode-18-Daten mit Suche und Kategorien bereit. Die Darstellung hängt von den installierten Schriften ab.
+  Unter „SVG-Symbole“ findest du außerdem 136 durchsuchbare, zweifarbige Symbole.
+  Nach der Auswahl kannst du Kontur und Hintergrund für dieses Symbol ändern
+  und auf die Motivfarben zurücksetzen. Eigene Farben benötigen Tresorschema 9.
+  Ältere App-Versionen können Tresore mit diesen Feldsymbolen oder dem neueren
+  Schema nicht öffnen. „Offen“ entfernt die Antwort, „Nein“ ist eine eigene Antwort.
   Zeichen drücken die eigene Konfiguration aus. Es gibt keine Gesundheitswertung.
   Archivierte Antworten bleiben am ursprünglichen Tag sichtbar. Umbenennen und
   Symboländerungen gelten rückwirkend. Für Typwechsel ein neues Feld anlegen.
@@ -93,17 +123,33 @@ sichtbar, bis du das Ende des Editors erreichst.
   vorhanden sind, werden übersprungen. Die Ergebnisliste zeigt jede Datei
   und bei übersprungenen Dateien den Grund. Bei einer einzelnen Datei kannst
   du den Titel vor dem Speichern bearbeiten.
+- Über „HTML“ im Notizregister wählst du **eine lokale HTML-Datei** aus
+  (UTF-8, `.html` oder `.htm`, höchstens 1 MiB). Du kannst eine Rezeptseite
+  im Browser als HTML speichern und dann diese Datei auswählen. Die Datei
+  bleibt auf deinem Gerät. diary öffnet keine Webseiten oder Begleitdateien.
+- Enthält die Seite Rezeptdaten im Format JSON-LD, bietet diary die
+  Zutaten und die Zubereitung an. Bei mehreren Rezepten wählst du eines aus.
+  Alternativ kannst du den Seitentext prüfen. Er kann Menüs und versteckte
+  Texte enthalten. Kontrolliere Mengen, Schritte und Tabellen. Bilder und
+  Linkziele werden ausgelassen. Dynamisch geladener Inhalt kann fehlen.
+- Korrigiere Titel, Ordner und Markdown im Dialog. Auf kleinen Bildschirmen
+  öffnet „MD bearbeiten“ den Text. Nach Textänderungen „Vorschau aktualisieren“
+  wählen. Links und Bilder kannst du nach dem Import im Editor ergänzen.
+  Erst „Als neue Notiz anlegen“ speichert und synchronisiert die Notiz
+  verschlüsselt. Abbrechen, Sperren oder Neuladen verwirft die Vorschau.
+  Bei zu großen oder zu komplexen Seiten kannst du stattdessen den gewünschten
+  Ausschnitt kopieren und in „Visuell“ einfügen.
 - Der Markdown-Download der aktuellen Notiz enthält **Klartext**. Für den
   kompletten Tresor „Sicherung“ verwenden.
 - Außerhalb von Eingabefeldern wechseln ← und → den Tag, mit Umschalt den
   Monat. ↑ und ↓ springen um eine Woche. H springt zu heute. Strg+K bzw. ⌘K öffnet die Notizsuche.
-- „Sperren“ benachrichtigt andere aktive Tabs derselben Origin. Nach zehn Minuten Inaktivität sperrt sich der jeweilige Tab automatisch. „Abmelden“ beendet zusätzlich
+- „Sperren“ benachrichtigt andere aktive Tabs derselben Origin. Nach 60 Minuten Inaktivität sperrt sich der jeweilige Tab automatisch. „Abmelden“ beendet zusätzlich
   die Serversitzung. Auf geteilten Rechnern alle entsperrten Tabs schließen.
 - Der gesperrte Tab prüft die Sitzung beim Zurückkehren und zum erwarteten
   Ablaufzeitpunkt. Ist sie abgelaufen, melde dich zuerst an und entsperre
   dann den Tresor einmal.
 
-Notizen sind nach Titel sortiert. Ein Klick auf den Titel öffnet ihn zum Bearbeiten. Enter oder ein Klick außerhalb speichert, Escape verwirft die Änderung. Beim Anlegen einer Notiz ist der gefilterte Ordner oder der zuletzt gewählte Notizordner dieser Ansicht voreingestellt.
+Die Notizliste lässt sich nach Name, Ordner, Erstellung oder letzter Änderung sortieren. Angeheftete Notizen stehen zuerst. Die Liste zeigt das zur Sortierung passende Datum, bei Name und Ordner die letzte Änderung. Unter dem Notizinhalt stehen beide Zeitpunkte. Bei älteren Notizen setzt die einmalige Migration auf Schema 10 das Erstelldatum auf den Migrationszeitpunkt. Die letzte Änderung wird ab der nächsten Bearbeitung erfasst. Wenn dafür vorerst kein Speicherplatz verfügbar ist, bleiben fehlende Daten als unbekannt sichtbar. Ein Klick auf den Titel öffnet ihn zum Bearbeiten. Enter oder ein Klick außerhalb speichert, Escape verwirft die Änderung. Beim Anlegen einer Notiz ist der gefilterte Ordner oder der zuletzt gewählte Notizordner dieser Ansicht voreingestellt.
 Wähle einen Ordner im Filter, um ihn über
 das Stiftsymbol umzubenennen. Alle darin enthaltenen Notizen ziehen gemeinsam
 um. Ein Ordner „Archiv“ kann wie jeder Ordner gezielt angezeigt werden.
@@ -116,6 +162,7 @@ Dateien anschließend nicht mehr öffnen.
 
 ### Schreiben in Notizen
 
+Das Zahnrad öffnet in allen drei Ansichten die Editor-Einstellungen.
 Das Fragezeichen rechts an der Werkzeugleiste öffnet die Schreibhilfe.
 Beim ersten Einfügen in „Visuell“ wählst du mit oder ohne Formatierung.
 Die Wahl lässt sich am Zahnrad und im Profil ändern. Im eingefügten Klartext trennt ein Zeilenwechsel zwei Zeilen, eine Leerzeile zwei Absätze. Markdown, Codeblöcke
@@ -297,6 +344,9 @@ Auch `{height=180}` und `{width=320 height=180}` sind möglich. Beide Maße
 zusammen geben den Rahmen vor. Das Seitenverhältnis bleibt erhalten, die
 verfügbare Breite begrenzt die Anzeige. Erlaubt sind ganze Pixelwerte von
 1 bis 4096. Diese Erweiterung ändert weder Bilddatei noch Anhangs-ID.
+Der Ziehgriff speichert beide Anzeigemaße, damit der Platzhalter denselben
+Rahmen wie das geladene Bild belegt. Bei älteren Verweisen mit nur einem
+Maß steht das Seitenverhältnis erst nach dem Laden fest.
 Die Schreibhilfe am Fragezeichen enthält eine Kurzreferenz und einen Link
 zur ausführlichen Anleitung im neuen Tab.
 
@@ -393,9 +443,10 @@ alle Einträge, Felder und Notizen.
 - PHP verwendet PDO, Sessions, bcrypt (Kostenfaktor 12) und einen zufälligen
   CSRF-Token. Kein öffentliches Registrieren, keine PHP-Pakete erforderlich.
   Maximal 15 Fehlversuche je Konto und Quell-IP im 15-Minuten-Fenster.
-  Proxys können dadurch mehrere Nutzer gemeinsam betreffen. Die Sitzung läuft
-  nach zwei Stunden ohne authentifizierte Tresor-, Anhang- oder Profilanfrage oder spätestens 24 Stunden nach dem Login ab, ggf. früher
-  durch serverseitige Bereinigung. Cookies sind HttpOnly und SameSite=Strict.
+  Proxys können dadurch mehrere Nutzer gemeinsam betreffen. Der Login gilt standardmäßig höchstens sieben Tage ab Anmeldung.
+  Auch die Inaktivitätsgrenze beträgt sieben Tage. Die Sitzung kann früher enden,
+  wenn der Browser das Sitzungscookie beim Schließen verwirft oder der Server
+  die Sitzung bereinigt. Cookies sind HttpOnly und SameSite=Strict.
 - `GET /api/session` liefert Login-Status, Token und bei aktivem Login die
   verbleibenden Sekunden. Die Abfrage verlängert die Sitzung nicht.
   `POST /api/login` wechselt

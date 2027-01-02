@@ -111,8 +111,7 @@ export function useWorkspaceHistory(book: Book, saved?: Route) {
       }
       return;
     }
-    if (previous.day !== route.day || previous.page !== route.page) route.dayMode = undefined;
-    if (previous.page !== route.page) route.noteFolded = undefined;
+    if (previous.day !== route.day) route.dayMode = undefined;
     if (route.page === 'Notizen' && route.noteId !== previous.noteId)
       route.noteLink = book.notes().find((n) => n.id === route.noteId)?.link_id;
     const back =

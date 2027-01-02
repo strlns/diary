@@ -1,3 +1,5 @@
+import { FieldIcon } from './FieldIcon';
+import { l } from '../i18n.ts';
 import { usePages } from '../lists';
 import { OverflowText } from '../OverflowText';
 import { Checkbox } from '../Checkbox';
@@ -9,10 +11,13 @@ import { type Field, type Book } from '../database';
 function Edit({ book, field, done }: { book: Book; field?: Field; done: () => void }) {
   const [kind, setKind] = useState(field?.kind ?? 'text');
   const [name, setName] = useState(field?.name ?? '');
-  const [yes, setYes] = useState(field?.yes ?? '');
-  const [no, setNo] = useState(field?.no ?? '');
+  const [yes, setYes] = useState({ value: field?.yes ?? '', colors: field?.yes_colors ?? '' });
+  const [no, setNo] = useState({ value: field?.no ?? '', colors: field?.no_colors ?? '' });
   const [allDays, setAllDays] = useState(field?.empty_all_days === 1);
-  const [empty, setEmpty] = useState(field?.empty_icon ?? '');
+  const [empty, setEmpty] = useState({
+    value: field?.empty_icon ?? '',
+    colors: field?.empty_colors ?? '',
+  });
 
   return (
     <form
@@ -25,10 +30,13 @@ function Edit({ book, field, done }: { book: Book; field?: Field; done: () => vo
             {
               name,
               kind,
-              yes,
-              no: kind === 'choice' ? no : '',
+              yes: yes.value,
+              yes_colors: yes.colors,
+              no: kind === 'choice' ? no.value : '',
+              no_colors: kind === 'choice' ? no.colors : '',
               empty_all_days: kind === 'choice' && allDays ? 1 : 0,
-              empty_icon: kind === 'choice' ? empty : '',
+              empty_icon: kind === 'choice' ? empty.value : '',
+              empty_colors: kind === 'choice' ? empty.colors : '',
             },
             field?.id,
           )
@@ -36,9 +44,9 @@ function Edit({ book, field, done }: { book: Book; field?: Field; done: () => vo
           done();
       }}
     >
-      <h2>{field ? 'Feld bearbeiten' : 'Neues Feld'}</h2>
+      <h2>{field ? l('Edit field') : l('New field')}</h2>
       <label>
-        Bezeichnung
+        {l('Label')}
         <input
           required
           autoFocus
@@ -48,36 +56,47 @@ function Edit({ book, field, done }: { book: Book; field?: Field; done: () => vo
         />
       </label>
       <label>
-        Feldtyp
+        {l('Field type')}
         <select
           disabled={!!field}
           value={kind}
           onChange={(e) => setKind(e.currentTarget.value as Field['kind'])}
         >
-          <option value="text">Mehrzeiliger Text</option>
-          <option value="choice">Ja/Nein-Frage</option>
+          <option value="text">{l('Multiline text')}</option>
+          <option value="choice">{l('Yes/no question')}</option>
         </select>
       </label>
       {field && (
         <small>
-          Für einen anderen Typ das Feld archivieren und ein neues anlegen. Name und Zeichen gelten
-          auch für frühere Tage.
+          {l(
+            'To change the type, archive this field and create a new one. Names and symbols also apply to past days.',
+          )}
         </small>
       )}
       <div class="pickers">
-        <IconPicker label={kind === 'choice' ? 'Bei Ja' : 'Bei Text'} value={yes} choose={setYes} />
-        {kind === 'choice' && <IconPicker label="Bei Nein" value={no} choose={setNo} />}
-        {kind === 'choice' && <IconPicker label="Falls leer" value={empty} choose={setEmpty} />}
+        <IconPicker
+          label={kind === 'choice' ? l('If yes') : l('If filled in')}
+          selection={yes}
+          choose={setYes}
+        />
+        {kind === 'choice' && <IconPicker label={l('If no')} selection={no} choose={setNo} />}
+        {kind === 'choice' && (
+          <IconPicker label={l('If empty')} selection={empty} choose={setEmpty} />
+        )}
       </div>
-      {kind === 'choice' && empty && (
-        <Checkbox label="„Offen“ für alle Tage anzeigen" checked={allDays} onChange={setAllDays} />
+      {kind === 'choice' && empty.value && (
+        <Checkbox
+          label={l('Also show the symbol today and on future days')}
+          checked={allDays}
+          onChange={setAllDays}
+        />
       )}
       <div class="row">
         <button class="primary" disabled={!name.trim()}>
-          Feld speichern
+          {l('Save field')}
         </button>
         <button type="button" onClick={done}>
-          Abbrechen
+          {l('Cancel')}
         </button>
       </div>
     </form>
@@ -98,13 +117,13 @@ export function Fields({ book }: { book: Book }) {
       <div class="row wrap">
         <button class="primary" onClick={() => setEdit('new')}>
           <Plus />
-          Neues Feld
+          {l('New field')}
         </button>
       </div>
       <p>
-        Du legst fest, welche Zeichen im Kalender erscheinen. „Falls leer“ zeigt ein Zeichen für
-        offene Fragen, ohne eine Antwort zu speichern. Archivierte Felder behalten ihre früheren
-        Antworten.
+        {l(
+          'Choose which symbols appear on the calendar. “If empty” displays a symbol for unanswered questions without saving an answer. Archived fields keep their past answers.',
+        )}
       </p>
       {controls}
       {visible.map((f, i) => (
@@ -114,18 +133,33 @@ export function Fields({ book }: { book: Book }) {
               <OverflowText text={f.name} />
             </b>
             <small>
-              {f.archived ? 'Archiviert · ' : ''}
-              {f.kind === 'choice' ? 'Ja / Nein' : 'Text'}
-              {f.yes && (f.kind === 'text' ? ' · Ausgefüllt ' : ' · Ja ') + f.yes}
-              {f.no && ' · Nein ' + f.no}
-              {f.empty_icon && ' · Offen ' + f.empty_icon}
+              {f.archived ? l('Archived · ') : ''}
+              {f.kind === 'choice' ? l('Yes / No') : 'Text'}
+              {f.yes && (
+                <>
+                  {f.kind === 'text' ? l(' · Filled in ') : l(' · Yes ')}
+                  <FieldIcon value={f.yes} colors={f.yes_colors} />
+                </>
+              )}
+              {f.no && (
+                <>
+                  {l(' · No ')}
+                  <FieldIcon value={f.no} colors={f.no_colors} />
+                </>
+              )}
+              {f.empty_icon && (
+                <>
+                  {l(' · Open ')}
+                  <FieldIcon value={f.empty_icon} colors={f.empty_colors} />
+                </>
+              )}
             </small>
           </div>
           {!f.archived && (
             <>
               <button
                 class="icon"
-                aria-label={f.name + ' nach oben'}
+                aria-label={l('Move {name} up', { name: f.name })}
                 disabled={!(offset + i)}
                 onClick={() => book.swap(f, active[offset + i - 1])}
               >
@@ -133,7 +167,7 @@ export function Fields({ book }: { book: Book }) {
               </button>
               <button
                 class="icon"
-                aria-label={f.name + ' nach unten'}
+                aria-label={l('Move {name} down', { name: f.name })}
                 disabled={offset + i === active.length - 1}
                 onClick={() => book.swap(f, active[offset + i + 1])}
               >
@@ -141,12 +175,16 @@ export function Fields({ book }: { book: Book }) {
               </button>
             </>
           )}
-          <button class="icon" aria-label={f.name + ' bearbeiten'} onClick={() => setEdit(f)}>
+          <button
+            class="icon"
+            aria-label={l('Edit {name}', { name: f.name })}
+            onClick={() => setEdit(f)}
+          >
             <Pencil />
           </button>
           <button
             class="icon"
-            aria-label={f.name + (f.archived ? ' reaktivieren' : ' archivieren')}
+            aria-label={l(f.archived ? 'Restore {name}' : 'Archive {name}', { name: f.name })}
             onClick={() => book.archive(f)}
           >
             {f.archived ? <ArchiveRestore /> : <Archive />}
